@@ -181,17 +181,13 @@ export function drawPlayerSprite(
   ctx.ellipse(centerX, feetY + 1, 19 * scaleX, 4 * scaleY, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Rear arm is drawn first so the body overlaps the shoulder naturally.
+  // Rear arm is drawn first; the near arm is drawn over the jersey later.
   if (raised) {
     arm(4, 34, 10, 25, -1, false);
-    arm(50, pose === 'shoot' || pose === 'dunk' ? 14 : 31, 10, 28, 1, false);
-    p(51, pose === 'shoot' || pose === 'dunk' ? 10 : 28, 8, 8, skin);
   } else if (pose === 'pass') {
     arm(4, 39, 10, 23, -1, false);
-    arm(49, 31, 11, 19, 2, true);
   } else {
     arm(4, 39 + Math.max(0, stride), 10, 24, -1, false);
-    arm(50, 39 + Math.max(0, -stride), 10, 24, 1, true);
   }
 
   // Upper legs, knees and calves use three distinct skin tones.
