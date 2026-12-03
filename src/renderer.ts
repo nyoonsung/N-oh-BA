@@ -638,8 +638,8 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
     }
     rect(ctx, hand.x - 2 * scale, elbow.y + 2 * scale, 4 * scale, 1.5 * scale, team.trim);
   };
-  drawArm(upperL, elbowL, handL, app.accessories.armSleeve);
-  drawArm(upperR, elbowR, handR, app.accessories.armSleeve);
+  drawArm(upperL, elbowL, handL, Boolean(app.accessories.armSleeve));
+  drawArm(upperR, elbowR, handR, Boolean(app.accessories.armSleeve));
   ctx.lineCap = 'butt';
 
   // Neck, ears, jaw, cheek shade and face expression are independently shaded.
