@@ -171,3 +171,5 @@ button:focus-visible { outline: 3px solid #ffe07b; outline-offset: 3px; }
   .controls-bar { font-size: 9px; gap: 6px; }
   .game-topline { align-items: start; flex-direction: column; }
 }
+
+.result-overlay[hidden] { display: none; }
