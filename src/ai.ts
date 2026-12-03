@@ -102,7 +102,11 @@ export function getAIIntent(actor: Actor, allActors: Actor[], ball: Ball, contro
       intent.moveY = Math.sign(targetY - actor.y);
       intent.turbo = distance > 95;
     }
-    if (carrier && distance2D(actor.x, actor.y, mark.x, mark.y) < 62) intent.action = Math.random() < 0.5 ? 'steal' : 'block';
+    if (ball.mode === 'shot' && ball.shotTeam !== actor.team && distance2D(actor.x, actor.y, ball.x, ball.y) < 145) {
+      intent.action = 'block';
+    } else if (carrier && distance2D(actor.x, actor.y, mark.x, mark.y) < 62) {
+      intent.action = Math.random() < 0.5 ? 'steal' : 'block';
+    }
   }
   return intent;
 }
