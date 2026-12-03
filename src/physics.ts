@@ -304,16 +304,17 @@ export function stepBall(ball: Ball, actors: Actor[], dt: number): BallEvents {
   return events;
 }
 
-export function moveActor(actor: Actor, moveX: number, moveY: number, dt: number, turbo: boolean, onFire = false): void {
+export function moveActor(actor: Actor, moveX: number, moveY: number, dt: number, turbo: boolean, onFire = false, movementMultiplier = 1): void {
   const stats = actor.profile.stats;
-  const maxSpeed = (172 + stats.speed * 17) * (onFire ? 1.1 : 1) * (turbo && actor.stamina > 2 ? 1.34 : 1);
+  const slowFactor = clamp(movementMultiplier, 0.25, 1);
+  const maxSpeed = (172 + stats.speed * 17) * (onFire ? 1.1 : 1) * (turbo && actor.stamina > 2 ? 1.34 : 1) * slowFactor;
   let dx = moveX;
   let dy = moveY;
   const magnitude = Math.hypot(dx, dy);
   if (magnitude > 1) { dx /= magnitude; dy /= magnitude; }
   const targetVX = dx * maxSpeed;
   const targetVY = dy * maxSpeed;
-  const acceleration = 1040 * dt;
+  const acceleration = 1040 * dt * slowFactor;
   actor.vx += Math.max(-acceleration, Math.min(acceleration, targetVX - actor.vx));
   actor.vy += Math.max(-acceleration, Math.min(acceleration, targetVY - actor.vy));
   if (Math.abs(dx) < 0.01) actor.vx *= Math.pow(0.84, dt * 60);
