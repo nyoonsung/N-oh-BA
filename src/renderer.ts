@@ -961,7 +961,7 @@ function drawShotMeter(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   const left = Math.max(9, Math.min(VIEW_WIDTH - width - 9, worldX(shooter.x, shooter.y) - width / 2));
   const top = Math.max(112, Math.min(380, worldY(shooter.y) - 67));
   // Sweet spot sits right of center to make the release timing more deliberate.
-  const center = left + width * 0.62;
+  const center = left + width * 0.72;
   const greenWidth = zones.greenHalf * width;
   const orangeWidth = zones.orangeHalf * width;
   const orangeStart = Math.max(left, center - orangeWidth);
