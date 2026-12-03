@@ -70,6 +70,20 @@ app.innerHTML = `
         <canvas id="game-canvas" width="960" height="540" aria-label="N-oh-BA arcade basketball game"></canvas>
         <div id="result-overlay" class="result-overlay" hidden></div>
       </div>
+      <div class="touch-controls" id="touch-controls" aria-label="Touch game controls">
+        <div class="touch-dpad" aria-label="Movement">
+          <button class="touch-key up" type="button" data-touch-key="arrowup" aria-label="Move up">▲</button>
+          <button class="touch-key left" type="button" data-touch-key="arrowleft" aria-label="Move left">◀</button>
+          <button class="touch-key down" type="button" data-touch-key="arrowdown" aria-label="Move down">▼</button>
+          <button class="touch-key right" type="button" data-touch-key="arrowright" aria-label="Move right">▶</button>
+        </div>
+        <div class="touch-actions">
+          <button class="touch-key turbo" type="button" data-touch-key="shift">TURBO</button>
+          <button class="touch-key pass" type="button" data-touch-key="z">PASS / STEAL</button>
+          <button class="touch-key shoot" type="button" data-touch-key="x">SHOOT / BLOCK</button>
+          <button class="touch-key switch" type="button" data-touch-key="c">SWITCH</button>
+        </div>
+      </div>
       <div class="controls-bar">
         <span><b class="keycap">↑ ↓ ← →</b> MOVE</span>
         <span><b class="keycap">SHIFT</b> TURBO</span>
@@ -360,6 +374,30 @@ window.addEventListener('keydown', (event) => {
 });
 window.addEventListener('keyup', (event) => keys.delete(event.key.toLowerCase()));
 window.addEventListener('blur', () => { keys.clear(); pressed.clear(); });
+
+document.querySelectorAll<HTMLButtonElement>('[data-touch-key]').forEach((button) => {
+  const key = button.dataset.touchKey;
+  if (!key) return;
+  button.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    if (!keys.has(key)) pressed.add(key);
+    keys.add(key);
+    button.classList.add('pressed');
+    button.setPointerCapture(event.pointerId);
+    void unlockAudio();
+  });
+  const release = (event: PointerEvent) => {
+    event.preventDefault();
+    keys.delete(key);
+    button.classList.remove('pressed');
+  };
+  button.addEventListener('pointerup', release);
+  button.addEventListener('pointercancel', release);
+  button.addEventListener('lostpointercapture', () => {
+    keys.delete(key);
+    button.classList.remove('pressed');
+  });
+});
 
 function getInput(): GameInput {
   return {
