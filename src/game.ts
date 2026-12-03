@@ -185,7 +185,7 @@ export class GameEngine {
         moveY = input.moveY;
         turbo = input.turbo;
       } else {
-        const intent = getAIIntent(actor, this.actors, this.ball, this.controlledId, this.quarter, this.shotClock);
+        const intent = getAIIntent(actor, this.actors, this.ball, this.controlledId, this.quarter, this.shotClock, this.onFireTeam === actor.team);
         moveX = intent.moveX;
         moveY = intent.moveY;
         turbo = intent.turbo;
@@ -329,7 +329,7 @@ export class GameEngine {
       const basketDistance = distance2D(actor.x, actor.y, hoop.x, hoop.y);
       const fireBonus = this.onFireTeam === actor.team ? 2 : 0;
       const dunkRating = Math.min(10, actor.profile.stats.dunk + fireBonus);
-      const dunk = basketDistance < 128 && dunkRating >= 6;
+      const dunk = basketDistance < 96 + dunkRating * 5 && dunkRating >= 6;
       const defenders = this.actors.filter((candidate) => candidate.team !== actor.team);
       const contest = defenders.reduce((nearest, defender) => Math.min(nearest, distance2D(actor.x, actor.y, defender.x, defender.y)), 999);
       const threeRating = Math.min(10, actor.profile.stats.threePoint + fireBonus);
@@ -338,7 +338,7 @@ export class GameEngine {
         ? 0.73 + dunkRating * 0.025
         : 0.24 + threeRating * 0.045 - Math.max(0, basketDistance - 250) * 0.00055;
       chance += (actor.stamina - 65) * 0.001;
-      if (contest < 90) chance -= (90 - contest) * 0.0027;
+      if (contest < 90) chance -= (90 - contest) * (dunk ? 0.0016 : 0.0027);
       if (this.onFireTeam === actor.team) chance += 0.10;
       chance = clamp(chance, 0.12, dunk ? 0.94 : 0.82);
       const madeAim = Math.random() < chance;
@@ -356,7 +356,7 @@ export class GameEngine {
       actor.action = dunk ? 'dunk' : 'shoot';
       actor.actionTimer = dunk ? 0.65 : 0.46;
       actor.z = 1;
-      actor.vz = dunk ? 450 : 210;
+      actor.vz = dunk ? 390 + dunkRating * 12 : 210;
       actor.stamina = Math.max(0, actor.stamina - (dunk ? 12 : 5));
       if (dunk) {
         this.cameraShake = 0.18;
@@ -461,7 +461,7 @@ export class GameEngine {
       actor.action = 'dunk';
       actor.actionTimer = 0.62;
       actor.z = 1;
-      actor.vz = 480;
+      actor.vz = 390 + actor.profile.stats.dunk * 12;
       shootBall(this.ball, actor, hoop, true, passer);
       this.ball.vy += (Math.random() - 0.5) * 8;
       actor.cooldown = 0.95;
