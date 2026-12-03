@@ -131,7 +131,14 @@ export function solveArc(startX: number, startY: number, startZ: number, targetX
   };
 }
 
-export function shootBall(ball: Ball, actor: Actor, hoop: HoopTarget, dunk: boolean, passerId: string | null = null): void {
+export function shootBall(
+  ball: Ball,
+  actor: Actor,
+  hoop: HoopTarget,
+  dunk: boolean,
+  passerId: string | null = null,
+  shotValue?: 2 | 3
+): void {
   const startX = actor.x + actor.facing * 15;
   const startY = actor.y;
   const startZ = dunk ? 72 : 62;
@@ -150,7 +157,7 @@ export function shootBall(ball: Ball, actor: Actor, hoop: HoopTarget, dunk: bool
   ball.targetX = targetX;
   ball.targetY = targetY;
   ball.shotTeam = actor.team;
-  ball.shotValue = dunk ? 2 : Math.abs(targetX - actor.x) > 390 ? 3 : 2;
+  ball.shotValue = dunk ? 2 : shotValue ?? (Math.abs(targetX - actor.x) > 390 ? 3 : 2);
   ball.isDunk = dunk;
   ball.isAlleyOop = passerId !== null && dunk;
   ball.age = 0;
