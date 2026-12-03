@@ -16,13 +16,13 @@ export function getShotMeterZones(distance: number): ShotMeterZones {
 
 export function getShotTiming(distance: number, position: number): ShotTiming {
   const zones = getShotMeterZones(distance);
-  const offset = Math.abs(position - 0.5);
+  const offset = Math.abs(position - 0.62);
   if (offset <= zones.greenHalf) return 'green';
   if (offset <= zones.orangeHalf) return 'orange';
   return 'gray';
 }
 
 export function getShotMeterPosition(elapsed: number): number {
-  const phase = (elapsed * 1.62) % 2;
+  const phase = (elapsed * 0.88) % 2;
   return phase <= 1 ? phase : 2 - phase;
 }
