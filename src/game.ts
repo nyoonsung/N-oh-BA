@@ -356,7 +356,12 @@ export class GameEngine {
       chance = clamp(chance, 0.12, dunk ? 0.94 : 0.82);
       const madeAim = Math.random() < chance;
       const previousPossession = this.possession;
-      const shotTarget = madeAim ? hoop : {
+      const backboardMiss = !madeAim && Math.random() < 0.28;
+      const shotTarget = madeAim ? hoop : backboardMiss ? {
+        ...hoop,
+        x: hoop.x - hoop.facing * (RIM_MISS_MARGIN + 34 + Math.random() * 25),
+        y: hoop.y + (Math.random() - 0.5) * 38
+      } : {
         ...hoop,
         y: hoop.y + (Math.random() < 0.5 ? -1 : 1) * (RIM_MISS_MARGIN + Math.random() * 38),
         x: hoop.x + (Math.random() - 0.5) * 22
