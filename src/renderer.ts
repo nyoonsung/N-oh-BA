@@ -255,7 +255,6 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
 
   rect(ctx, x - headW * 0.52, headY, headW * 1.04, headH, skin);
   rect(ctx, x - headW * 0.58, headY + headH * 0.35, headW * 1.16, headH * 0.43, skin);
-  drawHair(ctx, app.hairStyle, x, headY + 1, headW, skin);
   if (app.beardStyle === 'full_beard') {
     rect(ctx, x - headW * 0.43, headY + headH * 0.68, headW * 0.86, headH * 0.3, '#2a1e1b');
   } else if (app.beardStyle === 'goatee') {
@@ -265,6 +264,7 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   } else if (app.beardStyle === 'stubble') {
     rect(ctx, x - 3 * scale, headY + headH * 0.75, 6 * scale, 1 * scale, '#51403b');
   }
+  drawHair(ctx, app.hairStyle, x, headY + 1, headW, skin);
   rect(ctx, x - headW * 0.22, headY + headH * 0.48, 1.5 * scale, 1.5 * scale, '#26212a');
   rect(ctx, x + headW * 0.15, headY + headH * 0.48, 1.5 * scale, 1.5 * scale, '#26212a');
   if (app.accessories.headband) {
