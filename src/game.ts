@@ -6,6 +6,7 @@ import {
   type Actor, type Ball, type BoxScore
 } from './physics';
 import { playSfx } from './audio';
+import { localizePlayerName } from './localization';
 
 export interface GameInput {
   moveX: number;
@@ -275,7 +276,7 @@ export class GameEngine {
     const next = team[(current + 1) % team.length];
     if (next) {
       this.controlledId = next.id;
-      this.announcement = '조작 선수: ' + next.profile.name.toUpperCase();
+      this.announcement = '조작 선수: ' + localizePlayerName(next.profile.name);
       this.announcementTimer = 0.55;
     }
   }
