@@ -1,7 +1,8 @@
 import './style.css';
-import { FIXED_DT, SKIN_COLORS, TEAM_COLORS } from './constants';
+import { FIXED_DT } from './constants';
 import { PLAYERS, type PlayerProfile, type Position } from './players';
 import { localizePlayerName } from './localization';
+import { drawPlayerSprite, drawPlayerTurnaround } from './player-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
 import { renderGame } from './renderer';
 import { unlockAudio } from './audio';
@@ -56,6 +57,13 @@ app.innerHTML = `
                 <button class="arcade-btn focus-pick-btn" id="focus-pick-btn" type="button">홈팀에 추가</button>
                 <p class="focus-hint" id="focus-hint">선수를 선택해 선발 라인업에 추가하세요.</p>
               </div>
+            </div>
+                      <div class="focus-turnaround">
+              <div class="focus-turnaround-heading">
+                <strong>4방향 선수 스프라이트</strong>
+                <span>정면 · 좌측면 · 우측면 · 후면</span>
+              </div>
+              <canvas id="focus-player-turnaround" width="320" height="116"></canvas>
             </div>
           </aside>
 
@@ -146,6 +154,7 @@ const startButton = document.querySelector<HTMLButtonElement>('#start-btn')!;
 const randomButton = document.querySelector<HTMLButtonElement>('#random-btn')!;
 const resultOverlay = document.querySelector<HTMLDivElement>('#result-overlay')!;
 const focusPlayerCanvas = document.querySelector<HTMLCanvasElement>('#focus-player-canvas')!;
+const focusPlayerTurnaround = document.querySelector<HTMLCanvasElement>('#focus-player-turnaround')!;
 const focusPlayerName = document.querySelector<HTMLElement>('#focus-player-name')!;
 const focusPositionTag = document.querySelector<HTMLElement>('#focus-position-tag')!;
 const focusNumberChip = document.querySelector<HTMLElement>('#focus-number-chip')!;
@@ -184,134 +193,44 @@ function drawMiniPlayer(target: HTMLCanvasElement, player: PlayerProfile, teamIn
   if (!ctx) return;
   const w = target.width;
   const h = target.height;
+  ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = '#111b2c';
+  ctx.fillStyle = '#cfa271';
   ctx.fillRect(0, 0, w, h);
-  ctx.save();
-  const pixelScale = Math.max(1, Math.min(w / 48, h / 56));
-  ctx.translate((w - 48 * pixelScale) / 2, (h - 56 * pixelScale) / 2);
-  ctx.scale(pixelScale, pixelScale);
-  ctx.fillStyle = 'rgba(255,255,255,.04)';
-  for (let y = 5; y < 56; y += 8) ctx.fillRect(0, y, 48, 1);
-  const skin = SKIN_COLORS[player.appearance.skinTone];
-  const kit = TEAM_COLORS[teamIndex];
-  const scale = player.appearance.heightScale;
-  const bodyWidth = player.appearance.bodyWidth;
-  const cx = 24;
-  const foot = 51;
-  const bodyH = Math.round(21 * scale);
-  const torsoW = Math.round(13 * bodyWidth);
-  const top = foot - bodyH;
-  ctx.fillStyle = '#0b101b';
-  ctx.fillRect(cx - 7, foot - 1, 14, 2);
-  ctx.fillStyle = '#aebbd0';
-  ctx.fillRect(cx - 5, foot - 2, 4, 1);
-  ctx.fillRect(cx + 1, foot - 2, 4, 1);
-  ctx.fillStyle = skin;
-  ctx.fillRect(cx - 4, foot - 12, 3, 9);
-  ctx.fillRect(cx + 1, foot - 12, 3, 9);
-  ctx.fillStyle = '#eeeae0';
-  ctx.fillRect(cx - 5, foot - 4, 5, 3);
-  ctx.fillRect(cx + 1, foot - 4, 5, 3);
-  ctx.fillStyle = '#b8c5d1';
-  ctx.fillRect(cx - 5, foot - 1, 5, 1);
-  ctx.fillRect(cx + 1, foot - 1, 5, 1);
-  ctx.fillStyle = '#d1d8df';
-  ctx.fillRect(cx - 4, foot - 3, 2, 1);
-  ctx.fillRect(cx + 2, foot - 3, 2, 1);
-  ctx.fillStyle = kit.shorts;
-  ctx.fillRect(cx - 6, foot - 14, 12, 5);
-  ctx.fillStyle = kit.trim;
-  ctx.fillRect(cx - 5, foot - 13, 1, 4);
-  ctx.fillRect(cx + 4, foot - 13, 1, 4);
-  ctx.fillStyle = kit.jersey;
-  ctx.fillRect(cx - Math.floor(torsoW / 2), top + 7, torsoW, 11);
-  ctx.fillStyle = kit.dark;
-  ctx.fillRect(cx - Math.floor(torsoW / 2), top + 7, 2, 11);
-  ctx.fillRect(cx + Math.floor(torsoW / 2) - 2, top + 7, 2, 11);
-  ctx.fillStyle = kit.trim;
-  ctx.fillRect(cx - 1, top + 8, 2, 3);
-  ctx.fillRect(cx - 4, top + 7, 8, 1);
-  ctx.fillStyle = 'rgba(255,255,255,.22)';
-  ctx.fillRect(cx - Math.floor(torsoW / 2) + 3, top + 10, 1, 6);
-  ctx.fillStyle = kit.glow;
-  ctx.fillRect(cx + 3, top + 15, 2, 1);
-  ctx.fillStyle = kit.trim;
-  ctx.font = 'bold 5px monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText(String(player.number), cx, top + 15);
-  ctx.textAlign = 'left';
-  const headHalf = player.appearance.headShape === 'square' ? 6 : player.appearance.headShape === 'long' ? 4 : 5;
-  ctx.fillStyle = skin;
-  ctx.fillRect(cx - headHalf, top + 1, headHalf * 2, 8);
-  ctx.fillRect(cx - 7, top + 8, 3, 9);
-  ctx.fillRect(cx + 4, top + 8, 3, 9);
-  ctx.fillStyle = 'rgba(255,245,220,.32)';
-  ctx.fillRect(cx - 3, top + 2, 6, 1);
-  ctx.fillStyle = player.appearance.facialHairColor;
-  ctx.fillRect(cx - 3, top + 5, 1, 1);
-  ctx.fillRect(cx + 2, top + 5, 1, 1);
-  ctx.fillRect(cx, top + 6, 1, 1);
-  ctx.fillStyle = player.appearance.hairColor;
-  const hair = player.appearance.hairStyle;
-  if (hair === 'afro') ctx.fillRect(cx - 7, top - 2, 14, 5);
-  else if (hair === 'bald') ctx.fillRect(cx - 4, top + 1, 8, 1);
-  else if (hair === 'braids' || hair === 'dreads') {
-    ctx.fillRect(cx - 5, top - 1, 10, 3);
-    for (let i = -2; i <= 2; i += 1) ctx.fillRect(cx + i * 2, top + 1, 1, hair === 'dreads' ? 6 : 4);
-  } else if (hair === 'long') {
-    ctx.fillRect(cx - 6, top, 12, 3);
-    ctx.fillRect(cx - 6, top + 2, 2, 9);
-    ctx.fillRect(cx + 4, top + 2, 2, 9);
-  } else ctx.fillRect(cx - 5, top, 10, 3);
-  if (hair !== 'bald') {
-    ctx.fillStyle = player.appearance.hairAccentColor;
-    ctx.fillRect(cx - 3, top, 2, 1);
-    ctx.fillRect(cx + 2, top + 1, 1, 1);
-  }
-  if (player.appearance.beardStyle !== 'none') {
-    ctx.fillStyle = player.appearance.facialHairColor;
-    ctx.fillRect(cx - 3, top + 7, 6, 2);
-  }
-  if (player.appearance.browStyle === 'unibrow') {
-    ctx.fillStyle = player.appearance.facialHairColor;
-    ctx.fillRect(cx - 3, top + 4, 6, 1);
-  } else if (player.appearance.browStyle === 'heavy') {
-    ctx.fillStyle = player.appearance.facialHairColor;
-    ctx.fillRect(cx - 4, top + 4, 3, 1);
-    ctx.fillRect(cx + 1, top + 4, 3, 1);
-  }
-  if (player.appearance.accessories.headband) {
-    ctx.fillStyle = player.appearance.headbandColor;
-    ctx.fillRect(cx - 6, top + 3, 12, 2);
-    ctx.fillStyle = kit.jersey;
-    ctx.fillRect(cx - 6, top + 4, 12, 1);
-  }
-  if (player.appearance.accessories.goggles) {
-    ctx.fillStyle = '#172337';
-    ctx.fillRect(cx - 5, top + 4, 10, 2);
-  }
-  if (player.appearance.accessories.armSleeve) {
-    ctx.fillStyle = kit.dark;
-    ctx.fillRect(cx - 8, top + 9, 2, 6);
-  }
-  if (player.appearance.accessories.armTattoos) {
-    ctx.fillStyle = '#2d2528';
-    ctx.fillRect(cx - 8, top + 13, 1, 3);
-    ctx.fillRect(cx + 7, top + 12, 1, 3);
-  }
-  if (player.appearance.accessories.wristbands) {
-    ctx.fillStyle = '#f3eee5';
-    ctx.fillRect(cx - 9, top + 13, 2, 1);
-    ctx.fillRect(cx + 7, top + 13, 2, 1);
-  }
+  const team = teamIndex === 1 ? 1 : 0;
+  const fitHeight = Math.min(h - 2, (w - 3) * 96 / (64 * player.appearance.bodyWidth));
+  drawPlayerSprite(ctx, player, {
+    centerX: w / 2,
+    feetY: h - 1,
+    heightPx: fitHeight,
+    teamIndex: team,
+    view: 'front',
+    pose: 'idle',
+    time: 0,
+    carryBall: true
+  });
   ctx.restore();
 }
 
 function renderFocusedPlayer(): void {
   const player = focusedPlayer;
-  drawMiniPlayer(focusPlayerCanvas, player, 0);
+  const previewContext = focusPlayerCanvas.getContext('2d');
+  if (previewContext) {
+    previewContext.clearRect(0, 0, focusPlayerCanvas.width, focusPlayerCanvas.height);
+    drawPlayerSprite(previewContext, player, {
+      centerX: focusPlayerCanvas.width / 2,
+      feetY: focusPlayerCanvas.height - 4,
+      heightPx: Math.min(focusPlayerCanvas.height - 8, (focusPlayerCanvas.width - 8) * 96 / (64 * player.appearance.bodyWidth)),
+      teamIndex: 0,
+      view: 'front',
+      pose: 'idle',
+      time: 0,
+      carryBall: true
+    });
+  }
+  const turnaroundContext = focusPlayerTurnaround.getContext('2d');
+  if (turnaroundContext) drawPlayerTurnaround(turnaroundContext, player, 0);
   focusPlayerName.textContent = localizePlayerName(player.name);
   focusPositionTag.textContent = player.position + ' · ' + ({
     PG: '포인트 가드', SG: '슈팅 가드', SF: '스몰 포워드', PF: '파워 포워드', C: '센터'
