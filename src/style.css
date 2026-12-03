@@ -238,3 +238,251 @@ button:focus-visible { outline: 3px solid #ffe07b; outline-offset: 3px; }
   .touch-actions { grid-template-columns: repeat(2, minmax(68px, 1fr)); gap: 5px; }
   .touch-key { font-size: 8px; min-height: 34px; padding: 4px; }
 }
+
+
+/* Player editor inspired by classic pixel-basketball roster screens. */
+.player-editor-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(3, 8, 17, .84);
+  backdrop-filter: blur(5px);
+}
+.player-editor-overlay[hidden] { display: none; }
+.player-editor-window {
+  width: min(900px, 100%);
+  max-height: min(92vh, 820px);
+  overflow: auto;
+  color: #f4f1e8;
+  background: linear-gradient(155deg, #0d2a43 0%, #061b30 72%);
+  border: 2px solid #46c7c7;
+  box-shadow: 0 0 0 4px #07111f, 0 24px 75px rgba(0,0,0,.66);
+}
+.player-editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+  background: #8e3048;
+  border-bottom: 3px solid #e5c477;
+}
+.player-editor-header p {
+  margin: 0 0 3px;
+  color: #f5cf9c;
+  font: 800 9px/1.2 monospace;
+  letter-spacing: .14em;
+}
+.player-editor-header h2 {
+  margin: 0;
+  color: #fff5e3;
+  font: 900 20px/1.2 "Malgun Gothic", sans-serif;
+}
+.editor-close {
+  border: 1px solid #9fb6cb;
+  background: #253d58;
+  color: #eff5ff;
+  padding: 8px 12px;
+  font: 800 11px "Malgun Gothic", sans-serif;
+  cursor: pointer;
+}
+.player-editor-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 18px;
+  padding: 18px;
+}
+.editor-preview-panel {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  padding: 12px;
+  background: #102e49;
+  border: 1px solid #315a75;
+  text-align: center;
+}
+.editor-preview-stage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 205px;
+  margin-bottom: 12px;
+  background:
+    linear-gradient(rgba(67,126,153,.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(67,126,153,.1) 1px, transparent 1px),
+    radial-gradient(ellipse at 50% 75%, #1a4862, #0a2239 72%);
+  background-size: 12px 12px, 12px 12px, auto;
+  border: 1px solid #3a6d85;
+}
+#editor-preview {
+  width: 144px;
+  height: 168px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.editor-preview-panel strong {
+  color: #fff3d1;
+  font: 900 15px "Malgun Gothic", sans-serif;
+}
+.editor-preview-panel span {
+  margin-top: 5px;
+  color: #7de0df;
+  font: 800 10px monospace;
+}
+.editor-preview-panel p {
+  margin: 12px 0 2px;
+  color: #91a9bd;
+  font: 10px "Malgun Gothic", sans-serif;
+}
+.editor-fields {
+  display: grid;
+  align-content: start;
+  gap: 13px;
+  min-width: 0;
+}
+.editor-field-row {
+  display: grid;
+  grid-template-columns: minmax(100px, .7fr) minmax(0, 1.3fr);
+  gap: 12px;
+}
+.editor-fields label {
+  display: grid;
+  gap: 6px;
+  color: #cad8e4;
+  font: 800 10px "Malgun Gothic", sans-serif;
+}
+.editor-fields input[type="number"],
+.editor-fields select {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 7px 10px;
+  color: #eff5ff;
+  background: #203b56;
+  border: 1px solid #496b87;
+  border-radius: 0;
+  font: 700 12px "Malgun Gothic", sans-serif;
+}
+.editor-fields input:focus,
+.editor-fields select:focus {
+  outline: 2px solid #69d9d4;
+  outline-offset: 1px;
+}
+.editor-height {
+  padding: 10px 12px;
+  background: rgba(42,84,111,.42);
+  border: 1px solid #315d78;
+}
+.editor-height strong {
+  justify-self: end;
+  color: #7fe1dc;
+  font: 900 12px monospace;
+}
+.editor-height input[type="range"] {
+  width: 100%;
+  accent-color: #5bd2cc;
+}
+.editor-option-group {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  background: rgba(24,53,78,.72);
+  border: 1px solid #284e6b;
+}
+.editor-option-group > span {
+  color: #cad8e4;
+  font: 800 10px "Malgun Gothic", sans-serif;
+}
+.editor-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.editor-swatches button {
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  border: 2px solid #7f98ad;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  cursor: pointer;
+}
+.editor-swatches button.active {
+  border-color: #fff3d5;
+  outline-color: #60d6d0;
+  transform: translateY(-1px);
+}
+.hair-swatches button {
+  border-radius: 50%;
+  border-color: rgba(239,245,255,.55);
+}
+.editor-rating-panel {
+  padding: 10px 12px;
+  background: #0b2237;
+  border: 1px solid #31536c;
+}
+.editor-rating-title {
+  margin-bottom: 8px;
+  color: #e7cb83;
+  font: 900 10px "Malgun Gothic", sans-serif;
+}
+.editor-stats {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px 14px;
+}
+.editor-stat {
+  display: grid;
+  grid-template-columns: 42px minmax(0,1fr) 30px;
+  align-items: center;
+  gap: 6px;
+  color: #cad8e4;
+  font: 9px "Malgun Gothic", sans-serif;
+}
+.editor-stat > div {
+  height: 5px;
+  overflow: hidden;
+  background: #081522;
+}
+.editor-stat > div i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #3ba9a3, #9be56c);
+}
+.editor-stat b {
+  color: #f2e5c3;
+  text-align: right;
+  font: 800 9px monospace;
+}
+.player-editor-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 18px;
+  background: #081a2c;
+  border-top: 1px solid #294b66;
+}
+.player-editor-footer p {
+  margin: 0;
+  color: #9bb3c7;
+  font: 10px/1.5 "Malgun Gothic", sans-serif;
+}
+.player-editor-footer .arcade-btn {
+  min-width: 155px;
+  white-space: nowrap;
+}
+@media (max-width: 650px) {
+  .player-editor-overlay { padding: 7px; }
+  .player-editor-window { max-height: 96vh; }
+  .player-editor-layout { grid-template-columns: 1fr; gap: 12px; padding: 12px; }
+  .editor-preview-panel { display: grid; grid-template-columns: 118px minmax(0,1fr); grid-template-rows: auto auto; gap: 5px 12px; text-align: left; }
+  .editor-preview-stage { grid-row: 1 / span 3; width: 118px; min-height: 138px; margin: 0; }
+  #editor-preview { width: 112px; height: 132px; }
+  .editor-preview-panel p { margin: 0; }
+  .player-editor-footer { align-items: stretch; flex-direction: column; }
+  .player-editor-footer .arcade-btn { width: 100%; }
+}
