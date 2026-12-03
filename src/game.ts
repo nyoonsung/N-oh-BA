@@ -67,7 +67,7 @@ export class GameEngine {
   result: MatchResult | null = null;
   private dribbleTimer = 0;
   private lastShotTeam: TeamId | null = null;
-  private passAssists: Record<string, number> = {};
+  private assistLinks: Record<string, { passerId: string; time: number }> = {};
   private pendingQuarterEnd = false;
   private userRoster: PlayerProfile[] = [];
   private opponentRoster: PlayerProfile[] = [];
@@ -95,7 +95,7 @@ export class GameEngine {
     this.announcementTimer = 1.8;
     this.inboundTimer = 0;
     this.pendingQuarterEnd = false;
-    this.passAssists = {};
+    this.assistLinks = {};
     this.recentScore = 0;
 
     for (const profile of userRoster) this.actors.push(createActor(profile, 0, 320, 300));
@@ -186,7 +186,7 @@ export class GameEngine {
           actor.cooldown = intent.action === 'shoot' ? 1.2 : 0.85;
         }
       }
-      moveActor(actor, moveX, moveY, dt, turbo);
+      moveActor(actor, moveX, moveY, dt, turbo, this.onFireTeam === actor.team);
       if (actor.z === 0 && Math.hypot(actor.vx, actor.vy) < 9 && !actor.hasBall && actor.action === 'run') actor.action = 'idle';
     }
 
@@ -283,7 +283,7 @@ export class GameEngine {
     }
     const carrier = this.actors.find((candidate) => candidate.hasBall && candidate.team !== actor.team);
     if (!carrier || distance2D(actor.x, actor.y, carrier.x, carrier.y) > 62) return;
-    const chance = 0.17 + actor.profile.stats.defense * 0.038 - carrier.profile.stats.speed * 0.006;
+    const chance = 0.17 + actor.profile.stats.defense * 0.038 - carrier.profile.stats.speed * 0.006 + (this.onFireTeam === actor.team ? 0.08 : 0);
     actor.cooldown = 0.72;
     if (Math.random() < chance) {
       releaseOwner(this.ball, this.actors);
@@ -305,6 +305,15 @@ export class GameEngine {
 
   private handleShootOrBlock(actor?: Actor): void {
     if (!actor || !this.ball || actor.cooldown > 0) return;
+    if (!actor.hasBall && this.ball.mode === 'shot' && this.ball.shotTeam !== actor.team) {
+      const ballDistance = distance2D(actor.x, actor.y, this.ball.x, this.ball.y);
+      if (ballDistance < 138) {
+        actor.z = 1; actor.vz = 430; actor.action = 'block'; actor.actionTimer = 0.38;
+        actor.cooldown = 0.62;
+        if (ballDistance < 78 && Math.random() < 0.27 + actor.profile.stats.defense * 0.045) this.blockShot(actor);
+        return;
+      }
+    }
     if (actor.hasBall) {
       const hoop = goalXForTeam(actor.team, this.quarter) < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
       const basketDistance = distance2D(actor.x, actor.y, hoop.x, hoop.y);
@@ -414,6 +423,7 @@ export class GameEngine {
     }
     const wasAlleyOop = this.ball.isAlleyOop && previousMode === 'pass';
     const passer = this.ball.passerId;
+    if (passer) this.assistLinks[actor.id] = { passerId: passer, time: this.gameTime };
     attachBall(this.ball, actor);
     this.possession = actor.team;
     this.ball.lastTouchTeam = actor.team;
@@ -435,7 +445,6 @@ export class GameEngine {
     }
     if (previousMode === 'pass') {
       playSfx('pass', 0.4);
-      if (passer) this.passAssists[actor.id] = this.gameTime;
     }
   }
 
@@ -447,10 +456,12 @@ export class GameEngine {
     const value = this.ball.shotValue;
     this.score[team] += value;
     if (shooter) shooter.box.points += value;
-    if (passer && shooter && this.gameTime - (this.passAssists[shooter.id] ?? -100) < 8) {
-      const assister = this.actors.find((actor) => actor.id === passer);
+    const assistLink = shooter ? this.assistLinks[shooter.id] : undefined;
+    if (assistLink && this.gameTime - assistLink.time < 8) {
+      const assister = this.actors.find((actor) => actor.id === assistLink.passerId);
       if (assister) assister.box.assists += 1;
     }
+    if (shooter) delete this.assistLinks[shooter.id];
     this.recentScore = value;
     this.fireStreak[team] += 1;
     this.fireStreak[(1 - team) as TeamId] = 0;
@@ -477,6 +488,7 @@ export class GameEngine {
   private startInbound(team: TeamId): void {
     if (!this.ball) return;
     releaseOwner(this.ball, this.actors);
+    this.lastShotTeam = null;
     this.possession = team;
     this.shotClock = SHOT_CLOCK_SECONDS;
     this.setFormation(team);
@@ -529,7 +541,7 @@ export class GameEngine {
     })).sort((a, b) => b.rating - a.rating);
     this.result = {
       winner: this.score[0] === this.score[1] ? 'draw' : this.score[0] > this.score[1] ? 0 : 1,
-      score: [...this.score],
+      score: [this.score[0], this.score[1]],
       mvp: players[0],
       players
     };
