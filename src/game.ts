@@ -56,6 +56,7 @@ export class GameEngine {
   controlledId = '';
   possession: TeamId = 0;
   onFireTeam: TeamId | null = null;
+  private onFireTimer = 0;
   fireStreak: [number, number] = [0, 0];
   particles: Particle[] = [];
   cameraShake = 0;
@@ -88,6 +89,7 @@ export class GameEngine {
     this.shotClock = SHOT_CLOCK_SECONDS;
     this.state = 'playing';
     this.onFireTeam = null;
+    this.onFireTimer = 0;
     this.fireStreak = [0, 0];
     this.particles = [];
     this.cameraShake = 0;
@@ -124,6 +126,10 @@ export class GameEngine {
     this.announcementTimer = Math.max(0, this.announcementTimer - dt);
     this.scoreFlash = Math.max(0, this.scoreFlash - dt);
     this.cameraShake = Math.max(0, this.cameraShake - dt);
+    if (this.onFireTeam !== null) {
+      this.onFireTimer = Math.max(0, this.onFireTimer - dt);
+      if (this.onFireTimer === 0) this.onFireTeam = null;
+    }
     this.updateParticles(dt);
 
     if (this.hitStop > 0) {
@@ -321,11 +327,11 @@ export class GameEngine {
     if (actor.hasBall) {
       const hoop = goalXForTeam(actor.team, this.quarter) < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
       const basketDistance = distance2D(actor.x, actor.y, hoop.x, hoop.y);
-      const dunk = basketDistance < 128 && actor.profile.stats.dunk >= 6;
-      const defenders = this.actors.filter((candidate) => candidate.team !== actor.team);
-      const contest = defenders.reduce((nearest, defender) => Math.min(nearest, distance2D(actor.x, actor.y, defender.x, defender.y)), 999);
       const fireBonus = this.onFireTeam === actor.team ? 2 : 0;
       const dunkRating = Math.min(10, actor.profile.stats.dunk + fireBonus);
+      const dunk = basketDistance < 128 && dunkRating >= 6;
+      const defenders = this.actors.filter((candidate) => candidate.team !== actor.team);
+      const contest = defenders.reduce((nearest, defender) => Math.min(nearest, distance2D(actor.x, actor.y, defender.x, defender.y)), 999);
       const threeRating = Math.min(10, actor.profile.stats.threePoint + fireBonus);
       const isThree = basketDistance > 390;
       let chance = dunk
@@ -444,7 +450,7 @@ export class GameEngine {
       this.shotClock = SHOT_CLOCK_SECONDS;
     }
 
-    if (passer && wasPassToTarget && !wasAlleyOop) {
+    if (passer && wasPassToTarget) {
       this.assistLinks[actor.id] = { passerId: passer, time: this.gameTime };
     }
     attachBall(this.ball, actor);
@@ -489,11 +495,16 @@ export class GameEngine {
     this.fireStreak[(1 - team) as TeamId] = 0;
     if (this.fireStreak[team] >= 3) {
       this.onFireTeam = team;
+      this.onFireTimer = 12;
       this.announcement = '🔥 ON FIRE! 🔥';
       this.announcementTimer = 1.6;
       this.emit(this.ball.x, this.ball.y, 30, '#ff6c43', 28, 280);
       this.emit(this.ball.x, this.ball.y, 20, '#ffc34f', 20, 240);
     } else {
+      if (this.onFireTeam !== null && this.onFireTeam !== team) {
+        this.onFireTeam = null;
+        this.onFireTimer = 0;
+      }
       this.announcement = (value === 3 ? 'FROM DOWNTOWN! +' : (this.ball.isDunk ? 'MONSTER JAM! +' : 'BUCKET! +')) + value;
       this.announcementTimer = 1.15;
     }
@@ -538,7 +549,6 @@ export class GameEngine {
     this.ball.isAlleyOop = false;
     this.inboundActorId = receiver.id;
     this.inboundTimer = 0.72;
-    if (this.onFireTeam !== team) this.onFireTeam = null;
   }
 
   private finishQuarter(): void {
