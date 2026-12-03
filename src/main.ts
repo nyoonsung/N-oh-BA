@@ -1,0 +1,394 @@
+import './style.css';
+import { FIXED_DT, SKIN_COLORS, TEAM_COLORS } from './constants';
+import { PLAYERS, type PlayerProfile, type Position } from './players';
+import { GameEngine, type GameInput, type MatchResult } from './game';
+import { renderGame } from './renderer';
+import { unlockAudio } from './audio';
+
+const app = document.querySelector<HTMLDivElement>('#app');
+if (!app) throw new Error('Application mount element #app was not found.');
+
+app.innerHTML = `
+  <div class="arcade-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">NB</div>
+        <div><h1>N-OH-BA</h1><p>FULL COURT ARCADE • 3 ON 3</p></div>
+      </div>
+      <div class="topbar-tag">PIXEL BASKETBALL<br>EST. 2026 • INSERT COIN</div>
+    </header>
+
+    <section id="lobby-screen" class="screen active">
+      <div class="lobby-head">
+        <div>
+          <div class="kicker">PLAYER SELECT / 01</div>
+          <h2 class="section-title">BUILD YOUR STARTING FIVE.<br>THEN TAKE THE COURT.</h2>
+          <p class="section-copy">Choose three players from the 100-player roster. Every player has a distinct pixel silhouette, body type and skill profile.</p>
+        </div>
+        <div class="kicker">HOME: RED KIT &nbsp; / &nbsp; AWAY: BLUE KIT</div>
+      </div>
+
+      <div class="lobby-layout">
+        <section class="panel roster-panel">
+          <div class="roster-toolbar">
+            <div class="tabs" id="position-tabs">
+              <button class="tab active" data-position="ALL">ALL</button>
+              <button class="tab" data-position="PG">PG</button>
+              <button class="tab" data-position="SG">SG</button>
+              <button class="tab" data-position="SF">SF</button>
+              <button class="tab" data-position="PF">PF</button>
+              <button class="tab" data-position="C">C</button>
+            </div>
+            <div class="roster-count" id="roster-count">100 PLAYERS</div>
+          </div>
+          <div class="roster-grid" id="roster-grid"></div>
+        </section>
+
+        <aside class="panel selection-panel">
+          <div class="team-heading"><h3>HOME LINEUP</h3><span id="pick-count">00 / 03</span></div>
+          <div class="lineup-list" id="lineup-list"></div>
+          <div class="vs-divider">VERSUS</div>
+          <div class="cpu-card">
+            <div class="cpu-emblem">CPU</div>
+            <div><strong>AWAY CHALLENGERS</strong><small>3 players • Blue team kit • AI controlled</small></div>
+          </div>
+          <div class="action-row">
+            <button class="arcade-btn secondary" id="random-btn">RANDOM MATCH</button>
+            <button class="arcade-btn" id="start-btn" disabled>TIP OFF</button>
+          </div>
+          <p class="selection-hint" id="selection-hint">SELECT 3 PLAYERS TO UNLOCK TIP OFF</p>
+        </aside>
+      </div>
+    </section>
+
+    <section id="game-screen" class="screen game-screen">
+      <div class="game-topline">
+        <h2>COURT 01 / THE NEON GYM</h2>
+        <span>2 QUARTERS · 2:00 EACH · 24 SECOND SHOT CLOCK</span>
+      </div>
+      <div class="game-stage">
+        <canvas id="game-canvas" width="960" height="540" aria-label="N-oh-BA arcade basketball game"></canvas>
+        <div id="result-overlay" class="result-overlay" hidden></div>
+      </div>
+      <div class="controls-bar">
+        <span><b class="keycap">↑ ↓ ← →</b> MOVE</span>
+        <span><b class="keycap">SHIFT</b> TURBO</span>
+        <span><b class="keycap">Z</b> PASS / STEAL</span>
+        <span><b class="keycap">X</b> SHOOT / BLOCK</span>
+        <span><b class="keycap">C</b> SWITCH</span>
+      </div>
+    </section>
+
+    <div class="footer-note">N-OH-BA • 2.5D PIXEL COURT • BUILT FOR THE BUZZER</div>
+  </div>
+`;
+
+const lobbyScreen = document.querySelector<HTMLElement>('#lobby-screen')!;
+const gameScreen = document.querySelector<HTMLElement>('#game-screen')!;
+const rosterGrid = document.querySelector<HTMLDivElement>('#roster-grid')!;
+const lineupList = document.querySelector<HTMLDivElement>('#lineup-list')!;
+const rosterCount = document.querySelector<HTMLDivElement>('#roster-count')!;
+const pickCount = document.querySelector<HTMLSpanElement>('#pick-count')!;
+const hint = document.querySelector<HTMLParagraphElement>('#selection-hint')!;
+const startButton = document.querySelector<HTMLButtonElement>('#start-btn')!;
+const randomButton = document.querySelector<HTMLButtonElement>('#random-btn')!;
+const resultOverlay = document.querySelector<HTMLDivElement>('#result-overlay')!;
+const canvas = document.querySelector<HTMLCanvasElement>('#game-canvas')!;
+const context = canvas.getContext('2d', { alpha: false });
+if (!context) throw new Error('Canvas 2D context is not supported by this browser.');
+context.imageSmoothingEnabled = false;
+
+let selectedPlayers: PlayerProfile[] = [];
+let cpuPlayers: PlayerProfile[] = [];
+let activePosition: Position | 'ALL' = 'ALL';
+let game: GameEngine | null = null;
+let showResult = false;
+const keys = new Set<string>();
+const pressed = new Set<string>();
+let lastFrame = 0;
+let accumulator = 0;
+
+function escapeText(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] ?? char));
+}
+
+function drawMiniPlayer(target: HTMLCanvasElement, player: PlayerProfile, teamIndex = 0): void {
+  const ctx = target.getContext('2d');
+  if (!ctx) return;
+  const w = target.width;
+  const h = target.height;
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#111b2c';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = 'rgba(255,255,255,.04)';
+  for (let y = 5; y < h; y += 8) ctx.fillRect(0, y, w, 1);
+  const skin = SKIN_COLORS[player.appearance.skinTone];
+  const kit = TEAM_COLORS[teamIndex];
+  const scale = player.appearance.heightScale;
+  const bodyWidth = player.appearance.bodyWidth;
+  const cx = Math.round(w / 2);
+  const foot = h - 5;
+  const bodyH = Math.round(21 * scale);
+  const torsoW = Math.round(13 * bodyWidth);
+  const top = foot - bodyH;
+  ctx.fillStyle = '#0b101b';
+  ctx.fillRect(cx - 7, foot - 1, 14, 2);
+  ctx.fillStyle = skin;
+  ctx.fillRect(cx - 4, foot - 12, 3, 9);
+  ctx.fillRect(cx + 1, foot - 12, 3, 9);
+  ctx.fillStyle = '#eeeae0';
+  ctx.fillRect(cx - 5, foot - 4, 5, 3);
+  ctx.fillRect(cx + 1, foot - 4, 5, 3);
+  ctx.fillStyle = kit.shorts;
+  ctx.fillRect(cx - 6, foot - 14, 12, 5);
+  ctx.fillStyle = kit.jersey;
+  ctx.fillRect(cx - Math.floor(torsoW / 2), top + 7, torsoW, 11);
+  ctx.fillStyle = kit.trim;
+  ctx.fillRect(cx - 1, top + 8, 2, 3);
+  ctx.fillStyle = skin;
+  ctx.fillRect(cx - 5, top + 1, 10, 8);
+  ctx.fillRect(cx - 7, top + 8, 3, 9);
+  ctx.fillRect(cx + 4, top + 8, 3, 9);
+  ctx.fillStyle = '#201e26';
+  const hair = player.appearance.hairStyle;
+  if (hair === 'afro') ctx.fillRect(cx - 7, top - 2, 14, 5);
+  else if (hair === 'bald') ctx.fillRect(cx - 4, top + 1, 8, 1);
+  else if (hair === 'braids' || hair === 'dreads') {
+    ctx.fillRect(cx - 5, top - 1, 10, 3);
+    for (let i = -2; i <= 2; i += 1) ctx.fillRect(cx + i * 2, top + 1, 1, hair === 'dreads' ? 6 : 4);
+  } else if (hair === 'long') {
+    ctx.fillRect(cx - 6, top, 12, 3);
+    ctx.fillRect(cx - 6, top + 2, 2, 9);
+    ctx.fillRect(cx + 4, top + 2, 2, 9);
+  } else ctx.fillRect(cx - 5, top, 10, 3);
+  if (player.appearance.beardStyle !== 'none') {
+    ctx.fillStyle = '#30211d';
+    ctx.fillRect(cx - 3, top + 7, 6, 2);
+  }
+  if (player.appearance.accessories.headband) {
+    ctx.fillStyle = '#f6f0e5';
+    ctx.fillRect(cx - 6, top + 3, 12, 2);
+  }
+  if (player.appearance.accessories.goggles) {
+    ctx.fillStyle = '#172337';
+    ctx.fillRect(cx - 5, top + 4, 10, 2);
+  }
+  if (player.appearance.accessories.armSleeve) {
+    ctx.fillStyle = kit.dark;
+    ctx.fillRect(cx - 8, top + 9, 2, 6);
+  }
+}
+
+function renderRoster(): void {
+  const visible = activePosition === 'ALL' ? PLAYERS : PLAYERS.filter((player) => player.position === activePosition);
+  rosterCount.textContent = visible.length.toString().padStart(3, '0') + ' PLAYERS';
+  rosterGrid.innerHTML = visible.map((player) => {
+    const selected = selectedPlayers.some((entry) => entry.id === player.id);
+    const stats = [player.stats.speed, player.stats.threePoint, player.stats.dunk, player.stats.defense];
+    return `
+      <button class="player-card ${selected ? 'selected' : ''}" data-player-id="${player.id}" type="button" aria-pressed="${selected}">
+        <canvas width="48" height="56" data-card-player="${player.id}"></canvas>
+        <span class="player-card-info">
+          <span class="player-name">${escapeText(player.name)}</span>
+          <span class="player-meta">#${player.number} <b>${player.position}</b></span>
+          <span class="player-rating">${stats.map((stat) => `<span class="rating-track"><i style="width:${stat * 10}%"></i></span>`).join('')}</span>
+        </span>
+      </button>`;
+  }).join('');
+  rosterGrid.querySelectorAll<HTMLCanvasElement>('canvas[data-card-player]').forEach((portrait) => {
+    const profile = PLAYERS.find((player) => player.id === portrait.dataset.cardPlayer);
+    if (profile) drawMiniPlayer(portrait, profile, 0);
+  });
+  rosterGrid.querySelectorAll<HTMLButtonElement>('.player-card').forEach((button) => {
+    button.addEventListener('click', () => {
+      const player = PLAYERS.find((entry) => entry.id === button.dataset.playerId);
+      if (!player) return;
+      const existing = selectedPlayers.findIndex((entry) => entry.id === player.id);
+      if (existing >= 0) selectedPlayers.splice(existing, 1);
+      else if (selectedPlayers.length < 3) selectedPlayers.push(player);
+      else {
+        hint.textContent = 'LINEUP FULL — REMOVE A PLAYER FIRST';
+        return;
+      }
+      renderLobby();
+    });
+  });
+}
+
+function renderLineup(): void {
+  pickCount.textContent = String(selectedPlayers.length).padStart(2, '0') + ' / 03';
+  lineupList.innerHTML = [0, 1, 2].map((index) => {
+    const player = selectedPlayers[index];
+    if (!player) return '<div class="lineup-card empty">OPEN SLOT</div>';
+    return `
+      <div class="lineup-card">
+        <canvas width="48" height="56" data-lineup-player="${player.id}"></canvas>
+        <div><div class="lineup-name">${escapeText(player.name)}</div><div class="lineup-detail">#${player.number} / ${player.position}</div></div>
+        <button class="remove-pick" type="button" data-remove-player="${player.id}" aria-label="Remove ${escapeText(player.name)}">×</button>
+      </div>`;
+  }).join('');
+  lineupList.querySelectorAll<HTMLCanvasElement>('canvas[data-lineup-player]').forEach((portrait) => {
+    const profile = selectedPlayers.find((player) => player.id === portrait.dataset.lineupPlayer);
+    if (profile) drawMiniPlayer(portrait, profile, 0);
+  });
+  lineupList.querySelectorAll<HTMLButtonElement>('[data-remove-player]').forEach((button) => {
+    button.addEventListener('click', () => {
+      selectedPlayers = selectedPlayers.filter((player) => player.id !== button.dataset.removePlayer);
+      renderLobby();
+    });
+  });
+}
+
+function renderLobby(): void {
+  renderRoster();
+  renderLineup();
+  startButton.disabled = selectedPlayers.length !== 3;
+  hint.textContent = selectedPlayers.length === 3
+    ? 'LINEUP LOCKED — READY FOR TIP OFF'
+    : 'SELECT ' + (3 - selectedPlayers.length) + ' MORE PLAYER' + (3 - selectedPlayers.length === 1 ? '' : 'S');
+}
+
+function randomSelection(source: PlayerProfile[], count: number, exclude: Set<string> = new Set()): PlayerProfile[] {
+  const pool = source.filter((player) => !exclude.has(player.id));
+  const shuffled = [...pool].sort(() => Math.random() - 0.5);
+  const result: PlayerProfile[] = [];
+  for (const position of ['PG', 'SG', 'SF', 'PF', 'C'] as Position[]) {
+    const candidate = shuffled.find((player) => player.position === position && !result.some((item) => item.id === player.id));
+    if (candidate && result.length < count) result.push(candidate);
+  }
+  for (const candidate of shuffled) {
+    if (result.length >= count) break;
+    if (!result.some((item) => item.id === candidate.id)) result.push(candidate);
+  }
+  return result;
+}
+
+function makeCpuRoster(): PlayerProfile[] {
+  const exclude = new Set(selectedPlayers.map((player) => player.id));
+  return randomSelection(PLAYERS, 3, exclude);
+}
+
+function startMatch(): void {
+  if (selectedPlayers.length !== 3) return;
+  void unlockAudio();
+  cpuPlayers = cpuPlayers.length === 3 ? cpuPlayers : makeCpuRoster();
+  game = new GameEngine();
+  game.start(selectedPlayers, cpuPlayers);
+  lobbyScreen.classList.remove('active');
+  gameScreen.classList.add('active');
+  resultOverlay.hidden = true;
+  showResult = false;
+  keys.clear();
+  pressed.clear();
+  lastFrame = 0;
+  accumulator = 0;
+}
+
+function formatTeam(team: number): string {
+  return team === 0 ? 'HOME' : 'AWAY';
+}
+
+function renderResult(result: MatchResult): void {
+  if (showResult) return;
+  showResult = true;
+  const winnerText = result.winner === 'draw' ? 'DRAW GAME' : result.winner === 0 ? 'YOU TAKE THE W!' : 'CPU TAKES THE W';
+  const rows = result.players.map((player) => `
+    <tr class="${player.team === 0 ? 'user-team' : 'cpu-team'}">
+      <td>${formatTeam(player.team)} · #${player.number} ${escapeText(player.name)}</td>
+      <td>${player.box.points}</td><td>${player.box.rebounds}</td><td>${player.box.assists}</td><td>${player.box.steals}</td><td>${player.box.blocks}</td>
+    </tr>`).join('');
+  resultOverlay.innerHTML = `
+    <div class="result-card">
+      <div class="result-label">FINAL BUZZER / MATCH COMPLETE</div>
+      <div class="result-score">
+        <strong style="color:#ff8b89">${result.score[0]}</strong><span>—</span><strong style="color:#8fc4ff">${result.score[1]}</strong>
+      </div>
+      <h2 class="result-winner">${winnerText}</h2>
+      <div class="mvp-box">
+        <div class="mvp-star">★</div>
+        <div><strong>GAME MVP — ${escapeText(result.mvp.name)}</strong><small>#${result.mvp.number} ${result.mvp.position} &nbsp;·&nbsp; ${result.mvp.box.points} PTS / ${result.mvp.box.rebounds} REB / ${result.mvp.box.assists} AST / ${result.mvp.box.blocks} BLK</small></div>
+      </div>
+      <div class="stats-wrap">
+        <table class="stats-table">
+          <thead><tr><th>PLAYER</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+      <div class="result-actions">
+        <button class="arcade-btn" id="rematch-btn">REMATCH</button>
+        <button class="arcade-btn secondary" id="roster-btn">ROSTER SELECT</button>
+      </div>
+    </div>`;
+  resultOverlay.hidden = false;
+  document.querySelector<HTMLButtonElement>('#rematch-btn')?.addEventListener('click', () => startMatch());
+  document.querySelector<HTMLButtonElement>('#roster-btn')?.addEventListener('click', () => {
+    resultOverlay.hidden = true;
+    gameScreen.classList.remove('active');
+    lobbyScreen.classList.add('active');
+    showResult = false;
+    renderLobby();
+  });
+}
+
+document.querySelectorAll<HTMLButtonElement>('[data-position]').forEach((button) => {
+  button.addEventListener('click', () => {
+    activePosition = button.dataset.position as Position | 'ALL';
+    document.querySelectorAll('[data-position]').forEach((tab) => tab.classList.toggle('active', tab === button));
+    renderRoster();
+  });
+});
+
+randomButton.addEventListener('click', () => {
+  selectedPlayers = randomSelection(PLAYERS, 3);
+  cpuPlayers = [];
+  renderLobby();
+});
+startButton.addEventListener('click', startMatch);
+
+window.addEventListener('keydown', (event) => {
+  const key = event.key.toLowerCase();
+  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) event.preventDefault();
+  if (!keys.has(key)) pressed.add(key);
+  keys.add(key);
+  if (gameScreen.classList.contains('active')) void unlockAudio();
+});
+window.addEventListener('keyup', (event) => keys.delete(event.key.toLowerCase()));
+window.addEventListener('blur', () => { keys.clear(); pressed.clear(); });
+
+function getInput(): GameInput {
+  return {
+    moveX: (keys.has('arrowright') || keys.has('d') ? 1 : 0) - (keys.has('arrowleft') || keys.has('a') ? 1 : 0),
+    moveY: (keys.has('arrowdown') || keys.has('s') ? 1 : 0) - (keys.has('arrowup') || keys.has('w') ? 1 : 0),
+    turbo: keys.has('shift'),
+    passPressed: pressed.has('z'),
+    shootPressed: pressed.has('x') || pressed.has(' '),
+    switchPressed: pressed.has('c')
+  };
+}
+
+function frame(timestamp: number): void {
+  requestAnimationFrame(frame);
+  if (!lastFrame) lastFrame = timestamp;
+  const elapsed = Math.min(0.1, (timestamp - lastFrame) / 1000);
+  lastFrame = timestamp;
+
+  if (game && gameScreen.classList.contains('active')) {
+    accumulator += elapsed;
+    let firstStep = true;
+    while (accumulator >= FIXED_DT) {
+      const input = getInput();
+      game.update(FIXED_DT, firstStep ? input : {
+        ...input, passPressed: false, shootPressed: false, switchPressed: false
+      });
+      firstStep = false;
+      accumulator -= FIXED_DT;
+    }
+    pressed.clear();
+    renderGame(context, game);
+    if (game.state === 'result' && game.result) renderResult(game.result);
+  }
+}
+
+renderLobby();
+requestAnimationFrame(frame);
