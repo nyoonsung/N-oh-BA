@@ -10,6 +10,7 @@ export interface PlayerProfile {
   number: number;
   appearance: {
     skinTone: SkinTone;
+    hairColor: string;
     heightScale: number;
     bodyWidth: number;
     hairStyle: HairStyle;
@@ -140,7 +141,7 @@ function buildPlayer(position: Position, row: Row, index: number): PlayerProfile
     id: position + '-' + String(index + 1).padStart(2, '0'),
     name, position, number,
     appearance: {
-      skinTone, heightScale, bodyWidth, hairStyle, beardStyle,
+      skinTone, hairColor: skinTone === 'light' || skinTone === 'tan' ? '#49352d' : '#201e26', heightScale, bodyWidth, hairStyle, beardStyle,
       accessories: {
         headband: accessoryCode.includes('h'),
         armSleeve: accessoryCode.includes('a'),
