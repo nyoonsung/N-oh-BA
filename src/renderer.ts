@@ -494,12 +494,12 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   const app = profile.appearance;
   const team = TEAM_COLORS[actor.team];
   const depth = depthFactor(actor.y);
-  // 200px source character, compressed by perspective for distant lanes.
-  const scale = 0.42 + depth * 0.58;
+  // Detailed source sprite stays dense, while its in-game footprint remains court-proportional.
+  const scale = 0.60 + depth * 0.35;
   const x = worldX(actor.x, actor.y);
   const ground = worldY(actor.y, actor.z);
-  const height = 200 * app.heightScale * scale;
-  const bodyW = 67 * app.bodyWidth * scale;
+  const height = 76 * app.heightScale * scale;
+  const bodyW = 25.5 * app.bodyWidth * scale;
   const skin = SKIN_COLORS[app.skinTone];
   const skinLight = app.skinTone === 'dark' ? '#85552f' : app.skinTone === 'brown' ? '#b97843' : '#f6dfbd';
   const skinShadow = app.skinTone === 'dark' ? '#321d17' : app.skinTone === 'brown' ? '#63391f' : '#a96e4e';
