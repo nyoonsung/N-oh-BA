@@ -105,7 +105,7 @@ function drawCourt(ctx: CanvasRenderingContext2D, game: GameEngine): void {
     const side = hoopX < 600 ? 1 : -1;
     ctx.strokeStyle = 'rgba(255,239,206,0.95)';
     ctx.lineWidth = 2;
-    ctx.strokeRect(sx - 100, sy - 44, 100, 88);
+    ctx.strokeRect(sx - side * 100, sy - 44, 100, 88);
     ctx.beginPath();
     ctx.ellipse(sx + side * 24, sy, 75, 57, 0, -Math.PI / 2, Math.PI / 2);
     ctx.stroke();
