@@ -195,6 +195,7 @@ function renderRoster(): void {
         <span class="player-card-info">
           <span class="player-name">${escapeText(player.name)}</span>
           <span class="player-meta">#${player.number} <b>${player.position}</b></span>
+          <span class="player-rating-labels"><i>SPD</i><i>3PT</i><i>DUNK</i><i>DEF</i></span>
           <span class="player-rating">${stats.map((stat) => `<span class="rating-track"><i style="width:${stat * 10}%"></i></span>`).join('')}</span>
         </span>
       </button>`;
@@ -330,6 +331,7 @@ function renderResult(result: MatchResult): void {
     gameScreen.classList.remove('active');
     lobbyScreen.classList.add('active');
     showResult = false;
+    cpuPlayers = [];
     renderLobby();
   });
 }
