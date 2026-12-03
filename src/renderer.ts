@@ -46,7 +46,7 @@ function drawCrowd(ctx: CanvasRenderingContext2D, time: number): void {
   ctx.fillStyle = '#e9e3d3';
   ctx.font = 'bold 9px monospace';
   ctx.textAlign = 'center';
-  ctx.fillText('FULL COURT  •  ARCADE LEAGUE', VIEW_WIDTH / 2, 24);
+  ctx.fillText('3대3 아케이드 리그', VIEW_WIDTH / 2, 24);
 }
 
 function drawCourt(ctx: CanvasRenderingContext2D, game: GameEngine): void {
@@ -149,7 +149,7 @@ function drawCourt(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   ctx.fillText('N-OH-BA', VIEW_WIDTH / 2, 488);
   ctx.fillStyle = 'rgba(255,233,194,0.65)';
   ctx.font = '9px monospace';
-  ctx.fillText('PIXEL COURT • 3 ON 3 • NO EASY BUCKETS', VIEW_WIDTH / 2, 507);
+  ctx.fillText('픽셀 코트 • 3대3 • 쉬운 득점은 없다', VIEW_WIDTH / 2, 507);
 }
 
 function drawShadow(ctx: CanvasRenderingContext2D, actor: Actor): void {
@@ -352,7 +352,7 @@ function drawScoreboard(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   ctx.textAlign = 'left';
   ctx.fillStyle = TEAM_COLORS[0].glow;
   ctx.font = 'bold 10px monospace';
-  ctx.fillText('HOME', 310, 28);
+  ctx.fillText('홈팀', 310, 28);
   ctx.fillStyle = '#fff3d6';
   ctx.font = 'bold 29px monospace';
   ctx.fillText(String(game.score[0]).padStart(2, '0'), 310, 62);
@@ -360,7 +360,7 @@ function drawScoreboard(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   ctx.textAlign = 'right';
   ctx.fillStyle = TEAM_COLORS[1].glow;
   ctx.font = 'bold 10px monospace';
-  ctx.fillText('AWAY', 650, 28);
+  ctx.fillText('원정팀', 650, 28);
   ctx.fillStyle = '#fff3d6';
   ctx.font = 'bold 29px monospace';
   ctx.fillText(String(game.score[1]).padStart(2, '0'), 650, 62);
@@ -368,18 +368,18 @@ function drawScoreboard(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f1c66f';
   ctx.font = 'bold 9px monospace';
-  ctx.fillText('Q' + game.quarter, 480, 25);
+  ctx.fillText(game.quarter + '쿼터', 480, 25);
   ctx.fillStyle = '#fff4d8';
   ctx.font = 'bold 22px monospace';
   ctx.fillText(formatClock(game.timeLeft), 480, 52);
   ctx.fillStyle = game.shotClock <= 5 ? '#ff6a64' : '#9be56c';
   ctx.font = 'bold 12px monospace';
-  ctx.fillText(String(Math.ceil(game.shotClock)).padStart(2, '0'), 480, 72);
+  ctx.fillText('공격 ' + String(Math.ceil(game.shotClock)).padStart(2, '0'), 480, 72);
 
   if (game.onFireTeam !== null) {
     ctx.fillStyle = '#ff9145';
     ctx.font = 'bold 10px monospace';
-    ctx.fillText('ON FIRE', 480, 98);
+    ctx.fillText('🔥 불타오른다!', 480, 98);
   }
 }
 
@@ -419,10 +419,10 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
     ctx.globalAlpha = intensity;
     ctx.fillStyle = 'rgba(14,20,34,0.84)';
     ctx.fillRect(250, 116, 460, 42);
-    ctx.strokeStyle = game.announcement.includes('FIRE') ? '#ff8a45' : '#f3d17d';
+    ctx.strokeStyle = game.announcement.includes('🔥') ? '#ff8a45' : '#f3d17d';
     ctx.lineWidth = 2;
     ctx.strokeRect(250, 116, 460, 42);
-    ctx.fillStyle = game.announcement.includes('FIRE') ? '#ffb052' : '#fff1ca';
+    ctx.fillStyle = game.announcement.includes('🔥') ? '#ffb052' : '#fff1ca';
     ctx.textAlign = 'center';
     ctx.font = 'bold 17px monospace';
     ctx.fillText(game.announcement, 480, 143);
@@ -435,8 +435,8 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
     ctx.fillStyle = '#f4e7c8';
     ctx.font = 'bold 10px monospace';
     ctx.textAlign = 'left';
-    ctx.fillText('ARROWS MOVE   SHIFT TURBO', 36, 439);
-    ctx.fillText('Z PASS / STEAL   X SHOOT / BLOCK   C SWITCH', 36, 453);
+    ctx.fillText('방향키 이동   SHIFT 질주', 36, 439);
+    ctx.fillText('Z 패스/스틸   X 슛/블록   C 선수 교체', 36, 453);
   }
 
   if (game.scoreFlash > 0) {
