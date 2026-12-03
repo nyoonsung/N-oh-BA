@@ -916,22 +916,28 @@ function drawShotMeter(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   const height = 13;
   const left = Math.max(9, Math.min(VIEW_WIDTH - width - 9, worldX(shooter.x, shooter.y) - width / 2));
   const top = Math.max(112, Math.min(380, worldY(shooter.y) - 67));
-  const center = left + width / 2;
+  // Sweet spot sits right of center to make the release timing more deliberate.
+  const center = left + width * 0.62;
   const greenWidth = zones.greenHalf * width;
   const orangeWidth = zones.orangeHalf * width;
+  const orangeStart = Math.max(left, center - orangeWidth);
+  const orangeEnd = Math.min(left + width, center + orangeWidth);
+  const greenStart = Math.max(left, center - greenWidth);
+  const greenEnd = Math.min(left + width, center + greenWidth);
   ctx.save();
   ctx.fillStyle = 'rgba(7,12,21,0.94)';
   ctx.fillRect(left - 4, top - 17, width + 8, height + 24);
   ctx.strokeStyle = '#f4dfac';
   ctx.lineWidth = 1;
   ctx.strokeRect(left - 4, top - 17, width + 8, height + 24);
+  // Gray outer zone, orange medium zone, green sweet spot in the middle-right.
   ctx.fillStyle = '#777d86';
   ctx.fillRect(left, top, width, height);
   ctx.fillStyle = '#e18b36';
-  ctx.fillRect(center - orangeWidth, top, orangeWidth - greenWidth, height);
-  ctx.fillRect(center + greenWidth, top, orangeWidth - greenWidth, height);
+  ctx.fillRect(orangeStart, top, Math.max(0, greenStart - orangeStart), height);
+  ctx.fillRect(greenEnd, top, Math.max(0, orangeEnd - greenEnd), height);
   ctx.fillStyle = '#63d66c';
-  ctx.fillRect(center - greenWidth, top, greenWidth * 2, height);
+  ctx.fillRect(greenStart, top, Math.max(0, greenEnd - greenStart), height);
   ctx.fillStyle = 'rgba(255,255,255,0.25)';
   ctx.fillRect(left, top, width, 2);
   const needleX = left + game.shotCharge.position * width;
