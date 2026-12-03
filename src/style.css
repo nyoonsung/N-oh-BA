@@ -173,3 +173,6 @@ button:focus-visible { outline: 3px solid #ffe07b; outline-offset: 3px; }
 }
 
 .result-overlay[hidden] { display: none; }
+
+.player-rating-labels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-top: 6px; color: #8596b0; text-align: center; font: 7px monospace; }
+.player-rating { margin-top: 3px; }
