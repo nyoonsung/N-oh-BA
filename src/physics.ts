@@ -209,10 +209,12 @@ export function stepBall(ball: Ball, actors: Actor[], dt: number): BallEvents {
   ball.trailTimer += dt;
   ball.x += ball.vx * dt;
   ball.y += ball.vy * dt;
-  ball.z += ball.vz * dt;
+  ball.z += ball.vz * dt - 0.5 * GRAVITY * dt * dt;
   ball.vz -= GRAVITY * dt;
-  ball.vx *= Math.pow(0.995, dt * 60);
-  ball.vy *= Math.pow(0.995, dt * 60);
+  if (ball.mode === 'loose') {
+    ball.vx *= Math.pow(0.985, dt * 60);
+    ball.vy *= Math.pow(0.985, dt * 60);
+  }
 
   if (ball.mode === 'shot' && ball.targetX !== null && ball.targetY !== null && previousZ >= ball.z && previousZ > 0) {
     const hoop = ball.targetX < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
@@ -319,7 +321,7 @@ export function moveActor(actor: Actor, moveX: number, moveY: number, dt: number
   actor.animTime += dt;
   const moving = Math.hypot(actor.vx, actor.vy) > 18;
   if (actor.z > 0) {
-    actor.z += actor.vz * dt;
+    actor.z += actor.vz * dt - 0.5 * GRAVITY * dt * dt;
     actor.vz -= GRAVITY * dt;
     if (actor.z <= 0) { actor.z = 0; actor.vz = 0; if (actor.action === 'jump' || actor.action === 'block') actor.action = 'idle'; }
   } else if (actor.action !== 'shoot' && actor.action !== 'dunk' && actor.action !== 'pass') {
