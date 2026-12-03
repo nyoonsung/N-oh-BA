@@ -1,6 +1,7 @@
 import { PALETTE, SKIN_COLORS, TEAM_COLORS, VIEW_HEIGHT, VIEW_WIDTH, WORLD_HEIGHT, WORLD_WIDTH, formatClock } from './constants';
 import type { GameEngine, Particle } from './game';
 import type { Actor } from './physics';
+import { localizePlayerName } from './localization';
 
 const CROWD_COLORS = ['#f05a66', '#e9c46a', '#62b8b0', '#668fe1', '#d7dbe5', '#d987bd', '#f4efe0'];
 const spectators = Array.from({ length: 175 }, (_, index) => ({
@@ -361,7 +362,7 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
     ctx.fillStyle = '#fff5d8';
     ctx.font = 'bold 9px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(profile.name, x, headY - 22);
+    ctx.fillText(localizePlayerName(profile.name), x, headY - 22);
   }
 
   if (game.onFireTeam === actor.team) {
