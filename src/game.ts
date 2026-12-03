@@ -97,7 +97,7 @@ export class GameEngine {
     this.cameraZoomPulse = 0;
     this.hitStop = 0;
     this.gameTime = 0;
-    this.announcement = 'TIP OFF!';
+    this.announcement = '경기 시작!';
     this.announcementTimer = 1.8;
     this.inboundTimer = 0;
     this.pendingQuarterEnd = false;
