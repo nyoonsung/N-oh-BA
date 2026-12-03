@@ -284,6 +284,7 @@ function drawMiniPlayer(target: HTMLCanvasElement, player: PlayerProfile, teamIn
     ctx.fillRect(cx - 8, top + 9, 2, 6);
   }
   ctx.restore();
+}
 
 function refreshPlayerEditor(): void {
   const player = editingPlayer;
