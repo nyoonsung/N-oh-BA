@@ -28,7 +28,7 @@ export function choosePassTarget(actor: Actor, teammates: Actor[], opponents: Ac
   return best;
 }
 
-export function getAIIntent(actor: Actor, allActors: Actor[], ball: Ball, controlledId: string, quarter: number, shotClock: number): AIIntent {
+export function getAIIntent(actor: Actor, allActors: Actor[], ball: Ball, controlledId: string, quarter: number, shotClock: number, onFire = false): AIIntent {
   const teammates = allActors.filter((candidate) => candidate.team === actor.team);
   const opponents = allActors.filter((candidate) => candidate.team !== actor.team);
   const goalX = goalFor(actor.team, quarter);
@@ -63,7 +63,8 @@ export function getAIIntent(actor: Actor, allActors: Actor[], ball: Ball, contro
       const target = choosePassTarget(actor, teammates, opponents, goalX);
       if (target && actor.cooldown <= 0) { intent.action = 'pass'; return intent; }
     }
-    if (threeReady && nearestDefender > 92 && actor.profile.stats.threePoint >= 8 && Math.random() < 0.003) {
+    const threePointRating = Math.min(10, actor.profile.stats.threePoint + (onFire ? 2 : 0));
+    if (threeReady && nearestDefender > 92 && threePointRating >= 8 && Math.random() < 0.003) {
       intent.action = 'shoot';
       return intent;
     }
