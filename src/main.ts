@@ -6,94 +6,94 @@ import { renderGame } from './renderer';
 import { unlockAudio } from './audio';
 
 const app = document.querySelector<HTMLDivElement>('#app');
-if (!app) throw new Error('Application mount element #app was not found.');
+if (!app) throw new Error('앱을 표시할 #app 요소를 찾을 수 없습니다.');
 
 app.innerHTML = `
   <div class="arcade-shell">
     <header class="topbar">
       <div class="brand">
         <div class="brand-mark">NB</div>
-        <div><h1>N-OH-BA</h1><p>FULL COURT ARCADE • 3 ON 3</p></div>
+        <div><h1>N-OH-BA</h1><p>풀코트 아케이드 · 3대3</p></div>
       </div>
-      <div class="topbar-tag">PIXEL BASKETBALL<br>EST. 2026 • INSERT COIN</div>
+      <div class="topbar-tag">픽셀 농구<br>2026 · 코트를 누벼라</div>
     </header>
 
     <section id="lobby-screen" class="screen active">
       <div class="lobby-head">
         <div>
-          <div class="kicker">PLAYER SELECT / 01</div>
-          <h2 class="section-title">BUILD YOUR STARTING THREE.<br>THEN TAKE THE COURT.</h2>
-          <p class="section-copy">Choose three players from the 100-player roster. Every player has a distinct pixel silhouette, body type and skill profile.</p>
+          <div class="kicker">선수 선택 / 01</div>
+          <h2 class="section-title">나만의 선발 3명을 구성하고,<br>코트를 지배하라.</h2>
+          <p class="section-copy">100명의 선수 중 3명을 골라 팀을 구성하세요. 선수마다 다른 외형과 체형, 능력치를 가지고 있습니다.</p>
         </div>
-        <div class="kicker">HOME: RED KIT &nbsp; / &nbsp; AWAY: BLUE KIT</div>
+        <div class="kicker">홈팀: 빨간 유니폼 &nbsp; / &nbsp; 원정팀: 파란 유니폼</div>
       </div>
 
       <div class="lobby-layout">
         <section class="panel roster-panel">
           <div class="roster-toolbar">
             <div class="tabs" id="position-tabs">
-              <button class="tab active" data-position="ALL">ALL</button>
+              <button class="tab active" data-position="ALL">전체</button>
               <button class="tab" data-position="PG">PG</button>
               <button class="tab" data-position="SG">SG</button>
               <button class="tab" data-position="SF">SF</button>
               <button class="tab" data-position="PF">PF</button>
               <button class="tab" data-position="C">C</button>
             </div>
-            <div class="roster-count" id="roster-count">100 PLAYERS</div>
+            <div class="roster-count" id="roster-count">100명</div>
           </div>
           <div class="roster-grid" id="roster-grid"></div>
         </section>
 
         <aside class="panel selection-panel">
-          <div class="team-heading"><h3>HOME LINEUP</h3><span id="pick-count">00 / 03</span></div>
+          <div class="team-heading"><h3>홈팀 라인업</h3><span id="pick-count">00 / 03</span></div>
           <div class="lineup-list" id="lineup-list"></div>
-          <div class="vs-divider">VERSUS</div>
+          <div class="vs-divider">VS</div>
           <div class="cpu-card">
             <div class="cpu-emblem">CPU</div>
-            <div><strong>AWAY CHALLENGERS</strong><small>3 players • Blue team kit • AI controlled</small></div>
+            <div><strong>원정팀 도전자</strong><small>선수 3명 · 파란 유니폼 · 인공지능 조작</small></div>
           </div>
           <div class="action-row">
-            <button class="arcade-btn secondary" id="random-btn">RANDOM MATCH</button>
-            <button class="arcade-btn" id="start-btn" disabled>TIP OFF</button>
+            <button class="arcade-btn secondary" id="random-btn">팀 무작위 구성</button>
+            <button class="arcade-btn" id="start-btn" disabled>경기 시작</button>
           </div>
-          <p class="selection-hint" id="selection-hint">SELECT 3 PLAYERS TO UNLOCK TIP OFF</p>
+          <p class="selection-hint" id="selection-hint">선수 3명을 선택하면 경기를 시작할 수 있습니다.</p>
         </aside>
       </div>
     </section>
 
     <section id="game-screen" class="screen game-screen">
       <div class="game-topline">
-        <h2>COURT 01 / THE NEON GYM</h2>
-        <span>2 QUARTERS · 2:00 EACH · 24 SECOND SHOT CLOCK</span>
+        <h2>코트 01 / 네온 체육관</h2>
+        <span>2쿼터 · 쿼터당 2분 · 공격 제한 시간 24초</span>
       </div>
       <div class="game-stage">
-        <canvas id="game-canvas" width="960" height="540" aria-label="N-oh-BA arcade basketball game"></canvas>
+        <canvas id="game-canvas" width="960" height="540" aria-label="N-oh-BA 픽셀 아케이드 농구 게임"></canvas>
         <div id="result-overlay" class="result-overlay" hidden></div>
       </div>
-      <div class="touch-controls" id="touch-controls" aria-label="Touch game controls">
-        <div class="touch-dpad" aria-label="Movement">
-          <button class="touch-key up" type="button" data-touch-key="arrowup" aria-label="Move up">▲</button>
-          <button class="touch-key left" type="button" data-touch-key="arrowleft" aria-label="Move left">◀</button>
-          <button class="touch-key down" type="button" data-touch-key="arrowdown" aria-label="Move down">▼</button>
-          <button class="touch-key right" type="button" data-touch-key="arrowright" aria-label="Move right">▶</button>
+      <div class="touch-controls" id="touch-controls" aria-label="터치 게임 조작 버튼">
+        <div class="touch-dpad" aria-label="이동 조작">
+          <button class="touch-key up" type="button" data-touch-key="arrowup" aria-label="위로 이동">▲</button>
+          <button class="touch-key left" type="button" data-touch-key="arrowleft" aria-label="왼쪽으로 이동">◀</button>
+          <button class="touch-key down" type="button" data-touch-key="arrowdown" aria-label="아래로 이동">▼</button>
+          <button class="touch-key right" type="button" data-touch-key="arrowright" aria-label="오른쪽으로 이동">▶</button>
         </div>
         <div class="touch-actions">
-          <button class="touch-key turbo" type="button" data-touch-key="shift">TURBO</button>
-          <button class="touch-key pass" type="button" data-touch-key="z">PASS / STEAL</button>
-          <button class="touch-key shoot" type="button" data-touch-key="x">SHOOT / BLOCK</button>
-          <button class="touch-key switch" type="button" data-touch-key="c">SWITCH</button>
+          <button class="touch-key turbo" type="button" data-touch-key="shift">질주</button>
+          <button class="touch-key pass" type="button" data-touch-key="z">패스 / 스틸</button>
+          <button class="touch-key shoot" type="button" data-touch-key="x">슛 / 블록</button>
+          <button class="touch-key switch" type="button" data-touch-key="c">선수 교체</button>
         </div>
       </div>
       <div class="controls-bar">
-        <span><b class="keycap">↑ ↓ ← →</b> MOVE</span>
-        <span><b class="keycap">SHIFT</b> TURBO</span>
-        <span><b class="keycap">Z</b> PASS / STEAL</span>
-        <span><b class="keycap">X</b> SHOOT / BLOCK</span>
-        <span><b class="keycap">C</b> SWITCH</span>
+        <span><b class="keycap">↑ ↓ ← →</b> 이동</span>
+        <span><b class="keycap">SHIFT</b> 질주</span>
+        <span><b class="keycap">Z</b> 패스 / 스틸</span>
+        <span><b class="keycap">X</b> 슛 / 블록</span>
+        <span><b class="keycap">C</b> 선수 교체</span>
       </div>
     </section>
 
-    <div class="footer-note">N-OH-BA • 2.5D PIXEL COURT • BUILT FOR THE BUZZER</div>
+    <div class="footer-note">N-OH-BA • 2.5D 픽셀 코트 • 버저가 울릴 때까지</div>
   </div>
 `;
 
@@ -109,7 +109,7 @@ const randomButton = document.querySelector<HTMLButtonElement>('#random-btn')!;
 const resultOverlay = document.querySelector<HTMLDivElement>('#result-overlay')!;
 const canvas = document.querySelector<HTMLCanvasElement>('#game-canvas')!;
 const context = canvas.getContext('2d', { alpha: false });
-if (!context) throw new Error('Canvas 2D context is not supported by this browser.');
+if (!context) throw new Error('이 브라우저에서는 Canvas 2D를 지원하지 않습니다.');
 context.imageSmoothingEnabled = false;
 
 let selectedPlayers: PlayerProfile[] = [];
@@ -199,7 +199,7 @@ function drawMiniPlayer(target: HTMLCanvasElement, player: PlayerProfile, teamIn
 
 function renderRoster(): void {
   const visible = activePosition === 'ALL' ? PLAYERS : PLAYERS.filter((player) => player.position === activePosition);
-  rosterCount.textContent = visible.length.toString().padStart(3, '0') + ' PLAYERS';
+  rosterCount.textContent = visible.length.toString().padStart(3, '0') + '명';
   rosterGrid.innerHTML = visible.map((player) => {
     const selected = selectedPlayers.some((entry) => entry.id === player.id);
     const stats = [player.stats.speed, player.stats.threePoint, player.stats.dunk, player.stats.defense];
@@ -209,7 +209,7 @@ function renderRoster(): void {
         <span class="player-card-info">
           <span class="player-name">${escapeText(player.name)}</span>
           <span class="player-meta">#${player.number} <b>${player.position}</b></span>
-          <span class="player-rating-labels"><i>SPD</i><i>3PT</i><i>DUNK</i><i>DEF</i></span>
+          <span class="player-rating-labels"><i>민첩</i><i>3점</i><i>덩크</i><i>수비</i></span>
           <span class="player-rating">${stats.map((stat) => `<span class="rating-track"><i style="width:${stat * 10}%"></i></span>`).join('')}</span>
         </span>
       </button>`;
@@ -226,7 +226,7 @@ function renderRoster(): void {
       if (existing >= 0) selectedPlayers.splice(existing, 1);
       else if (selectedPlayers.length < 3) selectedPlayers.push(player);
       else {
-        hint.textContent = 'LINEUP FULL — REMOVE A PLAYER FIRST';
+        hint.textContent = '선발 선수가 모두 찼습니다. 선수를 먼저 제외해 주세요.';
         return;
       }
       renderLobby();
@@ -238,12 +238,12 @@ function renderLineup(): void {
   pickCount.textContent = String(selectedPlayers.length).padStart(2, '0') + ' / 03';
   lineupList.innerHTML = [0, 1, 2].map((index) => {
     const player = selectedPlayers[index];
-    if (!player) return '<div class="lineup-card empty">OPEN SLOT</div>';
+    if (!player) return '<div class="lineup-card empty">빈 자리</div>';
     return `
       <div class="lineup-card">
         <canvas width="48" height="56" data-lineup-player="${player.id}"></canvas>
         <div><div class="lineup-name">${escapeText(player.name)}</div><div class="lineup-detail">#${player.number} / ${player.position}</div></div>
-        <button class="remove-pick" type="button" data-remove-player="${player.id}" aria-label="Remove ${escapeText(player.name)}">×</button>
+        <button class="remove-pick" type="button" data-remove-player="${player.id}" aria-label="${escapeText(player.name)} 선수 제외">×</button>
       </div>`;
   }).join('');
   lineupList.querySelectorAll<HTMLCanvasElement>('canvas[data-lineup-player]').forEach((portrait) => {
@@ -263,8 +263,8 @@ function renderLobby(): void {
   renderLineup();
   startButton.disabled = selectedPlayers.length !== 3;
   hint.textContent = selectedPlayers.length === 3
-    ? 'LINEUP LOCKED — READY FOR TIP OFF'
-    : 'SELECT ' + (3 - selectedPlayers.length) + ' MORE PLAYER' + (3 - selectedPlayers.length === 1 ? '' : 'S');
+    ? '선발 구성 완료! 경기 시작 준비 끝!'
+    : '선수를 ' + (3 - selectedPlayers.length) + '명 더 선택해 주세요.';
 }
 
 function randomSelection(source: PlayerProfile[], count: number, exclude: Set<string> = new Set()): PlayerProfile[] {
@@ -310,13 +310,13 @@ function startMatch(): void {
 }
 
 function formatTeam(team: number): string {
-  return team === 0 ? 'HOME' : 'AWAY';
+  return team === 0 ? '홈팀' : '원정팀';
 }
 
 function renderResult(result: MatchResult): void {
   if (showResult) return;
   showResult = true;
-  const winnerText = result.winner === 'draw' ? 'DRAW GAME' : result.winner === 0 ? 'YOU TAKE THE W!' : 'CPU TAKES THE W';
+  const winnerText = result.winner === 'draw' ? '무승부' : result.winner === 0 ? '승리했습니다!' : '원정팀이 승리했습니다!';
   const rows = result.players.map((player) => `
     <tr class="${player.team === 0 ? 'user-team' : 'cpu-team'}">
       <td>${formatTeam(player.team)} · #${player.number} ${escapeText(player.name)}</td>
@@ -324,24 +324,24 @@ function renderResult(result: MatchResult): void {
     </tr>`).join('');
   resultOverlay.innerHTML = `
     <div class="result-card">
-      <div class="result-label">FINAL BUZZER / MATCH COMPLETE</div>
+      <div class="result-label">경기 종료 / 최종 결과</div>
       <div class="result-score">
         <strong style="color:#ff8b89">${result.score[0]}</strong><span>—</span><strong style="color:#8fc4ff">${result.score[1]}</strong>
       </div>
       <h2 class="result-winner">${winnerText}</h2>
       <div class="mvp-box">
         <div class="mvp-star">★</div>
-        <div><strong>GAME MVP — ${escapeText(result.mvp.name)}</strong><small>#${result.mvp.number} ${result.mvp.position} &nbsp;·&nbsp; ${result.mvp.box.points} PTS / ${result.mvp.box.rebounds} REB / ${result.mvp.box.assists} AST / ${result.mvp.box.blocks} BLK</small></div>
+        <div><strong>오늘의 MVP — ${escapeText(result.mvp.name)}</strong><small>#${result.mvp.number} ${result.mvp.position} &nbsp;·&nbsp; 득점 ${result.mvp.box.points} / 리바운드 ${result.mvp.box.rebounds} / 어시스트 ${result.mvp.box.assists} / 블록 ${result.mvp.box.blocks}</small></div>
       </div>
       <div class="stats-wrap">
         <table class="stats-table">
-          <thead><tr><th>PLAYER</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th></tr></thead>
+          <thead><tr><th>선수</th><th>득점</th><th>리바운드</th><th>어시스트</th><th>스틸</th><th>블록</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
       <div class="result-actions">
-        <button class="arcade-btn" id="rematch-btn">REMATCH</button>
-        <button class="arcade-btn secondary" id="roster-btn">ROSTER SELECT</button>
+        <button class="arcade-btn" id="rematch-btn">다시 경기</button>
+        <button class="arcade-btn secondary" id="roster-btn">선수 다시 선택</button>
       </div>
     </div>`;
   resultOverlay.hidden = false;
