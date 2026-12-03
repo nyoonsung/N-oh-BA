@@ -36,12 +36,17 @@ export function getAIIntent(actor: Actor, allActors: Actor[], ball: Ball, contro
   const intent: AIIntent = { moveX: 0, moveY: 0, turbo: false, action: 'none' };
 
   if (ball.mode === 'loose' || ball.mode === 'pass') {
-    if (ball.mode === 'loose' || ball.targetId === actor.id) {
+    const distanceToBall = distance2D(actor.x, actor.y, ball.x, ball.y);
+    const receiver = ball.mode === 'pass' ? allActors.find((candidate) => candidate.id === ball.targetId) : undefined;
+    const receiverDistance = receiver ? distance2D(receiver.x, receiver.y, ball.x, ball.y) : Infinity;
+    const canIntercept = ball.mode === 'pass' && actor.team !== ball.lastTouchTeam &&
+      distanceToBall < 150 && distanceToBall < receiverDistance + 12;
+    if (ball.mode === 'loose' || ball.targetId === actor.id || canIntercept) {
       const dx = ball.x - actor.x;
       const dy = ball.y - actor.y;
       intent.moveX = Math.sign(dx);
       intent.moveY = Math.sign(dy);
-      intent.turbo = Math.hypot(dx, dy) > 90;
+      intent.turbo = distanceToBall > 90;
     }
     return intent;
   }
