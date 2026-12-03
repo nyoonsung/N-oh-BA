@@ -249,7 +249,19 @@ export function stepBall(ball: Ball, actors: Actor[], dt: number): BallEvents {
 
   if (ball.mode === 'pass') {
     const target = actors.find((actor) => actor.id === ball.targetId);
-    if (target && distance2D(ball.x, ball.y, target.x, target.y) < 25 && ball.z < 115 && ball.age > 0.08) {
+    let interceptor: Actor | null = null;
+    let interceptionDistance = 18;
+    for (const actor of actors) {
+      if (actor.team === ball.lastTouchTeam || actor.id === ball.passerId || actor.id === ball.targetId) continue;
+      const distance = distance2D(ball.x, ball.y, actor.x, actor.y);
+      if (distance < interceptionDistance && ball.z < 92 && ball.age > 0.08) {
+        interceptionDistance = distance;
+        interceptor = actor;
+      }
+    }
+    if (interceptor) {
+      events.caught = interceptor;
+    } else if (target && distance2D(ball.x, ball.y, target.x, target.y) < 25 && ball.z < 115 && ball.age > 0.08) {
       events.caught = target;
     } else if (!target && ball.age > 1.2) {
       ball.mode = 'loose';
