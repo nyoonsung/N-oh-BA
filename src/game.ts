@@ -60,6 +60,7 @@ export class GameEngine {
   fireStreak: [number, number] = [0, 0];
   particles: Particle[] = [];
   cameraShake = 0;
+  cameraZoomPulse = 0;
   hitStop = 0;
   gameTime = 0;
   announcement = 'TIP OFF!';
@@ -93,6 +94,7 @@ export class GameEngine {
     this.fireStreak = [0, 0];
     this.particles = [];
     this.cameraShake = 0;
+    this.cameraZoomPulse = 0;
     this.hitStop = 0;
     this.gameTime = 0;
     this.announcement = 'TIP OFF!';
@@ -126,6 +128,7 @@ export class GameEngine {
     this.announcementTimer = Math.max(0, this.announcementTimer - dt);
     this.scoreFlash = Math.max(0, this.scoreFlash - dt);
     this.cameraShake = Math.max(0, this.cameraShake - dt);
+    this.cameraZoomPulse = Math.max(0, this.cameraZoomPulse - dt * 0.7);
     if (this.onFireTeam !== null) {
       this.onFireTimer = Math.max(0, this.onFireTimer - dt);
       if (this.onFireTimer === 0) {
@@ -370,6 +373,7 @@ export class GameEngine {
       actor.stamina = Math.max(0, actor.stamina - (dunk ? 12 : 5));
       if (dunk) {
         this.cameraShake = 0.18;
+        this.cameraZoomPulse = Math.max(this.cameraZoomPulse, 0.12);
         this.hitStop = 0.035;
       }
       if (previousPossession !== actor.team) this.possession = actor.team;
@@ -430,6 +434,7 @@ export class GameEngine {
     this.announcement = 'REJECTED!';
     this.announcementTimer = 0.9;
     this.cameraShake = 0.16;
+    this.cameraZoomPulse = Math.max(this.cameraZoomPulse, 0.08);
     this.hitStop = 0.08;
     playSfx('block', 1.2);
     this.emit(this.ball.x, this.ball.y, this.ball.z, '#d6f4ff', 12, 230);
@@ -524,10 +529,11 @@ export class GameEngine {
     }
     this.scoreFlash = 0.42;
     this.cameraShake = this.ball.isDunk ? 0.28 : 0.12;
+    this.cameraZoomPulse = Math.max(this.cameraZoomPulse, this.ball.isDunk ? 0.16 : value === 3 ? 0.1 : 0.06);
     this.hitStop = this.ball.isDunk ? 0.08 : 0.035;
     this.emit(this.ball.x, this.ball.y, 42, '#fff1b6', 20, 220);
     this.emit(this.ball.x, this.ball.y, 24, '#ff9b55', 14, 150);
-    playSfx(this.ball.isDunk ? 'dunk' : 'score', value === 3 ? 1.25 : 1);
+    playSfx(this.ball.isDunk ? 'dunk' : value === 3 ? 'score' : 'swish', value === 3 ? 1.25 : 1);
     const nextTeam = (1 - team) as TeamId;
     this.startInbound(nextTeam);
   }
