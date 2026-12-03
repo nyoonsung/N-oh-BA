@@ -166,6 +166,20 @@ export function getPlayer(id: string): PlayerProfile | undefined {
   return PLAYERS.find((player) => player.id === id);
 }
 
-if (PLAYERS.length !== 100 || (['PG', 'SG', 'SF', 'PF', 'C'] as Position[]).some((pos) => PLAYERS_BY_POSITION[pos].length !== 20)) {
-  throw new Error('Roster integrity check failed: expected 100 players and 20 players per position.');
+const rosterIds = new Set(PLAYERS.map((player) => player.id));
+const invalidProfile = PLAYERS.find((player) => {
+  const stats = Object.values(player.stats);
+  return stats.some((value) => !Number.isInteger(value) || value < 1 || value > 10) ||
+    player.appearance.heightScale < 0.9 || player.appearance.heightScale > 1.28 ||
+    player.appearance.bodyWidth < 0.9 || player.appearance.bodyWidth > 1.35 ||
+    !Number.isInteger(player.number) || player.number < 0 || player.number > 99;
+});
+
+if (
+  PLAYERS.length !== 100 ||
+  rosterIds.size !== 100 ||
+  (['PG', 'SG', 'SF', 'PF', 'C'] as Position[]).some((pos) => PLAYERS_BY_POSITION[pos].length !== 20) ||
+  invalidProfile
+) {
+  throw new Error('Roster integrity check failed: expected 100 unique players, 20 per position, and valid profile ranges.');
 }
