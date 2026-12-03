@@ -1,8 +1,9 @@
-import { HOOPS, PALETTE, SKIN_COLORS, TEAM_COLORS, VIEW_HEIGHT, VIEW_WIDTH, WORLD_HEIGHT, WORLD_WIDTH, formatClock } from './constants';
+import { HOOPS, PALETTE, TEAM_COLORS, VIEW_HEIGHT, VIEW_WIDTH, WORLD_HEIGHT, WORLD_WIDTH, formatClock } from './constants';
 import type { GameEngine, Particle } from './game';
 import type { Actor } from './physics';
 import { localizePlayerName } from './localization';
 import { getShotMeterZones, getShotTiming } from './shot-meter';
+import { drawPlayerSprite, type PlayerSpriteView } from './player-sprite';
 
 const CROWD_COLORS = ['#f05a66', '#e9c46a', '#62b8b0', '#668fe1', '#d7dbe5', '#d987bd', '#f4efe0'];
 const spectators = Array.from({ length: 175 }, (_, index) => ({
@@ -405,63 +406,6 @@ function drawShadow(ctx: CanvasRenderingContext2D, actor: Actor): void {
   ctx.fill();
 }
 
-function drawHair(ctx: CanvasRenderingContext2D, style: string, x: number, top: number, width: number, skin: string, hairColor = '#1c1c25', scale = 1): void {
-  const dark = hairColor;
-  const shade = '#151923';
-  const light = hairColor === '#201e26' ? '#51434a' : '#b18b65';
-  const w = Math.max(8, width);
-  switch (style) {
-    case 'bald':
-      rect(ctx, x - w * 0.43, top + 2 * scale, w * 0.86, 2 * scale, skin);
-      rect(ctx, x - w * 0.25, top + 1 * scale, w * 0.5, 1 * scale, 'rgba(255,245,220,0.28)');
-      break;
-    case 'afro':
-      rect(ctx, x - w * 0.62, top - 3 * scale, w * 1.24, 7 * scale, shade);
-      rect(ctx, x - w * 0.58, top - 4 * scale, w * 1.16, 6 * scale, dark);
-      for (let i = -4; i <= 4; i += 1) {
-        rect(ctx, x + i * w * 0.12, top - 4 * scale + (Math.abs(i) % 2) * scale, 2 * scale, 2 * scale, i % 2 ? light : dark);
-      }
-      rect(ctx, x - w * 0.68, top, 3 * scale, 6 * scale, dark);
-      rect(ctx, x + w * 0.56, top, 3 * scale, 6 * scale, dark);
-      break;
-    case 'braids':
-      rect(ctx, x - w * 0.54, top - 3 * scale, w * 1.08, 5 * scale, shade);
-      rect(ctx, x - w * 0.5, top - 3 * scale, w, 3 * scale, dark);
-      for (let i = -3; i <= 3; i += 1) {
-        const bx = x + i * w * 0.14;
-        rect(ctx, bx, top, 2.3 * scale, (i % 2 === 0 ? 13 : 10) * scale, dark);
-        rect(ctx, bx + 1 * scale, top + 2 * scale, 1 * scale, 5 * scale, light);
-      }
-      break;
-    case 'dreads':
-      rect(ctx, x - w * 0.54, top - 3 * scale, w * 1.08, 5 * scale, dark);
-      for (let i = -3; i <= 3; i += 1) {
-        const bx = x + i * w * 0.14;
-        rect(ctx, bx, top - scale, 2.6 * scale, (10 + (Math.abs(i) % 3) * 2) * scale, dark);
-        rect(ctx, bx + scale, top + 1 * scale, 1 * scale, 4 * scale, light);
-      }
-      break;
-    case 'long':
-      rect(ctx, x - w * 0.52, top - 3 * scale, w * 1.04, 5 * scale, dark);
-      rect(ctx, x - w * 0.55, top, 3.5 * scale, 14 * scale, dark);
-      rect(ctx, x + w * 0.42, top, 3.5 * scale, 14 * scale, dark);
-      rect(ctx, x - w * 0.42, top - 2 * scale, w * 0.7, 2 * scale, light);
-      break;
-    case 'fade':
-      rect(ctx, x - w * 0.48, top - 2 * scale, w * 0.96, 4 * scale, dark);
-      rect(ctx, x - w * 0.5, top + 2 * scale, 2 * scale, 3 * scale, shade);
-      rect(ctx, x + w * 0.46, top + 2 * scale, 2 * scale, 3 * scale, shade);
-      rect(ctx, x - w * 0.28, top - 2 * scale, w * 0.56, 1 * scale, light);
-      break;
-    default:
-      rect(ctx, x - w * 0.5, top - 3 * scale, w, 5 * scale, shade);
-      rect(ctx, x - w * 0.46, top - 4 * scale, w * 0.92, 4 * scale, dark);
-      rect(ctx, x - w * 0.31, top - 5 * scale, w * 0.56, 2 * scale, light);
-      rect(ctx, x - w * 0.44, top, 2 * scale, 3 * scale, dark);
-      rect(ctx, x + w * 0.35, top, 2 * scale, 3 * scale, dark);
-  }
-}
-
 function drawPlayerNameTag(ctx: CanvasRenderingContext2D, actor: Actor, selected: boolean): void {
   const x = worldX(actor.x, actor.y);
   const y = worldY(actor.y) + 7;
@@ -489,394 +433,53 @@ function drawPlayerNameTag(ctx: CanvasRenderingContext2D, actor: Actor, selected
   ctx.restore();
 }
 
-function playerShoeAccent(number: number, glow: string, trim: string): string {
-  return number % 3 === 0 ? glow : number % 3 === 1 ? trim : '#e8d89f';
-}
-
 function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine): void {
-  const profile = actor.profile;
-  const app = profile.appearance;
-  const team = TEAM_COLORS[actor.team];
   const depth = depthFactor(actor.y);
-  const perspective = 0.60 + depth * 0.35;
   const x = worldX(actor.x, actor.y);
   const ground = worldY(actor.y, actor.z);
-  const height = 76 * app.heightScale * perspective;
-  const unit = height / 64;
-  const widthFactor = app.bodyWidth;
-  const top = ground - height;
-  const skin = SKIN_COLORS[app.skinTone];
-  const skinLight = app.skinTone === 'dark' ? '#85552f' : app.skinTone === 'brown' ? '#b97843' : '#f6dfbd';
-  const skinShadow = app.skinTone === 'dark' ? '#321d17' : app.skinTone === 'brown' ? '#63391f' : '#a96e4e';
-  const hair = app.hairColor;
-  const hairLight = app.hairAccentColor;
-  const facialHair = app.facialHairColor;
-  const orientation: 'front' | 'side' | 'back' = Math.abs(actor.vx) > Math.max(15, Math.abs(actor.vy) * 1.15)
-    ? 'side' : actor.vy < -24 ? 'back' : 'front';
-  const mirrorX = orientation === 'side' && actor.vx < 0 ? -1 : 1;
-  const jerseyHighlight = actor.team === 0 ? '#f47779' : '#82b8ff';
-  const ballSide = actor.facing >= 0 ? 1 : -1;
-  const hasBall = actor.hasBall && game.ball?.mode === 'held';
-  const running = actor.action === 'run' || actor.action === 'dribble';
-  const shooting = actor.action === 'shoot';
-  const dunking = actor.action === 'dunk';
-  const blocking = actor.action === 'block' || actor.action === 'jump';
-  const passing = actor.action === 'pass';
-  const stride = running ? Math.sin(actor.animTime * 14) * 2.6 : 0;
-  const bob = running ? Math.abs(Math.sin(actor.animTime * 14)) * 0.8 : 0;
+  const height = 76 * actor.profile.appearance.heightScale * (0.60 + depth * 0.35);
 
-  // Every piece is placed on a 64-unit pixel grid, then scaled with court depth.
-  const px = (left: number, y: number, w: number, h: number, color: string): void => {
-    const projectedLeft = mirrorX === 1 ? left : -left - w;
-    rect(ctx, x + projectedLeft * unit * widthFactor, top + (y + bob) * unit, w * unit * widthFactor, h * unit, color);
-  };
-  const line = (x1: number, y1: number, x2: number, y2: number, color: string, thickness: number): void => {
-    const sx = x + x1 * mirrorX * unit * widthFactor;
-    const sy = top + (y1 + bob) * unit;
-    const ex = x + x2 * mirrorX * unit * widthFactor;
-    const ey = top + (y2 + bob) * unit;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = Math.max(1, thickness * unit);
-    ctx.lineCap = 'square';
-    ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    ctx.lineTo(ex, ey);
-    ctx.stroke();
-    ctx.lineCap = 'butt';
-  };
+  // Pick a matching turnaround view from the player's movement direction.
+  let view: PlayerSpriteView = 'front';
+  if (Math.abs(actor.vx) > 18 && Math.abs(actor.vx) > Math.abs(actor.vy) * 1.1) {
+    view = actor.vx < 0 ? 'side-left' : 'side-right';
+  } else if (actor.vy < -22) {
+    view = 'back';
+  }
 
-  // Feet shadow and On-Fire sparks sit underneath the chunky sprite.
-  ctx.fillStyle = 'rgba(30,23,27,0.30)';
-  ctx.beginPath();
-  ctx.ellipse(x, ground + 1, 17 * unit * widthFactor, 3.2 * unit, 0, 0, Math.PI * 2);
-  ctx.fill();
+  drawPlayerSprite(ctx, actor.profile, {
+    centerX: x,
+    feetY: ground,
+    heightPx: height,
+    teamIndex: actor.team,
+    view,
+    pose: actor.action,
+    time: actor.animTime,
+    carryBall: false
+  });
+
+  // On-Fire effect, controlled-player marker and name plate stay outside the sprite.
   if (game.onFireTeam === actor.team) {
-    px(-17, 45, 3, 7, '#ff8b35');
-    px(14, 42, 3, 8, '#ffd34f');
-    px(-12, 33, 2, 3, '#ffb34f');
+    const flicker = Math.sin(game.gameTime * 23 + actor.x) > 0;
+    rect(ctx, x - 20, ground - 29, 3, flicker ? 7 : 4, '#ff8b35');
+    rect(ctx, x + 17, ground - 23, 3, flicker ? 7 : 4, '#ffd34f');
   }
-
-  // Rear arm: stepped shoulder, elbow and wrist blocks.
-  const backArmRaise = blocking || dunking ? -14 : shooting ? -11 : passing ? -4 : 0;
-  line(-10, 29 + backArmRaise * 0.15, -15, 36 + backArmRaise * 0.6, skinShadow, 7);
-  line(-10, 29 + backArmRaise * 0.15, -15, 36 + backArmRaise * 0.6, skin, 5);
-  px(-17, 34 + backArmRaise * 0.6, 4, 5, skin);
-  px(-18, 37 + backArmRaise * 0.6, 3, 4, skinLight);
-  px(-15, 32 + backArmRaise * 0.6, 2, 2, skinShadow);
-
-  // Both legs are short and sturdy, with blocky knees and team socks.
-  const leftStride = stride;
-  const rightStride = -stride;
-  px(-9 + leftStride, 47, 7, 9, skinShadow);
-  px(-8 + leftStride, 48, 4, 7, skin);
-  px(-7 + leftStride, 50, 2, 4, skinLight);
-  px(2 + rightStride, 47, 7, 9, skinShadow);
-  px(3 + rightStride, 48, 4, 7, skin);
-  px(3 + rightStride, 50, 2, 4, skinLight);
-  px(-10 + leftStride, 55, 8, 4, '#f4f0e6');
-  px(2 + rightStride, 55, 8, 4, '#f4f0e6');
-  px(-10 + leftStride, 56, 8, 1, '#d6dce2');
-  px(2 + rightStride, 56, 8, 1, '#d6dce2');
-  px(-10 + leftStride, 58, 8, 1, team.trim);
-  px(2 + rightStride, 58, 8, 1, team.trim);
-  px(-12 + leftStride, 60, 12, 4, '#171d2a');
-  px(-11 + leftStride, 59, 10, 3, '#f6f3e9');
-  px(-10 + leftStride, 59, 5, 1, playerShoeAccent(profile.number, team.glow, team.trim));
-  px(0 + rightStride, 60, 12, 4, '#171d2a');
-  px(1 + rightStride, 59, 10, 3, '#f6f3e9');
-  px(3 + rightStride, 59, 5, 1, playerShoeAccent(profile.number, team.glow, team.trim));
-  px(-12 + leftStride, 63, 12, 1, '#080e19');
-  px(0 + rightStride, 63, 12, 1, '#080e19');
-
-  // Shorts are visibly separated from the jersey with a waistband and hems.
-  px(-12, 42, 24, 9, team.shorts);
-  px(-12, 42, 24, 2, team.dark);
-  px(-11, 44, 22, 1, team.trim);
-  px(-10, 46, 2, 4, team.trim);
-  px(9, 46, 2, 4, team.trim);
-  px(-7, 47, 1, 3, 'rgba(255,255,255,0.22)');
-  px(5, 47, 1, 3, 'rgba(0,0,0,0.18)');
-  px(-12, 50, 10, 1, team.dark);
-  px(2, 50, 10, 1, team.dark);
-  for (let seam = 0; seam < 5; seam += 1) {
-    px(-8 + seam * 4, 45 + (seam % 2), 1, 2, 'rgba(255,255,255,0.12)');
-  }
-
-  // Compact jersey body: broad shoulders, arm holes, neck trim and fabric panels.
-  px(-12, 27, 24, 17, team.dark);
-  px(-11, 27, 22, 16, team.jersey);
-  px(-10, 28, 20, 2, team.trim);
-  px(-12, 29, 3, 11, team.trim);
-  px(9, 29, 3, 11, team.trim);
-  px(-8, 30, 16, 1, jerseyHighlight);
-  px(-8, 31, 16, 11, team.jersey);
-  px(-8, 42, 16, 2, team.dark);
-  px(-6, 33, 2, 8, 'rgba(255,255,255,0.14)');
-  px(5, 33, 2, 8, 'rgba(0,0,0,0.14)');
-  // Chest number has a dark pixel outline so it remains legible at game scale.
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = '900 ' + Math.max(8, 11 * perspective) + 'px monospace';
-  ctx.fillStyle = team.dark;
-  ctx.fillText(String(profile.number), x + 0.8 * unit, top + 37 * unit, 15 * unit);
-  ctx.fillStyle = team.trim;
-  ctx.fillText(String(profile.number), x, top + 36.6 * unit, 15 * unit);
-  if (orientation === 'back') {
-    ctx.fillStyle = team.dark;
-    ctx.fillText(String(profile.number), x + 0.7 * unit, top + 36.6 * unit, 15 * unit);
-    ctx.fillStyle = team.trim;
-    ctx.fillText(String(profile.number), x, top + 36.0 * unit, 15 * unit);
-  }
-  ctx.textBaseline = 'alphabetic';
-  // Team patch, small position initials and two tiny jersey stitching lines.
-  px(-8, 31, 3, 3, team.dark);
-  px(-7, 32, 2, 1, profile.number % 2 ? team.glow : team.trim);
-  px(-6, 33, 1, 1, team.trim);
-  ctx.fillStyle = team.trim;
-  ctx.font = 'bold ' + Math.max(4, 5 * perspective) + 'px monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText(profile.position, x + 7 * unit * widthFactor, top + 34 * unit, 7 * unit);
-  ctx.textBaseline = 'alphabetic';
-  px(-9, 40, 1, 2, 'rgba(255,255,255,0.22)');
-  px(8, 40, 1, 2, 'rgba(0,0,0,0.15)');
-
-  // Front arm changes pose: hold, dribble, pass, shot or defensive contest.
-  const frontShoulderX = ballSide * 10;
-  const shoulderY = shooting || blocking || dunking ? 28 : 30;
-  let elbowX = ballSide * 14;
-  let elbowY = 38;
-  let handX = ballSide * 18;
-  let handY = 41;
-  if (hasBall || actor.action === 'dribble') {
-    elbowX = ballSide * 17;
-    elbowY = 37;
-    handX = ballSide * 22;
-    handY = 41;
-  } else if (shooting || blocking || dunking) {
-    elbowX = ballSide * 13;
-    elbowY = 19;
-    handX = ballSide * 11;
-    handY = 11;
-  } else if (passing) {
-    elbowX = ballSide * 17;
-    elbowY = 34;
-    handX = ballSide * 23;
-    handY = 31;
-  }
-  line(frontShoulderX, shoulderY, elbowX, elbowY, skinShadow, 7);
-  line(frontShoulderX, shoulderY, elbowX, elbowY, skin, 5);
-  line(elbowX, elbowY, handX, handY, skinShadow, 6);
-  line(elbowX, elbowY, handX, handY, skinLight, 3);
-  px(elbowX - ballSide * 2, elbowY - 2, 4, 4, skin);
-  px(handX - 2, handY - 2, 5, 5, skin);
-  px(handX - 1, handY + 2, 2, 3, skinLight);
-  px(handX + ballSide * 2, handY, 2, 3, skinShadow);
-  if (app.accessories.armSleeve) {
-    px(frontShoulderX - 2, shoulderY + 1, 4, 4, team.trim);
-    px(frontShoulderX - 2, shoulderY + 4, 4, 1, team.glow);
-  }
-  if (app.accessories.wristbands) {
-    px(frontShoulderX > 0 ? 16 : -20, 39, 5, 2, '#f3eee5');
-    px(frontShoulderX > 0 ? 16 : -20, 40, 5, 1, '#9ca8b7');
-  }
-  if (app.accessories.armTattoos) {
-    px(-17, 35, 2, 1, '#27242a');
-    px(-16, 37, 3, 1, '#27242a');
-    px(-15, 39, 2, 1, '#27242a');
-    px(14, 34, 2, 1, '#27242a');
-    px(14, 36, 3, 1, '#27242a');
-    px(15, 38, 2, 1, '#27242a');
-    px(-16, 41, 1, 2, '#27242a');
-    px(16, 41, 1, 2, '#27242a');
-  }
-
-  // Neck and ears bridge the small torso and oversized square head.
-  px(-4, 22, 8, 7, skinShadow);
-  px(-3, 22, 6, 5, skin);
-  px(-17, 11, 4, 7, skinShadow);
-  px(-16, 12, 3, 5, skin);
-  px(13, 11, 4, 7, skinShadow);
-  px(14, 12, 3, 5, skin);
-  
-  // Oversized face silhouette varies by player: round cheeks, square jaw or long profile.
-  const headHalf = app.headShape === 'square' ? 17 : app.headShape === 'long' ? 14 : 16;
-  const headWidth = headHalf * 2;
-  px(-headHalf, 3, headWidth, 21, skinShadow);
-  px(-headHalf + 1, 4, headWidth - 2, 19, skin);
-  if (app.headShape === 'round') {
-    px(-headHalf + 2, 3, headWidth - 4, 1, skin);
-    px(-headHalf + 2, 22, headWidth - 4, 1, skinShadow);
-    px(-headHalf, 7, 1, 12, skinShadow);
-    px(headHalf - 1, 7, 1, 12, skinShadow);
-  } else if (app.headShape === 'square') {
-    px(-headHalf, 17, 3, 5, skinShadow);
-    px(headHalf - 3, 17, 3, 5, skinShadow);
-  } else {
-    px(-headHalf + 2, 2, headWidth - 4, 1, skinShadow);
-    px(-headHalf + 2, 21, headWidth - 4, 2, skinShadow);
-  }
-  px(-headHalf + 3, 5, headWidth - 8, 2, skinLight);
-  px(-headHalf + 1, 7, 2, 12, skinShadow);
-  px(headHalf - 3, 7, 2, 12, skinShadow);
-  px(-headHalf + 3, 19, headWidth - 6, 3, skinShadow);
-  px(-headHalf + 4, 18, headWidth - 8, 3, skin);
-  px(-headHalf + 5, 6, headWidth - 10, 1, 'rgba(255,244,223,0.22)');
-  px(-13, 12, 3, 4, skinLight);
-  px(10, 12, 3, 4, skinShadow);
-  
-  // Eyes, eyelids, eyebrows, nose, mouth and individual expression pixels.
-  px(-10, 10, 6, 2, hair);
-  px(4, 10, 6, 2, hair);
-  px(-10, 12, 5, 5, '#fff4dc');
-  px(5, 12, 5, 5, '#fff4dc');
-  px(-9, 13, 3, 4, '#171b26');
-  px(6, 13, 3, 4, '#171b26');
-  px(-8, 13, 1, 1, '#ffffff');
-  px(7, 13, 1, 1, '#ffffff');
-  px(-2, 15, 4, 3, skinShadow);
-  px(-1, 15, 2, 2, skinLight);
-  px(-3, 18, 6, 2, '#854b42');
-  px(-2, 18, 4, 1, '#d78c72');
-  px(-11, 18, 3, 1, 'rgba(255,233,200,0.24)');
-  px(8, 18, 3, 1, 'rgba(44,24,18,0.18)');
-  if (app.browStyle === 'heavy') {
-    px(-10, 9, 7, 2, facialHair);
-    px(3, 9, 7, 2, facialHair);
-  } else if (app.browStyle === 'unibrow') {
-    px(-10, 9, 20, 2, facialHair);
-  }
-
-  // Hair caps vary by player's actual roster hairstyle.
-  switch (app.hairStyle) {
-    case 'bald':
-      px(-14, 3, 28, 2, skinShadow);
-      px(-9, 3, 18, 1, skinLight);
-      break;
-    case 'afro':
-      px(-18, 0, 36, 7, '#171820');
-      px(-17, 0, 34, 5, hair);
-      px(-14, -1, 28, 2, hairLight);
-      for (let curl = 0; curl < 8; curl += 1) {
-        px(-16 + curl * 4, 1 + (curl % 2), 2, 2, curl % 2 ? hairLight : hair);
-      }
-      break;
-    case 'braids':
-      px(-16, 1, 32, 5, '#171820');
-      px(-15, 1, 30, 3, hair);
-      for (let braid = -3; braid <= 3; braid += 1) {
-        px(braid * 4 - 1, 5, 3, 12 + (Math.abs(braid) % 2) * 2, hair);
-        px(braid * 4, 7, 1, 5, hairLight);
-      }
-      break;
-    case 'dreads':
-      px(-16, 1, 32, 5, hair);
-      for (let lock = -3; lock <= 3; lock += 1) {
-        px(lock * 4 - 1, 4, 3, 10 + (Math.abs(lock) % 3) * 2, hair);
-        px(lock * 4, 5, 1, 5, hairLight);
-      }
-      break;
-    case 'long':
-      px(-16, 1, 32, 5, hair);
-      px(-17, 4, 4, 18, hair);
-      px(13, 4, 4, 18, hair);
-      px(-13, 1, 12, 2, hairLight);
-      break;
-    case 'fade':
-      px(-15, 2, 30, 4, hair);
-      px(-15, 5, 3, 3, skinShadow);
-      px(12, 5, 3, 3, skinShadow);
-      px(-11, 1, 22, 1, hairLight);
-      break;
-    default:
-      px(-16, 1, 32, 5, '#171820');
-      px(-15, 0, 30, 5, hair);
-      px(-12, 0, 18, 2, hairLight);
-      px(-15, 5, 3, 3, hair);
-      px(12, 5, 3, 3, hair);
-  }
-
-  // Headband, goggles and beard are separate signature features.
-  if (app.accessories.headband) {
-    px(-15, 7, 30, 3, app.headbandColor);
-    px(-15, 9, 30, 1, actor.team === 0 ? '#d94652' : '#397bd2');
-    px(-15, 7, 3, 3, '#fffdf0');
-    px(12, 7, 3, 3, '#fffdf0');
-  }
-  if (app.beardStyle === 'full_beard') {
-    px(-10, 18, 20, 5, facialHair);
-    px(-8, 19, 16, 3, app.hairAccentColor);
-    for (let beard = -3; beard <= 3; beard += 1) px(beard * 2 - 1, 21, 1, 1, hairLight);
-  } else if (app.beardStyle === 'goatee') {
-    px(-3, 19, 6, 4, facialHair);
-    px(-2, 19, 4, 1, '#80553b');
-  } else if (app.beardStyle === 'mustache') {
-    px(-7, 17, 6, 2, facialHair);
-    px(1, 17, 6, 2, facialHair);
-  } else if (app.beardStyle === 'stubble') {
-    for (let dot = -4; dot <= 4; dot += 1) px(dot * 2, 21, 1, 1, facialHair);
-  }
-  if (app.accessories.goggles) {
-    px(-11, 11, 9, 6, '#152231');
-    px(2, 11, 9, 6, '#152231');
-    px(-10, 12, 6, 1, '#9ee8f0');
-    px(3, 12, 6, 1, '#9ee8f0');
-  }
-
-  if (orientation === 'side') {
-    // Hide the far half of the face; retain one visible eye, a projecting nose and jaw.
-    px(-15, 7, 15, 14, hair);
-    px(1, 8, 12, 13, skin);
-    px(5, 12, 4, 2, facialHair);
-    px(6, 14, 3, 4, '#fff0d8');
-    px(7, 15, 1, 2, '#171b26');
-    px(11, 17, 3, 2, skinLight);
-    px(5, 19, 7, 2, facialHair);
-    px(4, 21, 8, 1, skinShadow);
-    if (app.accessories.headband) {
-      px(-15, 7, 30, 3, app.headbandColor);
-      px(-15, 9, 30, 1, actor.team === 0 ? '#d94652' : '#397bd2');
-    }
-  } else if (orientation === 'back') {
-    // Rear-facing sprite: back of hair and neck, no front-facing facial features.
-    px(-15, 5, 30, 18, hair);
-    px(-13, 7, 26, 14, hair);
-    px(-11, 8, 2, 10, hairLight);
-    px(-6, 6, 2, 13, 'rgba(255,255,255,0.12)');
-    px(2, 6, 2, 14, 'rgba(0,0,0,0.18)');
-    px(7, 8, 2, 10, hairLight);
-    if (app.accessories.headband) {
-      px(-15, 7, 30, 3, app.headbandColor);
-      px(-15, 9, 30, 1, actor.team === 0 ? '#d94652' : '#397bd2');
-    }
-  }
-
-  // A few shoulder and jersey highlights keep each roster member distinctive.
-  px(-12, 27, 4, 3, team.trim);
-  px(8, 27, 4, 3, team.trim);
-  px(-10, 29, 2, 5, jerseyHighlight);
-  px(8, 29, 2, 5, team.dark);
-  if (app.accessories.headband) {
-    px(-15, 8, 30, 1, '#ffffff');
-  }
-
-  // Controlled-player marker and stamina bar remain below the sprite.
   if (actor.id === game.controlledId) {
     const markerY = ground + 3;
     ctx.fillStyle = 'rgba(255,228,92,0.18)';
     ctx.beginPath();
-    ctx.ellipse(x, markerY, 20 * unit * widthFactor, 4 * unit, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, markerY, 18, 4, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffe45c';
     ctx.beginPath();
-    ctx.moveTo(x, markerY - 7 * unit);
-    ctx.lineTo(x - 6 * unit, markerY + 2 * unit);
-    ctx.lineTo(x + 6 * unit, markerY + 2 * unit);
+    ctx.moveTo(x, markerY - 7);
+    ctx.lineTo(x - 6, markerY + 2);
+    ctx.lineTo(x + 6, markerY + 2);
     ctx.closePath();
     ctx.fill();
-    rect(ctx, x - 17 * unit, top - 5 * unit, 34 * unit, 2 * unit, '#182033');
-    rect(ctx, x - 16 * unit, top - 4.5 * unit, 32 * unit * (actor.stamina / 100), 1 * unit, '#9be56c');
+    rect(ctx, x - 17, ground - height - 6, 34, 3, '#182033');
+    rect(ctx, x - 16, ground - height - 5, 32 * (actor.stamina / 100), 1, '#9be56c');
   }
-
   drawPlayerNameTag(ctx, actor, actor.id === game.controlledId);
 }
 
