@@ -304,6 +304,12 @@ export class GameEngine {
       this.ball.lastTouchTeam = actor.team;
       this.possession = actor.team;
       this.shotClock = SHOT_CLOCK_SECONDS;
+      this.fireStreak[carrier.team] = 0;
+      if (this.onFireTeam === carrier.team) {
+        this.onFireTeam = null;
+        this.onFireTimer = 0;
+      }
+      if (actor.team === 0) this.controlledId = actor.id;
       actor.box.steals += 1;
       this.announcement = 'POCKET PICKED!';
       this.announcementTimer = 0.85;
@@ -445,7 +451,10 @@ export class GameEngine {
       actor.box.steals += 1;
       this.shotClock = SHOT_CLOCK_SECONDS;
       this.fireStreak[previousTouchTeam] = 0;
-      if (this.onFireTeam === previousTouchTeam) this.onFireTeam = null;
+      if (this.onFireTeam === previousTouchTeam) {
+        this.onFireTeam = null;
+        this.onFireTimer = 0;
+      }
       this.announcement = 'PASS INTERCEPTED!';
       this.announcementTimer = 0.9;
       playSfx('steal', 0.9);
@@ -460,6 +469,7 @@ export class GameEngine {
     attachBall(this.ball, actor);
     this.possession = actor.team;
     this.ball.lastTouchTeam = actor.team;
+    if (actor.team === 0) this.controlledId = actor.id;
     if (wasAlleyOop) {
       const hoop = goalXForTeam(actor.team, this.quarter) < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
       actor.action = 'dunk';
@@ -552,6 +562,7 @@ export class GameEngine {
     this.ball.isDunk = false;
     this.ball.isAlleyOop = false;
     this.inboundActorId = receiver.id;
+    if (team === 0) this.controlledId = receiver.id;
     this.inboundTimer = 0.72;
   }
 
