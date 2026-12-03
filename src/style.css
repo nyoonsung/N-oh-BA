@@ -698,35 +698,20 @@ button:focus-visible { outline: 3px solid #ffe07b; outline-offset: 3px; }
 }
 
 
-/* Shared player turnaround strip, matching the supplied four-angle sprite reference. */
-.focus-turnaround {
-  margin-top: 13px;
-  padding: 9px 10px 7px;
-  overflow: hidden;
-  background: #cfa271;
-  border: 2px solid #9b714d;
-  box-shadow: inset 0 0 0 2px rgba(255,241,211,.25);
+
+
+/* Single full-body roster portrait in the reference sprite-art style. */
+.player-focus-art {
+  background: #cfa271 !important;
+  border: 2px solid #9b714d !important;
+  box-shadow: inset 0 0 0 3px rgba(255,241,211,.22);
 }
-.focus-turnaround-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
-  color: #382820;
-  font: 900 10px "Malgun Gothic", sans-serif;
-}
-.focus-turnaround-heading span {
-  color: #60432f;
-  font: 800 8px monospace;
-}
-#focus-player-turnaround {
+#focus-player-canvas {
   display: block;
-  width: 100%;
+  width: min(100%, 176px);
   height: auto;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
-  background: #cfa271;
 }
 .player-roster-panel .player-card canvas,
 .team-selection-row .lineup-card canvas {
