@@ -18,12 +18,63 @@ function rect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h:
   ctx.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
 }
 
-function worldX(x: number): number {
-  return 48 + x * 0.72;
+function depthFactor(y: number): number {
+  return y / WORLD_HEIGHT;
+}
+
+function worldX(x: number, y = WORLD_HEIGHT / 2): number {
+  const depth = depthFactor(y);
+  const left = 140 - 110 * depth;
+  const right = 820 + 110 * depth;
+  return left + (x / WORLD_WIDTH) * (right - left);
 }
 
 function worldY(y: number, z = 0): number {
-  return 143 + y * 0.42 - z * 0.42;
+  return 128 + depthFactor(y) * 294 - z * 0.42;
+}
+
+function courtPoint(x: number, y: number, z = 0): { x: number; y: number } {
+  return { x: worldX(x, y), y: worldY(y, z) };
+}
+
+function traceWorldPolygon(ctx: CanvasRenderingContext2D, points: Array<[number, number]>): void {
+  if (!points.length) return;
+  const first = courtPoint(points[0][0], points[0][1]);
+  ctx.beginPath();
+  ctx.moveTo(first.x, first.y);
+  for (let i = 1; i < points.length; i += 1) {
+    const p = courtPoint(points[i][0], points[i][1]);
+    ctx.lineTo(p.x, p.y);
+  }
+  ctx.closePath();
+}
+
+function traceWorldLine(ctx: CanvasRenderingContext2D, points: Array<[number, number]>): void {
+  if (!points.length) return;
+  const first = courtPoint(points[0][0], points[0][1]);
+  ctx.beginPath();
+  ctx.moveTo(first.x, first.y);
+  for (let i = 1; i < points.length; i += 1) {
+    const p = courtPoint(points[i][0], points[i][1]);
+    ctx.lineTo(p.x, p.y);
+  }
+}
+
+function traceWorldArc(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  start: number,
+  end: number,
+  steps = 42
+): void {
+  const points: Array<[number, number]> = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const angle = start + (end - start) * i / steps;
+    points.push([cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius]);
+  }
+  traceWorldLine(ctx, points);
 }
 
 function drawCrowd(ctx: CanvasRenderingContext2D, time: number): void {
@@ -58,261 +109,367 @@ function drawCrowd(ctx: CanvasRenderingContext2D, time: number): void {
   ctx.fillText('3대3 아케이드 리그', VIEW_WIDTH / 2, 24);
 }
 
-function drawCourt(ctx: CanvasRenderingContext2D, game: GameEngine): void {
+function drawHoop(ctx: CanvasRenderingContext2D, hoopX: number, facing: 1 | -1, game: GameEngine): void {
+  const boardX = hoopX - facing * 34;
+  const floor = courtPoint(boardX, 300, 0);
+  const supportTop = courtPoint(boardX, 300, 126);
+  const boardTopNear = courtPoint(boardX, 248, 188);
+  const boardTopFar = courtPoint(boardX, 352, 188);
+  const boardBottomFar = courtPoint(boardX, 352, 112);
+  const boardBottomNear = courtPoint(boardX, 248, 112);
+
+  // Heavy padded stanchion and braces sit behind the transparent backboard.
+  ctx.save();
+  ctx.lineCap = 'square';
+  ctx.strokeStyle = '#253344';
+  ctx.lineWidth = 13;
   ctx.beginPath();
-  ctx.moveTo(48, 143);
-  ctx.lineTo(912, 143);
-  ctx.lineTo(958, 410);
-  ctx.lineTo(2, 410);
+  ctx.moveTo(floor.x, floor.y);
+  ctx.lineTo(supportTop.x, supportTop.y);
+  ctx.stroke();
+  ctx.strokeStyle = '#a7b5c3';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(floor.x - facing * 2, floor.y - 2);
+  ctx.lineTo(supportTop.x - facing * 2, supportTop.y + 1);
+  ctx.stroke();
+  ctx.strokeStyle = '#dce5e8';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(supportTop.x, supportTop.y + 2);
+  ctx.lineTo(supportTop.x + facing * 17, supportTop.y + 18);
+  ctx.stroke();
+  rect(ctx, floor.x - 12, floor.y - 3, 24, 6, '#243349');
+  rect(ctx, floor.x - 10, floor.y - 2, 20, 2, '#9ba9b8');
+
+  // Backboard has a visible rim, inset target square, glass tint and side thickness.
+  ctx.beginPath();
+  ctx.moveTo(boardTopNear.x, boardTopNear.y);
+  ctx.lineTo(boardTopFar.x, boardTopFar.y);
+  ctx.lineTo(boardBottomFar.x, boardBottomFar.y);
+  ctx.lineTo(boardBottomNear.x, boardBottomNear.y);
   ctx.closePath();
-  ctx.fillStyle = '#b66d3f';
+  ctx.fillStyle = 'rgba(232,246,247,0.88)';
   ctx.fill();
-  ctx.strokeStyle = '#f3c681';
+  ctx.strokeStyle = '#182a3e';
   ctx.lineWidth = 5;
   ctx.stroke();
-
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  const targetA = courtPoint(boardX, 272, 163);
+  const targetB = courtPoint(boardX, 328, 163);
+  const targetC = courtPoint(boardX, 328, 126);
+  const targetD = courtPoint(boardX, 272, 126);
   ctx.beginPath();
-  ctx.moveTo(63, 151);
-  ctx.lineTo(897, 151);
-  ctx.lineTo(938, 398);
-  ctx.lineTo(22, 398);
+  ctx.moveTo(targetA.x, targetA.y);
+  ctx.lineTo(targetB.x, targetB.y);
+  ctx.lineTo(targetC.x, targetC.y);
+  ctx.lineTo(targetD.x, targetD.y);
   ctx.closePath();
-  ctx.fillStyle = '#d08a4d';
+  ctx.strokeStyle = '#d75a48';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  const rim = courtPoint(hoopX, 300, 104);
+  const rimBack = courtPoint(hoopX - facing * 5, 300, 104);
+  const rimFront = courtPoint(hoopX + facing * 12, 300, 104);
+
+  // Net strands are drawn behind the near half of the rim.
+  ctx.strokeStyle = 'rgba(247,248,238,0.92)';
+  ctx.lineWidth = 1.35;
+  for (let i = -3; i <= 3; i += 1) {
+    const spread = i * 3.2;
+    ctx.beginPath();
+    ctx.moveTo(rim.x + spread, rim.y + 2);
+    ctx.lineTo(rim.x + spread * 0.68 + Math.sin(game.gameTime * 15 + i) * game.scoreFlash * 3, rim.y + 19 + (Math.abs(i) % 2) * 2);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#7d332e';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.ellipse(rim.x + facing * 1.5, rim.y, 15, 5.5, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = '#f16b4f';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.ellipse(rim.x + facing * 1.5, rim.y - 1, 15, 4.3, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  rect(ctx, rimBack.x - 2, rimBack.y - 2, 4, 3, '#f8ba70');
+  rect(ctx, rimFront.x - 2, rimFront.y - 1, 4, 3, '#b93e3d');
+  ctx.restore();
+}
+
+function drawCourt(ctx: CanvasRenderingContext2D, game: GameEngine): void {
+  // Arena apron, raised golden trim and a light maple floor.
+  traceWorldPolygon(ctx, [[-30, -20], [1230, -20], [1230, 620], [-30, 620]]);
+  ctx.fillStyle = '#101827';
   ctx.fill();
+  ctx.strokeStyle = '#b68a4c';
+  ctx.lineWidth = 8;
+  ctx.stroke();
 
-  for (let i = 0; i < 16; i += 1) {
-    const y = 160 + i * 15;
-    ctx.strokeStyle = i % 2 ? 'rgba(105,54,35,0.12)' : 'rgba(255,222,164,0.12)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(45 - i * 1.6, y);
-    ctx.lineTo(915 + i * 1.6, y);
-    ctx.stroke();
+  traceWorldPolygon(ctx, [[0, 0], [1200, 0], [1200, 600], [0, 600]]);
+  ctx.fillStyle = '#e9d9b0';
+  ctx.fill();
+  ctx.strokeStyle = '#f4e7c9';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // Alternating hardwood boards follow the same perspective projection as players.
+  for (let row = 0; row < 20; row += 1) {
+    const y0 = row * 30;
+    const y1 = y0 + 30;
+    traceWorldPolygon(ctx, [[0, y0], [1200, y0], [1200, y1], [0, y1]]);
+    ctx.fillStyle = row % 2 === 0 ? 'rgba(255,249,222,0.18)' : 'rgba(148,102,54,0.055)';
+    ctx.fill();
   }
 
-  // Perspective plank seams and short grain flecks give the floor a finer pixel-art texture.
-  ctx.strokeStyle = 'rgba(103,55,34,0.2)';
+  // Plank seams and fine wood grain: dense enough to read as polished maple.
   ctx.lineWidth = 1;
-  for (let column = 1; column < 15; column += 1) {
-    const t = column / 15;
-    const topX = 63 + 834 * t;
-    const bottomX = 22 + 916 * t;
-    ctx.beginPath();
-    ctx.moveTo(topX, 151);
-    ctx.lineTo(bottomX, 398);
+  for (let x = 48; x < 1200; x += 72) {
+    traceWorldLine(ctx, [[x, 0], [x, 600]]);
+    ctx.strokeStyle = 'rgba(113,78,46,0.20)';
     ctx.stroke();
   }
-  for (let fleck = 0; fleck < 54; fleck += 1) {
-    const x = 35 + (fleck * 79) % 885;
-    const y = 162 + (fleck * 43) % 220;
-    rect(ctx, x, y, 2 + (fleck % 3), 1, fleck % 2 ? 'rgba(255,226,175,0.18)' : 'rgba(104,57,37,0.16)');
+  for (let y = 12; y < 600; y += 17) {
+    traceWorldLine(ctx, [[0, y], [1200, y]]);
+    ctx.strokeStyle = y % 34 === 12 ? 'rgba(255,255,240,0.20)' : 'rgba(134,94,54,0.11)';
+    ctx.stroke();
+  }
+  for (let grain = 0; grain < 160; grain += 1) {
+    const gx = 18 + (grain * 97) % 1160;
+    const gy = 10 + (grain * 53) % 580;
+    const p1 = courtPoint(gx, gy);
+    const p2 = courtPoint(Math.min(1195, gx + 9 + grain % 16), gy + ((grain % 5) - 2) * 0.25);
+    ctx.strokeStyle = grain % 3 === 0 ? 'rgba(255,255,238,0.30)' : 'rgba(125,82,42,0.17)';
+    ctx.lineWidth = grain % 6 === 0 ? 1.4 : 0.8;
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.stroke();
   }
 
-  // Painted keys and free-throw lanes, like a broadcast-style hardwood court.
-  const keyTop = worldY(190);
-  const keyBottom = worldY(410);
-  const keyHeight = keyBottom - keyTop;
-  const paint = 'rgba(57,119,157,0.78)';
-  for (const hoopX of [76, 1124]) {
-    const leftSide = hoopX < 600;
-    const rimX = worldX(hoopX);
-    const farX = worldX(leftSide ? 260 : 940);
-    const nearX = worldX(leftSide ? 24 : 1176);
-    const x = Math.min(nearX, farX);
-    const width = Math.abs(farX - nearX);
+  // Team-colored lane paint, with dark inner bevels and lane markings.
+  for (const side of [0, 1] as const) {
+    const isLeft = side === 0;
+    const x1 = isLeft ? 0 : 950;
+    const x2 = isLeft ? 250 : 1200;
+    const paint = isLeft ? '#29496c' : '#244f7b';
+    traceWorldPolygon(ctx, [[x1, 178], [x2, 178], [x2, 422], [x1, 422]]);
     ctx.fillStyle = paint;
-    ctx.fillRect(x, keyTop, width, keyHeight);
-    ctx.fillStyle = 'rgba(198,226,232,0.12)';
-    ctx.fillRect(x + 3, keyTop + 3, Math.max(1, width - 6), keyHeight - 6);
-    ctx.strokeStyle = 'rgba(255,239,210,0.92)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x, keyTop, width, keyHeight);
-    const freeThrowX = worldX(leftSide ? 260 : 940);
-    ctx.beginPath();
-    ctx.moveTo(freeThrowX, keyTop);
-    ctx.lineTo(freeThrowX, keyBottom);
+    ctx.fill();
+    traceWorldPolygon(ctx, [[x1 + (isLeft ? 0 : 10), 188], [x2 - (isLeft ? 10 : 0), 188], [x2 - (isLeft ? 10 : 0), 412], [x1 + (isLeft ? 0 : 10), 412]]);
+    ctx.fillStyle = 'rgba(8,20,37,0.16)';
+    ctx.fill();
+    ctx.strokeStyle = '#2a3140';
+    ctx.lineWidth = 1.5;
     ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(freeThrowX, (keyTop + keyBottom) / 2, 31, 25, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = '#f8e8c8';
+    ctx.lineWidth = 1.8;
+    traceWorldLine(ctx, [[x2, 178], [x2, 422]]);
     ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(rimX, worldY(300), 42, 23, 0, leftSide ? -Math.PI / 2 : Math.PI / 2, leftSide ? Math.PI / 2 : Math.PI * 1.5);
+    traceWorldArc(ctx, x2, 300, 66, -Math.PI / 2, Math.PI / 2, 24);
+    ctx.setLineDash([6, 5]);
+    ctx.strokeStyle = 'rgba(255,244,220,0.82)';
+    ctx.lineWidth = 1.4;
     ctx.stroke();
-    // Corner marks and a curved three-point boundary complete both half-courts.
-    ctx.beginPath();
-    ctx.ellipse(rimX, worldY(300), 194 * 0.72, 172 * 0.42, 0, leftSide ? -Math.PI / 2 : Math.PI / 2, leftSide ? Math.PI / 2 : Math.PI * 1.5);
+    ctx.setLineDash([]);
+    traceWorldArc(ctx, x2, 300, 66, Math.PI / 2, Math.PI * 1.5, 24);
+    ctx.strokeStyle = 'rgba(255,244,220,0.82)';
+    ctx.lineWidth = 1.4;
     ctx.stroke();
-    const cornerX = worldX(leftSide ? 205 : 995);
-    ctx.beginPath();
-    ctx.moveTo(cornerX, keyTop - 31);
-    ctx.lineTo(cornerX, keyTop);
-    ctx.moveTo(cornerX, keyBottom);
-    ctx.lineTo(cornerX, keyBottom + 31);
+
+    // Restricted area / no-charge semicircle and basket position.
+    traceWorldArc(ctx, isLeft ? 54 : 1146, 300, 31, -Math.PI / 2, Math.PI / 2, 20);
+    ctx.strokeStyle = 'rgba(255,243,215,0.88)';
+    ctx.lineWidth = 1.35;
     ctx.stroke();
   }
 
-  ctx.strokeStyle = '#ffe8b6';
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.moveTo(48, 143);
-  ctx.lineTo(912, 143);
-  ctx.lineTo(958, 410);
-  ctx.lineTo(2, 410);
-  ctx.closePath();
-  ctx.stroke();
+  // The three-point line is a true court-plane arc rather than a flat screen oval.
+  for (const isLeft of [true, false]) {
+    const hoop = isLeft ? 54 : 1146;
+    const facing = isLeft ? 1 : -1;
+    const arcPoints: Array<[number, number]> = [];
+    for (let i = 0; i <= 52; i += 1) {
+      const angle = -1.12 + 2.24 * i / 52;
+      arcPoints.push([hoop + facing * 315 * Math.cos(angle), 300 + 315 * Math.sin(angle)]);
+    }
+    traceWorldLine(ctx, arcPoints);
+    ctx.strokeStyle = '#252c35';
+    ctx.lineWidth = 3.2;
+    ctx.stroke();
+    ctx.strokeStyle = '#fff2d1';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    const cornerX = isLeft ? 190 : 1010;
+    traceWorldLine(ctx, [[cornerX, 0], [cornerX, 62]]);
+    ctx.strokeStyle = '#252c35';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    traceWorldLine(ctx, [[cornerX, 538], [cornerX, 600]]);
+    ctx.stroke();
+  }
 
-  ctx.beginPath();
-  ctx.moveTo(worldX(600), 145);
-  ctx.lineTo(worldX(600), 405);
+  // Center stripe, center circle and an original N-OH-BA floor emblem.
+  traceWorldLine(ctx, [[600, 0], [600, 600]]);
+  ctx.strokeStyle = '#262f3d';
+  ctx.lineWidth = 3;
   ctx.stroke();
-  ctx.beginPath();
-  ctx.ellipse(worldX(600), 276, 56, 43, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.fillStyle = 'rgba(14,29,43,0.3)';
-  ctx.beginPath();
-  ctx.ellipse(worldX(600), 276, 24, 18, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,236,192,0.7)';
+  ctx.strokeStyle = '#fff0d0';
   ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.ellipse(worldX(600), 276, 24, 18, 0, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.fillStyle = 'rgba(255,245,216,0.82)';
-  ctx.font = 'bold 8px monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText('NB', worldX(600), 279);
+  traceWorldArc(ctx, 600, 300, 72, 0, Math.PI * 2, 64);
+  ctx.strokeStyle = '#263342';
+  ctx.lineWidth = 2.8;
+  ctx.stroke();
+  ctx.strokeStyle = '#fff2d6';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  const center = courtPoint(600, 300);
   ctx.save();
-  ctx.translate(18, 278);
-  ctx.rotate(-Math.PI / 2);
-  ctx.fillStyle = 'rgba(255,240,208,0.9)';
-  ctx.font = 'bold 10px monospace';
-  ctx.fillText('N-OH-BA ARENA', 0, 0);
+  ctx.translate(center.x, center.y);
+  ctx.fillStyle = 'rgba(19,38,54,0.20)';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 27, 17, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,247,222,0.88)';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 27, 17, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#263c56';
+  ctx.font = '900 13px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('NB', 0, 4);
   ctx.restore();
 
-  for (const hoopX of [76, 1124]) {
-    const sx = worldX(hoopX);
-    const sy = worldY(300);
-    const side = hoopX < 600 ? 1 : -1;
-    ctx.strokeStyle = 'rgba(255,239,206,0.95)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(sx - side * 100, sy - 44, 100, 88);
-    ctx.beginPath();
-    ctx.ellipse(sx + side * 24, sy, 75, 57, 0, -Math.PI / 2, Math.PI / 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(sx - side * 8, sy, 31, 23, 0, -Math.PI / 2, Math.PI / 2);
-    ctx.stroke();
-  }
-
-  for (const hoopX of [76, 1124]) {
-    const sx = worldX(hoopX);
-    const sy = worldY(300);
-    const side = hoopX < 600 ? 1 : -1;
-    ctx.strokeStyle = '#f4f3ee';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(sx + side * 37, sy - 32);
-    ctx.lineTo(sx + side * 37, sy + 32);
-    ctx.stroke();
-    rect(ctx, sx + side * 36 - 3, sy - 3, 7, 7, '#f8f6e9');
-    rect(ctx, sx + side * 34, sy - 27, 3, 2, '#dce4ea');
-    rect(ctx, sx + side * 34, sy + 25, 3, 2, '#dce4ea');
-    rect(ctx, sx + side * 39, sy - 2, 1, 1, '#8795a8');
-    ctx.strokeStyle = '#ed594b';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.ellipse(sx, sy - 1, 14, 5, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,244,214,0.8)';
-    ctx.lineWidth = 1;
-    for (let i = -2; i <= 2; i += 1) {
-      ctx.beginPath();
-      ctx.moveTo(sx + i * 5, sy + 1);
-      const netSnap = game.scoreFlash > 0 ? Math.sin(game.gameTime * 42 + i * 1.7) * game.scoreFlash * 13 : 0;
-      ctx.lineTo(sx + i * 3 + netSnap * 0.22, sy + 20 + netSnap);
-      ctx.stroke();
-    }
-  }
-
-  rect(ctx, 0, 410, VIEW_WIDTH, 130, '#101725');
-  rect(ctx, 0, 410, VIEW_WIDTH, 5, '#e3b36c');
-  ctx.fillStyle = 'rgba(255,221,157,0.15)';
-  ctx.font = 'bold 26px monospace';
+  // Championship-style apron marks and side branding.
+  const leftBase = courtPoint(0, 300);
+  const rightBase = courtPoint(1200, 300);
+  ctx.fillStyle = '#f0e0bc';
+  ctx.font = '900 9px monospace';
   ctx.textAlign = 'center';
-  ctx.fillText('N-OH-BA', VIEW_WIDTH / 2, 488);
-  ctx.fillStyle = 'rgba(255,233,194,0.65)';
-  ctx.font = '9px monospace';
-  ctx.fillText('픽셀 코트 • 3대3 • 쉬운 득점은 없다', VIEW_WIDTH / 2, 507);
+  ctx.save();
+  ctx.translate(leftBase.x - 22, leftBase.y);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText('N-OH-BA  •  HOME COURT', 0, 0);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(rightBase.x + 22, rightBase.y);
+  ctx.rotate(Math.PI / 2);
+  ctx.fillText('N-OH-BA  •  FULL COURT', 0, 0);
+  ctx.restore();
+
+  // Upright supports, transparent backboards, rims and nets.
+  drawHoop(ctx, 76, 1, game);
+  drawHoop(ctx, 1124, -1, game);
+
+  // Dark lower broadcast apron keeps controller tips readable.
+  rect(ctx, 0, 442, VIEW_WIDTH, 98, '#101725');
+  rect(ctx, 0, 442, VIEW_WIDTH, 4, '#c49b5a');
+  ctx.fillStyle = 'rgba(255,221,157,0.13)';
+  ctx.font = 'bold 23px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('N-OH-BA', VIEW_WIDTH / 2, 486);
+  ctx.fillStyle = 'rgba(255,233,194,0.62)';
+  ctx.font = '9px "Malgun Gothic", sans-serif';
+  ctx.fillText('2.5D 픽셀 코트  •  3대3 아케이드', VIEW_WIDTH / 2, 506);
 }
 
 function drawShadow(ctx: CanvasRenderingContext2D, actor: Actor): void {
-  const x = worldX(actor.x);
+  const x = worldX(actor.x, actor.y);
   const y = worldY(actor.y) + 1;
-  const scale = 0.75 + actor.y / WORLD_HEIGHT * 0.15;
+  const depthScale = 0.78 + depthFactor(actor.y) * 0.28;
+  const scale = depthScale;
   ctx.fillStyle = 'rgba(30,23,27,0.28)';
   ctx.beginPath();
   ctx.ellipse(x, y, 10 * actor.profile.appearance.bodyWidth * scale, 3.4 * scale, 0, 0, Math.PI * 2);
   ctx.fill();
 }
 
-function drawHair(ctx: CanvasRenderingContext2D, style: string, x: number, top: number, width: number, skin: string, hairColor = '#1c1c25'): void {
+function drawHair(ctx: CanvasRenderingContext2D, style: string, x: number, top: number, width: number, skin: string, hairColor = '#1c1c25', scale = 1): void {
   const dark = hairColor;
-  const w = Math.max(7, width);
+  const shade = '#151923';
+  const light = hairColor === '#201e26' ? '#51434a' : '#b18b65';
+  const w = Math.max(8, width);
   switch (style) {
     case 'bald':
-      rect(ctx, x - w * 0.42, top + 1, w * 0.84, 2, skin);
+      rect(ctx, x - w * 0.43, top + 2 * scale, w * 0.86, 2 * scale, skin);
+      rect(ctx, x - w * 0.25, top + 1 * scale, w * 0.5, 1 * scale, 'rgba(255,245,220,0.28)');
       break;
     case 'afro':
-      rect(ctx, x - w * 0.58, top - 3, w * 1.16, 7, dark);
-      rect(ctx, x - w * 0.68, top, 3, 5, dark);
-      rect(ctx, x + w * 0.56, top, 3, 5, dark);
+      rect(ctx, x - w * 0.62, top - 3 * scale, w * 1.24, 7 * scale, shade);
+      rect(ctx, x - w * 0.58, top - 4 * scale, w * 1.16, 6 * scale, dark);
+      for (let i = -4; i <= 4; i += 1) {
+        rect(ctx, x + i * w * 0.12, top - 4 * scale + (Math.abs(i) % 2) * scale, 2 * scale, 2 * scale, i % 2 ? light : dark);
+      }
+      rect(ctx, x - w * 0.68, top, 3 * scale, 6 * scale, dark);
+      rect(ctx, x + w * 0.56, top, 3 * scale, 6 * scale, dark);
       break;
     case 'braids':
-      rect(ctx, x - w * 0.52, top - 2, w * 1.04, 4, dark);
-      for (let i = -2; i <= 2; i += 1) rect(ctx, x + i * 3, top + 1, 2, 11 + (i % 2) * 3, dark);
+      rect(ctx, x - w * 0.54, top - 3 * scale, w * 1.08, 5 * scale, shade);
+      rect(ctx, x - w * 0.5, top - 3 * scale, w, 3 * scale, dark);
+      for (let i = -3; i <= 3; i += 1) {
+        const bx = x + i * w * 0.14;
+        rect(ctx, bx, top, 2.3 * scale, (i % 2 === 0 ? 13 : 10) * scale, dark);
+        rect(ctx, bx + 1 * scale, top + 2 * scale, 1 * scale, 5 * scale, light);
+      }
       break;
     case 'dreads':
-      rect(ctx, x - w * 0.5, top - 3, w, 5, dark);
-      for (let i = -2; i <= 2; i += 1) rect(ctx, x + i * 3, top, 2, 8 + (Math.abs(i) % 2) * 3, dark);
+      rect(ctx, x - w * 0.54, top - 3 * scale, w * 1.08, 5 * scale, dark);
+      for (let i = -3; i <= 3; i += 1) {
+        const bx = x + i * w * 0.14;
+        rect(ctx, bx, top - scale, 2.6 * scale, (10 + (Math.abs(i) % 3) * 2) * scale, dark);
+        rect(ctx, bx + scale, top + 1 * scale, 1 * scale, 4 * scale, light);
+      }
       break;
     case 'long':
-      rect(ctx, x - w * 0.5, top - 2, w, 5, dark);
-      rect(ctx, x - w * 0.55, top, 3, 13, dark);
-      rect(ctx, x + w * 0.43, top, 3, 13, dark);
+      rect(ctx, x - w * 0.52, top - 3 * scale, w * 1.04, 5 * scale, dark);
+      rect(ctx, x - w * 0.55, top, 3.5 * scale, 14 * scale, dark);
+      rect(ctx, x + w * 0.42, top, 3.5 * scale, 14 * scale, dark);
+      rect(ctx, x - w * 0.42, top - 2 * scale, w * 0.7, 2 * scale, light);
       break;
     case 'fade':
-      rect(ctx, x - w * 0.46, top - 1, w * 0.92, 4, dark);
-      rect(ctx, x - w * 0.48, top + 2, 2, 3, dark);
-      rect(ctx, x + w * 0.46, top + 2, 2, 3, dark);
+      rect(ctx, x - w * 0.48, top - 2 * scale, w * 0.96, 4 * scale, dark);
+      rect(ctx, x - w * 0.5, top + 2 * scale, 2 * scale, 3 * scale, shade);
+      rect(ctx, x + w * 0.46, top + 2 * scale, 2 * scale, 3 * scale, shade);
+      rect(ctx, x - w * 0.28, top - 2 * scale, w * 0.56, 1 * scale, light);
       break;
     default:
-      rect(ctx, x - w * 0.48, top - 2, w * 0.96, 4, dark);
-      rect(ctx, x - w * 0.4, top - 4, w * 0.75, 3, dark);
+      rect(ctx, x - w * 0.5, top - 3 * scale, w, 5 * scale, shade);
+      rect(ctx, x - w * 0.46, top - 4 * scale, w * 0.92, 4 * scale, dark);
+      rect(ctx, x - w * 0.31, top - 5 * scale, w * 0.56, 2 * scale, light);
+      rect(ctx, x - w * 0.44, top, 2 * scale, 3 * scale, dark);
+      rect(ctx, x + w * 0.35, top, 2 * scale, 3 * scale, dark);
   }
 }
 
 function drawPlayerNameTag(ctx: CanvasRenderingContext2D, actor: Actor, selected: boolean): void {
-  const x = worldX(actor.x);
-  const y = worldY(actor.y) + 5;
+  const x = worldX(actor.x, actor.y);
+  const y = worldY(actor.y) + 7;
   const name = localizePlayerName(actor.profile.name);
   ctx.save();
-  ctx.font = 'bold 7px "Malgun Gothic", sans-serif';
-  const width = Math.max(34, Math.min(78, Math.ceil(ctx.measureText(name).width + 10)));
+  ctx.font = 'bold 8px "Malgun Gothic", sans-serif';
+  const width = Math.max(42, Math.min(86, Math.ceil(ctx.measureText(name).width + 12)));
   const left = Math.round(x - width / 2);
   const top = Math.round(y);
-  ctx.fillStyle = 'rgba(9,15,25,0.88)';
-  ctx.fillRect(left, top, width, 12);
+  ctx.fillStyle = 'rgba(6,13,23,0.93)';
+  ctx.fillRect(left, top, width, 14);
   ctx.fillStyle = TEAM_COLORS[actor.team].jersey;
-  ctx.fillRect(left, top, 3, 12);
+  ctx.fillRect(left, top, 4, 14);
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.fillRect(left + 4, top + 1, width - 5, 1);
   if (selected) {
     ctx.strokeStyle = '#ffe45c';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(left - 1, top - 1, width + 2, 14);
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(left - 1, top - 1, width + 2, 16);
   }
   ctx.fillStyle = '#fff4d8';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText(name, x + 1, top + 9, width - 7);
+  ctx.fillText(name, x + 2, top + 10, width - 9);
   ctx.restore();
 }
 
@@ -320,145 +477,235 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   const profile = actor.profile;
   const app = profile.appearance;
   const team = TEAM_COLORS[actor.team];
-  const x = worldX(actor.x);
+  const depth = depthFactor(actor.y);
+  const scale = 0.78 + depth * 0.28;
+  const x = worldX(actor.x, actor.y);
   const ground = worldY(actor.y, actor.z);
-  const scale = 0.73 + actor.y / WORLD_HEIGHT * 0.18;
-  const height = 39 * app.heightScale * scale;
-  const bodyW = 13.2 * app.bodyWidth * scale;
+  const height = 55 * app.heightScale * scale;
+  const bodyW = 18.5 * app.bodyWidth * scale;
   const skin = SKIN_COLORS[app.skinTone];
+  const skinLight = app.skinTone === 'dark' ? '#85552f' : app.skinTone === 'brown' ? '#b97843' : '#f6dfbd';
+  const skinShadow = app.skinTone === 'dark' ? '#321d17' : app.skinTone === 'brown' ? '#63391f' : '#a96e4e';
   const running = actor.action === 'run' || actor.action === 'dribble';
-  const stride = running ? Math.sin(actor.animTime * 14) * 3.1 * scale : 0;
-  const crouch = actor.action === 'shoot' || actor.action === 'dunk' ? 2 * scale : 0;
-  const torsoTop = ground - height * 0.73 + crouch;
-  const hipY = ground - height * 0.32;
-  const headY = ground - height * 0.96 + crouch;
-  const headW = bodyW * 0.82;
-  const headH = height * 0.2;
-
-  if (game.onFireTeam === actor.team) {
-    rect(ctx, x - bodyW, ground + 1, 4, 6, '#ff8b35');
-    rect(ctx, x + bodyW - 3, ground - 1, 4, 8, '#ffd34f');
-  }
-
-  const shortsH = height * 0.21;
-  rect(ctx, x - bodyW * 0.6 - stride * 0.25, hipY, bodyW * 0.48, height * 0.27, skin);
-  rect(ctx, x + bodyW * 0.13 + stride * 0.25, hipY, bodyW * 0.48, height * 0.27, skin);
-  rect(ctx, x - bodyW * 0.74 - stride * 0.25, ground - 4 * scale, bodyW * 0.66, 4 * scale, '#f1f0e9');
-  rect(ctx, x + bodyW * 0.05 + stride * 0.25, ground - 4 * scale, bodyW * 0.66, 4 * scale, '#f1f0e9');
-  // Shoe soles, toe caps and sock bands are rendered as separate one-pixel accents.
-  rect(ctx, x - bodyW * 0.76 - stride * 0.25, ground - 1 * scale, bodyW * 0.68, 1 * scale, '#aebbd0');
-  rect(ctx, x + bodyW * 0.04 + stride * 0.25, ground - 1 * scale, bodyW * 0.68, 1 * scale, '#aebbd0');
-  rect(ctx, x - bodyW * 0.68 - stride * 0.25, ground - 3 * scale, 2 * scale, 1 * scale, '#d7e3ed');
-  rect(ctx, x + bodyW * 0.48 + stride * 0.25, ground - 3 * scale, 2 * scale, 1 * scale, '#d7e3ed');
-  rect(ctx, x - bodyW * 0.38, hipY + height * 0.19, 2 * scale, 2 * scale, '#f5f0df');
-  rect(ctx, x + bodyW * 0.27, hipY + height * 0.19, 2 * scale, 2 * scale, '#f5f0df');
-  rect(ctx, x - bodyW * 0.72, hipY - 1, bodyW * 1.45, shortsH, team.shorts);
-  rect(ctx, x - bodyW * 0.7, hipY + shortsH - 2, bodyW * 1.4, 2, team.trim);
-  rect(ctx, x - bodyW * 0.65, hipY + 1, 1 * scale, Math.max(2, shortsH - 3), team.trim);
-  rect(ctx, x + bodyW * 0.51, hipY + 1, 1 * scale, Math.max(2, shortsH - 3), team.trim);
-  rect(ctx, x - bodyW * 0.18, hipY + 2, 2 * scale, 1 * scale, team.glow);
-
-  const torsoH = height * 0.36;
-  rect(ctx, x - bodyW * 0.78, torsoTop, bodyW * 1.56, torsoH, team.jersey);
-  rect(ctx, x - bodyW * 0.78, torsoTop, 3 * scale, torsoH, team.dark);
-  rect(ctx, x + bodyW * 0.58, torsoTop, 3 * scale, torsoH, team.dark);
-  rect(ctx, x - bodyW * 0.68, torsoTop + 2, bodyW * 1.36, 2 * scale, team.trim);
-  rect(ctx, x - 2 * scale, torsoTop + 2 * scale, 4 * scale, 4 * scale, team.trim);
-  // Collar, piping and tiny fabric highlights add layered uniform construction.
-  rect(ctx, x - 2.5 * scale, torsoTop + 1 * scale, 5 * scale, 1 * scale, team.dark);
-  rect(ctx, x - bodyW * 0.57, torsoTop + 7 * scale, 1 * scale, torsoH - 11 * scale, 'rgba(255,255,255,0.32)');
-  rect(ctx, x + bodyW * 0.48, torsoTop + 7 * scale, 1 * scale, torsoH - 11 * scale, 'rgba(20,25,38,0.2)');
-  rect(ctx, x - bodyW * 0.28, torsoTop + torsoH - 3 * scale, 2 * scale, 1 * scale, team.glow);
-  ctx.fillStyle = team.dark;
-  ctx.font = 'bold ' + Math.max(6, 7 * scale) + 'px monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText(String(profile.number), x + 1, torsoTop + torsoH * 0.68 + 1);
-  ctx.fillStyle = '#fff5d8';
-  ctx.font = 'bold ' + Math.max(6, 7 * scale) + 'px monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText(String(profile.number), x, torsoTop + torsoH * 0.68);
-
-  const armY = torsoTop + 4 * scale;
-  const armLen = height * 0.29;
-  const raisingBoth = actor.action === 'dunk' || actor.action === 'block' || actor.action === 'jump';
+  const stride = running ? Math.sin(actor.animTime * 14) * 4.2 * scale : 0;
+  const bob = running ? Math.abs(Math.sin(actor.animTime * 14)) * 1.8 * scale : 0;
   const shooting = actor.action === 'shoot';
+  const dunking = actor.action === 'dunk';
+  const blocking = actor.action === 'block' || actor.action === 'jump';
   const passing = actor.action === 'pass';
-  const runSwing = running ? Math.sin(actor.animTime * 14) * 4 * scale : 0;
-  const leftRaise = raisingBoth ? -8 * scale : shooting ? 0 : passing ? -2 * scale : runSwing;
-  const rightRaise = raisingBoth ? -8 * scale : shooting ? -10 * scale : passing ? -5 * scale : -runSwing;
-  const leftColor = app.accessories.armSleeve ? team.dark : skin;
-  const rightColor = app.accessories.armSleeve ? team.dark : skin;
-  rect(ctx, x - bodyW * 1.08, armY + leftRaise, bodyW * 0.38, armLen, leftColor);
-  rect(ctx, x + bodyW * 0.7, armY + rightRaise, bodyW * 0.38, armLen, rightColor);
-  rect(ctx, x - bodyW * 1.08, armY + armLen + leftRaise - 2, bodyW * 0.4, 5 * scale, skin);
-  rect(ctx, x + bodyW * 0.7, armY + armLen + rightRaise - 2, bodyW * 0.4, 5 * scale, skin);
-  // Matching wrist tape keeps the same-team kit language consistent across both arms.
-  rect(ctx, x - bodyW * 1.1, armY + armLen * 0.68 + leftRaise, bodyW * 0.43, 1.5 * scale, team.trim);
-  rect(ctx, x + bodyW * 0.68, armY + armLen * 0.68 + rightRaise, bodyW * 0.43, 1.5 * scale, team.trim);
-  rect(ctx, x - bodyW * 1.08, armY + armLen * 0.36 + leftRaise, 1 * scale, 2 * scale, 'rgba(255,255,255,0.25)');
-  rect(ctx, x + bodyW * 1.02, armY + armLen * 0.36 + rightRaise, 1 * scale, 2 * scale, 'rgba(255,255,255,0.25)');
-  if (app.accessories.armSleeve) {
-    rect(ctx, x - bodyW * 1.11, armY + armLen * 0.22 + leftRaise, bodyW * 0.44, armLen * 0.55, '#f3eee6');
-    rect(ctx, x + bodyW * 0.67, armY + armLen * 0.22 + rightRaise, bodyW * 0.44, armLen * 0.55, '#f3eee6');
+  const crouch = shooting || dunking ? 2.5 * scale : 0;
+  const torsoTop = ground - height * 0.75 + crouch + bob;
+  const hipY = ground - height * 0.31 + bob;
+  const headY = ground - height * 0.99 + crouch + bob;
+  const headW = bodyW * 0.88;
+  const headH = height * 0.205;
+  const legWidth = bodyW * 0.34;
+  const legTop = hipY + height * 0.11;
+  const shoeY = ground - 5 * scale;
+
+  // Court shadow stays attached to the player's feet even when jumping.
+  if (game.onFireTeam === actor.team) {
+    rect(ctx, x - bodyW * 0.88, ground + 1, 4 * scale, 7 * scale, '#ff8b35');
+    rect(ctx, x + bodyW * 0.56, ground - 2, 4 * scale, 9 * scale, '#ffd34f');
   }
 
-  rect(ctx, x - headW * 0.52, headY, headW * 1.04, headH, skin);
-  rect(ctx, x - headW * 0.58, headY + headH * 0.35, headW * 1.16, headH * 0.43, skin);
-  // Face pixels separate forehead, cheek, nose and expression without changing the silhouette.
-  rect(ctx, x - headW * 0.3, headY + headH * 0.12, headW * 0.6, 1 * scale, 'rgba(255,245,220,0.28)');
-  rect(ctx, x - headW * 0.58, headY + headH * 0.42, 1 * scale, 2 * scale, 'rgba(48,31,28,0.18)');
-  rect(ctx, x + headW * 0.48, headY + headH * 0.42, 1 * scale, 2 * scale, 'rgba(48,31,28,0.18)');
+  // Rear leg and front leg use separate highlights, knee caps and sock bands.
+  const backX = x - bodyW * 0.29 - stride * 0.32;
+  const frontX = x + bodyW * 0.12 + stride * 0.32;
+  rect(ctx, backX, legTop, legWidth, Math.max(5, shoeY - legTop), skinShadow);
+  rect(ctx, backX + 1.4 * scale, legTop + 2 * scale, legWidth * 0.55, shoeY - legTop - 5 * scale, skin);
+  rect(ctx, backX + legWidth * 0.62, legTop + 4 * scale, 2 * scale, shoeY - legTop - 8 * scale, skinLight);
+  rect(ctx, frontX, legTop - stride * 0.05, legWidth, Math.max(5, shoeY - legTop), skin);
+  rect(ctx, frontX + legWidth * 0.64, legTop + 2 * scale, 2 * scale, shoeY - legTop - 5 * scale, skinShadow);
+  rect(ctx, frontX + 2 * scale, legTop + 3 * scale, 2 * scale, shoeY - legTop - 7 * scale, skinLight);
+
+  // High socks, ankle ribbing and shoes with layered panels and tiny laces.
+  rect(ctx, backX, shoeY - 8 * scale, legWidth, 8 * scale, '#f2eee4');
+  rect(ctx, frontX, shoeY - 8 * scale, legWidth, 8 * scale, '#f7f2e8');
+  rect(ctx, backX + 1 * scale, shoeY - 7 * scale, legWidth - 2 * scale, 1.4 * scale, '#aab7c4');
+  rect(ctx, frontX + 1 * scale, shoeY - 7 * scale, legWidth - 2 * scale, 1.4 * scale, '#aab7c4');
+  rect(ctx, backX - 2 * scale, ground - 6 * scale, legWidth + 5 * scale, 5 * scale, team.dark);
+  rect(ctx, backX - 1 * scale, ground - 9 * scale, legWidth + 4 * scale, 4 * scale, '#e7e8e5');
+  rect(ctx, backX + 1 * scale, ground - 8 * scale, 3 * scale, 1 * scale, team.glow);
+  rect(ctx, frontX - 2 * scale, ground - 6 * scale, legWidth + 6 * scale, 5 * scale, team.dark);
+  rect(ctx, frontX - 1 * scale, ground - 9 * scale, legWidth + 5 * scale, 4 * scale, '#fff4df');
+  rect(ctx, frontX + 1 * scale, ground - 8 * scale, 3 * scale, 1 * scale, team.glow);
+  for (let lace = 0; lace < 3; lace += 1) {
+    rect(ctx, frontX + (4 + lace * 2) * scale, ground - (8 - lace) * scale, 2 * scale, 1 * scale, '#69778a');
+  }
+
+  // Shorts: waistband, side piping, hem folds and fabric highlights.
+  const shortsTop = hipY - 2 * scale;
+  const shortsH = height * 0.205;
+  rect(ctx, x - bodyW * 0.61, shortsTop, bodyW * 1.22, shortsH, team.shorts);
+  rect(ctx, x - bodyW * 0.61, shortsTop, bodyW * 1.22, 2 * scale, team.dark);
+  rect(ctx, x - bodyW * 0.57, shortsTop + 2 * scale, bodyW * 1.14, 1 * scale, team.trim);
+  rect(ctx, x - bodyW * 0.57, shortsTop + 4 * scale, 1.6 * scale, shortsH - 5 * scale, team.trim);
+  rect(ctx, x + bodyW * 0.48, shortsTop + 4 * scale, 1.6 * scale, shortsH - 5 * scale, team.trim);
+  rect(ctx, x - bodyW * 0.1, shortsTop + 6 * scale, 2 * scale, shortsH * 0.45, 'rgba(255,255,255,0.18)');
+  rect(ctx, x + bodyW * 0.08, shortsTop + shortsH - 2 * scale, bodyW * 0.42, 1 * scale, team.glow);
+  rect(ctx, x - bodyW * 0.59, shortsTop + shortsH - 2 * scale, bodyW * 0.4, 1 * scale, team.dark);
+
+  // Jersey torso is slightly tapered with a neck opening and separated shoulder straps.
+  const torsoH = height * 0.365;
+  const leftShoulder = x - bodyW * 0.83;
+  const rightShoulder = x + bodyW * 0.83;
+  ctx.beginPath();
+  ctx.moveTo(leftShoulder + 2 * scale, torsoTop + 5 * scale);
+  ctx.lineTo(x - bodyW * 0.5, torsoTop);
+  ctx.lineTo(x + bodyW * 0.5, torsoTop);
+  ctx.lineTo(rightShoulder - 2 * scale, torsoTop + 5 * scale);
+  ctx.lineTo(x + bodyW * 0.64, torsoTop + torsoH);
+  ctx.lineTo(x - bodyW * 0.64, torsoTop + torsoH);
+  ctx.closePath();
+  ctx.fillStyle = team.jersey;
+  ctx.fill();
+  ctx.strokeStyle = team.dark;
+  ctx.lineWidth = 2 * scale;
+  ctx.stroke();
+  rect(ctx, x - bodyW * 0.75, torsoTop + 4 * scale, 2.2 * scale, torsoH - 5 * scale, team.dark);
+  rect(ctx, x + bodyW * 0.63, torsoTop + 4 * scale, 2.2 * scale, torsoH - 5 * scale, team.dark);
+  rect(ctx, x - bodyW * 0.63, torsoTop + 5 * scale, bodyW * 1.26, 2 * scale, team.trim);
+  rect(ctx, x - bodyW * 0.5, torsoTop + 9 * scale, 1.2 * scale, torsoH - 13 * scale, 'rgba(255,255,255,0.34)');
+  rect(ctx, x + bodyW * 0.43, torsoTop + 9 * scale, 1.2 * scale, torsoH - 13 * scale, 'rgba(15,20,34,0.25)');
+  rect(ctx, x - bodyW * 0.28, torsoTop + torsoH - 4 * scale, bodyW * 0.56, 1.4 * scale, team.glow);
+
+  // Shoulder stripes, jersey arm holes and a clean V-neck.
+  rect(ctx, x - bodyW * 0.64, torsoTop + 2 * scale, 3 * scale, 8 * scale, team.trim);
+  rect(ctx, x + bodyW * 0.49, torsoTop + 2 * scale, 3 * scale, 8 * scale, team.trim);
+  rect(ctx, x - 4 * scale, torsoTop, 8 * scale, 2 * scale, team.dark);
+  rect(ctx, x - 2 * scale, torsoTop + 1 * scale, 4 * scale, 3 * scale, team.trim);
+  rect(ctx, x - bodyW * 0.28, torsoTop + 11 * scale, 1 * scale, torsoH * 0.43, 'rgba(255,255,255,0.19)');
+  rect(ctx, x + bodyW * 0.26, torsoTop + 11 * scale, 1 * scale, torsoH * 0.43, 'rgba(0,0,0,0.12)');
+
+  // Chest number and a tiny original chest crest.
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 ' + Math.max(7, 9 * scale) + 'px monospace';
+  ctx.fillStyle = 'rgba(5,18,35,0.65)';
+  ctx.fillText(String(profile.number), x + 0.8 * scale, torsoTop + torsoH * 0.58 + 1 * scale);
+  ctx.fillStyle = team.trim;
+  ctx.fillText(String(profile.number), x, torsoTop + torsoH * 0.56);
+  rect(ctx, x - 2 * scale, torsoTop + torsoH * 0.16, 4 * scale, 1.2 * scale, team.glow);
+  rect(ctx, x - 1 * scale, torsoTop + torsoH * 0.16, 2 * scale, 1.2 * scale, team.trim);
+
+  // Arms are built in upper-arm, elbow, forearm, wrist and hand segments.
+  const armLen = height * 0.255;
+  const armY = torsoTop + 5 * scale;
+  const raise = blocking || dunking;
+  const runSwing = running ? Math.sin(actor.animTime * 14) * 5 * scale : 0;
+  const leftRaise = raise ? -12 * scale : shooting ? -1 * scale : passing ? -4 * scale : runSwing;
+  const rightRaise = raise ? -12 * scale : shooting ? -15 * scale : passing ? -7 * scale : -runSwing;
+  const upperL = { x: x - bodyW * 0.79, y: armY + leftRaise };
+  const elbowL = { x: x - bodyW * 1.04 - runSwing * 0.25, y: armY + armLen * 0.48 + leftRaise * 0.4 };
+  const handL = { x: elbowL.x - 1 * scale, y: armY + armLen + leftRaise };
+  const upperR = { x: x + bodyW * 0.79, y: armY + rightRaise };
+  const elbowR = { x: x + bodyW * 1.04 + runSwing * 0.25, y: armY + armLen * 0.48 + rightRaise * 0.4 };
+  const handR = { x: elbowR.x + 1 * scale, y: armY + armLen + rightRaise };
+
+  const drawArm = (shoulder: { x: number; y: number }, elbow: { x: number; y: number }, hand: { x: number; y: number }, sleeve: boolean): void => {
+    ctx.lineCap = 'square';
+    ctx.strokeStyle = skinShadow;
+    ctx.lineWidth = 7 * scale;
+    ctx.beginPath(); ctx.moveTo(shoulder.x, shoulder.y); ctx.lineTo(elbow.x, elbow.y); ctx.lineTo(hand.x, hand.y); ctx.stroke();
+    ctx.strokeStyle = sleeve ? team.jersey : skin;
+    ctx.lineWidth = 5 * scale;
+    ctx.beginPath(); ctx.moveTo(shoulder.x, shoulder.y); ctx.lineTo(elbow.x, elbow.y); ctx.lineTo(hand.x, hand.y); ctx.stroke();
+    ctx.strokeStyle = sleeve ? team.trim : skinLight;
+    ctx.lineWidth = 1.5 * scale;
+    ctx.beginPath(); ctx.moveTo(shoulder.x - scale, shoulder.y); ctx.lineTo(elbow.x - scale, elbow.y); ctx.stroke();
+    rect(ctx, elbow.x - 2 * scale, elbow.y - 2 * scale, 4 * scale, 4 * scale, sleeve ? team.dark : skin);
+    rect(ctx, hand.x - 3 * scale, hand.y - 2 * scale, 6 * scale, 5 * scale, skin);
+    for (let finger = 0; finger < 3; finger += 1) {
+      rect(ctx, hand.x - 2 * scale + finger * 2 * scale, hand.y + 2 * scale, 1 * scale, 2 * scale, skinLight);
+    }
+    rect(ctx, hand.x - 2 * scale, elbow.y + 2 * scale, 4 * scale, 1.5 * scale, team.trim);
+  };
+  drawArm(upperL, elbowL, handL, app.accessories.armSleeve);
+  drawArm(upperR, elbowR, handR, app.accessories.armSleeve);
+
+  // Neck, ears, jaw, cheek shade and face expression are independently shaded.
+  const neckY = headY + headH * 0.76;
+  rect(ctx, x - 4 * scale, neckY, 8 * scale, 8 * scale, skinShadow);
+  rect(ctx, x - 3 * scale, neckY, 6 * scale, 6 * scale, skin);
+  rect(ctx, x - headW * 0.57, headY + headH * 0.42, 3 * scale, 5 * scale, skinShadow);
+  rect(ctx, x + headW * 0.38, headY + headH * 0.42, 3 * scale, 5 * scale, skinShadow);
+  rect(ctx, x - headW * 0.48, headY + headH * 0.04, headW * 0.96, headH * 0.78, skinShadow);
+  rect(ctx, x - headW * 0.42, headY + headH * 0.06, headW * 0.84, headH * 0.72, skin);
+  rect(ctx, x - headW * 0.35, headY + headH * 0.08, headW * 0.54, 2 * scale, skinLight);
+  rect(ctx, x - headW * 0.42, headY + headH * 0.55, 2 * scale, headH * 0.15, skinShadow);
+  rect(ctx, x + headW * 0.3, headY + headH * 0.55, 2 * scale, headH * 0.15, skinShadow);
+
+  // Eyebrows, eyes, nose bridge, nostril, cheek highlight and mouth.
+  rect(ctx, x - headW * 0.28, headY + headH * 0.39, 4 * scale, 1.4 * scale, '#34252a');
+  rect(ctx, x + headW * 0.08, headY + headH * 0.39, 4 * scale, 1.4 * scale, '#34252a');
+  rect(ctx, x - headW * 0.25, headY + headH * 0.47, 2.5 * scale, 2 * scale, '#fff4dc');
+  rect(ctx, x + headW * 0.11, headY + headH * 0.47, 2.5 * scale, 2 * scale, '#fff4dc');
+  rect(ctx, x - headW * 0.21, headY + headH * 0.48, 1.4 * scale, 1.6 * scale, '#1a1c25');
+  rect(ctx, x + headW * 0.15, headY + headH * 0.48, 1.4 * scale, 1.6 * scale, '#1a1c25');
+  rect(ctx, x - 0.5 * scale, headY + headH * 0.5, 1.3 * scale, 3 * scale, skinLight);
+  rect(ctx, x - 1.5 * scale, headY + headH * 0.67, 3 * scale, 1 * scale, skinShadow);
+  rect(ctx, x - 3 * scale, headY + headH * 0.76, 6 * scale, 1.2 * scale, '#532b28');
+  rect(ctx, x - headW * 0.28, headY + headH * 0.71, 2 * scale, 1 * scale, 'rgba(255,231,190,0.42)');
+  rect(ctx, x + headW * 0.23, headY + headH * 0.71, 2 * scale, 1 * scale, 'rgba(255,231,190,0.35)');
+
   if (app.beardStyle === 'full_beard') {
-    rect(ctx, x - headW * 0.43, headY + headH * 0.68, headW * 0.86, headH * 0.3, '#2a1e1b');
+    rect(ctx, x - headW * 0.4, headY + headH * 0.68, headW * 0.8, headH * 0.28, '#2a1e1b');
+    rect(ctx, x - headW * 0.33, headY + headH * 0.72, headW * 0.66, 1.5 * scale, '#50372f');
+    for (let i = -2; i <= 2; i += 1) rect(ctx, x + i * 2.2 * scale, headY + headH * 0.79, 1 * scale, 1 * scale, '#8b5f44');
   } else if (app.beardStyle === 'goatee') {
-    rect(ctx, x - 2 * scale, headY + headH * 0.75, 4 * scale, 3 * scale, '#2a1e1b');
+    rect(ctx, x - 2.2 * scale, headY + headH * 0.77, 4.4 * scale, 3 * scale, '#2a1e1b');
+    rect(ctx, x - 1 * scale, headY + headH * 0.76, 2 * scale, 1 * scale, '#80553b');
   } else if (app.beardStyle === 'mustache') {
-    rect(ctx, x - 4 * scale, headY + headH * 0.57, 8 * scale, 2 * scale, '#2a1e1b');
+    rect(ctx, x - 4 * scale, headY + headH * 0.62, 3.5 * scale, 1.5 * scale, '#2a1e1b');
+    rect(ctx, x + 0.5 * scale, headY + headH * 0.62, 3.5 * scale, 1.5 * scale, '#2a1e1b');
   } else if (app.beardStyle === 'stubble') {
-    rect(ctx, x - 3 * scale, headY + headH * 0.75, 6 * scale, 1 * scale, '#51403b');
+    for (let i = -3; i <= 3; i += 1) rect(ctx, x + i * 1.5 * scale, headY + headH * 0.78, 1 * scale, 1 * scale, '#51403b');
   }
-  rect(ctx, x - headW * 0.22, headY + headH * 0.48, 1.5 * scale, 1.5 * scale, '#26212a');
-  rect(ctx, x + headW * 0.15, headY + headH * 0.48, 1.5 * scale, 1.5 * scale, '#26212a');
-  rect(ctx, x - headW * 0.28, headY + headH * 0.39, 2 * scale, 1 * scale, '#30262a');
-  rect(ctx, x + headW * 0.1, headY + headH * 0.39, 2 * scale, 1 * scale, '#30262a');
-  rect(ctx, x - 0.5 * scale, headY + headH * 0.58, 1 * scale, 1.5 * scale, '#a66e54');
-  drawHair(ctx, app.hairStyle, x, headY + 1, headW, skin, app.hairColor);
-  if (app.hairStyle !== 'bald') {
-    rect(ctx, x - headW * 0.18, headY - 1, 2 * scale, 1 * scale, '#514047');
-    rect(ctx, x + headW * 0.18, headY, 1 * scale, 1 * scale, '#514047');
-  }
+
+  drawHair(ctx, app.hairStyle, x, headY + 1, headW, skin, app.hairColor, scale);
   if (app.accessories.headband) {
-    rect(ctx, x - headW * 0.57, headY + headH * 0.23, headW * 1.14, 3 * scale, '#f2f0e7');
-    rect(ctx, x + headW * 0.42, headY + headH * 0.2, 3 * scale, 4 * scale, team.jersey);
+    rect(ctx, x - headW * 0.55, headY + headH * 0.22, headW * 1.1, 2.5 * scale, '#f2f0e7');
+    rect(ctx, x - headW * 0.5, headY + headH * 0.22, headW, 1 * scale, '#ffffff');
+    rect(ctx, x + headW * 0.42, headY + headH * 0.18, 3 * scale, 4 * scale, team.jersey);
   }
   if (app.accessories.goggles) {
-    rect(ctx, x - headW * 0.5, headY + headH * 0.38, headW * 0.43, 4 * scale, '#161d2b');
-    rect(ctx, x + headW * 0.08, headY + headH * 0.38, headW * 0.43, 4 * scale, '#161d2b');
-    rect(ctx, x - headW * 0.08, headY + headH * 0.48, headW * 0.16, 1.5 * scale, '#a6e1ef');
+    rect(ctx, x - headW * 0.5, headY + headH * 0.42, headW * 0.44, 4 * scale, '#101c2b');
+    rect(ctx, x + headW * 0.06, headY + headH * 0.42, headW * 0.44, 4 * scale, '#101c2b');
+    rect(ctx, x - headW * 0.43, headY + headH * 0.47, headW * 0.27, 1 * scale, '#a7e5f1');
+    rect(ctx, x + headW * 0.12, headY + headH * 0.47, headW * 0.27, 1 * scale, '#a7e5f1');
   }
 
+  // Controlled player marker, stamina strip and a subtle light rim around the sprite.
   if (actor.id === game.controlledId) {
-    const markerY = worldY(actor.y) + 9;
+    const markerY = worldY(actor.y) + 3;
+    ctx.fillStyle = 'rgba(255,228,92,0.18)';
+    ctx.beginPath();
+    ctx.ellipse(x, markerY, bodyW * 1.2, 5 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = '#ffe45c';
     ctx.beginPath();
-    ctx.moveTo(x, markerY - 5);
-    ctx.lineTo(x - 6, markerY + 3);
-    ctx.lineTo(x + 6, markerY + 3);
+    ctx.moveTo(x, markerY - 7);
+    ctx.lineTo(x - 7, markerY + 3);
+    ctx.lineTo(x + 7, markerY + 3);
     ctx.closePath();
     ctx.fill();
-    rect(ctx, x - 18, headY - 17, 36, 4, '#182033');
-    rect(ctx, x - 17, headY - 16, 34 * (actor.stamina / 100), 2, '#9be56c');
+    rect(ctx, x - 22 * scale, headY - 13 * scale, 44 * scale, 4 * scale, '#182033');
+    rect(ctx, x - 21 * scale, headY - 12 * scale, 42 * scale * (actor.stamina / 100), 2 * scale, '#9be56c');
   }
 
   if (game.onFireTeam === actor.team) {
     const flicker = Math.sin(game.gameTime * 23 + actor.x) > 0;
-    rect(ctx, x - bodyW - 2, torsoTop + torsoH - 5, 3, flicker ? 7 : 4, '#ff8b35');
+    for (let i = 0; i < 4; i += 1) {
+      const offset = (i - 1.5) * 4 * scale;
+      rect(ctx, x - bodyW * 0.78 + offset, torsoTop + torsoH - 5 * scale, 2.5 * scale, flicker ? 7 * scale : 4 * scale, i % 2 ? '#ff8b35' : '#ffd34f');
+    }
   }
   drawPlayerNameTag(ctx, actor, actor.id === game.controlledId);
 }
 
 function drawBall(ctx: CanvasRenderingContext2D, ball: NonNullable<GameEngine['ball']>, time: number, game: GameEngine): void {
-  const x = worldX(ball.x);
+  const x = worldX(ball.x, ball.y);
   const y = worldY(ball.y, ball.z);
   const bounce = ball.mode === 'held' ? Math.sin(time * 11) * 1.5 : 0;
   rect(ctx, x - 5, y - 5 + bounce, 10, 10, '#f18a35');
@@ -486,7 +733,7 @@ function drawParticles(ctx: CanvasRenderingContext2D, particles: Particle[]): vo
   for (const particle of particles) {
     const alpha = Math.max(0, particle.life / particle.maxLife);
     ctx.globalAlpha = alpha;
-    const x = worldX(particle.x);
+    const x = worldX(particle.x, particle.y);
     const y = worldY(particle.y, particle.z);
     rect(ctx, x - particle.size / 2, y - particle.size / 2, particle.size, particle.size, particle.color);
   }
@@ -547,7 +794,7 @@ function drawShotMeter(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   const timing = getShotTiming(distance, game.shotCharge.position);
   const width = 142;
   const height = 13;
-  const left = Math.max(9, Math.min(VIEW_WIDTH - width - 9, worldX(shooter.x) - width / 2));
+  const left = Math.max(9, Math.min(VIEW_WIDTH - width - 9, worldX(shooter.x, shooter.y) - width / 2));
   const top = Math.max(112, Math.min(380, worldY(shooter.y) - 67));
   const center = left + width / 2;
   const greenWidth = zones.greenHalf * width;
