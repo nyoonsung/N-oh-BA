@@ -2,6 +2,8 @@ export type Position = 'PG' | 'SG' | 'SF' | 'PF' | 'C';
 export type SkinTone = 'light' | 'tan' | 'medium' | 'brown' | 'dark';
 export type HairStyle = 'short' | 'fade' | 'afro' | 'braids' | 'dreads' | 'bald' | 'long';
 export type BeardStyle = 'none' | 'stubble' | 'goatee' | 'full_beard' | 'mustache';
+export type HeadShape = 'round' | 'square' | 'long';
+export type BrowStyle = 'normal' | 'heavy' | 'unibrow';
 
 export interface PlayerProfile {
   id: string;
@@ -11,11 +13,16 @@ export interface PlayerProfile {
   appearance: {
     skinTone: SkinTone;
     hairColor: string;
+    hairAccentColor: string;
+    facialHairColor: string;
+    headbandColor: string;
+    headShape: HeadShape;
+    browStyle: BrowStyle;
     heightScale: number;
     bodyWidth: number;
     hairStyle: HairStyle;
     beardStyle: BeardStyle;
-    accessories: { headband?: boolean; armSleeve?: boolean; goggles?: boolean };
+    accessories: { headband?: boolean; armSleeve?: boolean; goggles?: boolean; armTattoos?: boolean; wristbands?: boolean };
   };
   stats: { speed: number; threePoint: number; dunk: number; defense: number };
 }
@@ -135,17 +142,158 @@ const DATA: Record<Position, Row[]> = {
   ]
 };
 
+type SignatureLook = {
+  hairStyle?: HairStyle;
+  beardStyle?: BeardStyle;
+  hairColor: string;
+  hairAccentColor: string;
+  facialHairColor: string;
+  headbandColor?: string;
+  headShape: HeadShape;
+  browStyle?: BrowStyle;
+  headband?: boolean;
+  armSleeve?: boolean;
+  armTattoos?: boolean;
+  wristbands?: boolean;
+  goggles?: boolean;
+};
+
+// Player-by-player visual direction based on public player portraits.
+// Historic players use a recognizable career-era look; modern players use
+// their commonly seen profile-photo appearance rather than one game uniform.
+const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
+  'S. Curry': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#352821', hairAccentColor: '#76523b', facialHairColor: '#49352d', headShape: 'round', wristbands: true },
+  'L. Doncic': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#76533a', hairAccentColor: '#a77a55', facialHairColor: '#59402f', headShape: 'square', browStyle: 'heavy' },
+  'C. Paul': { hairStyle: 'fade', beardStyle: 'goatee', hairColor: '#17171b', hairAccentColor: '#55515a', facialHairColor: '#17171b', headShape: 'round', wristbands: true },
+  'J. Morant': { hairStyle: 'dreads', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#5c4638', facialHairColor: '#211a1b', headShape: 'round', headband: true, headbandColor: '#f2eee6', armTattoos: true },
+  'R. Westbrook': { hairStyle: 'fade', beardStyle: 'stubble', hairColor: '#16151a', hairAccentColor: '#514047', facialHairColor: '#211b1d', headShape: 'square', headband: true, headbandColor: '#f6f0e4', wristbands: true },
+  'D. Lillard': { hairStyle: 'fade', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#4c3b33', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
+  'K. Irving': { hairStyle: 'afro', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#554139', facialHairColor: '#21191a', headShape: 'round', armTattoos: true },
+  'T. Young': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#79583d', hairAccentColor: '#a7835f', facialHairColor: '#70503b', headShape: 'long' },
+  'S. Gilgeous-Alexander': { hairStyle: 'braids', beardStyle: 'goatee', hairColor: '#151419', hairAccentColor: '#4c3831', facialHairColor: '#1d1719', headShape: 'long', armTattoos: true },
+  'J. Holiday': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#171519', hairAccentColor: '#52413a', facialHairColor: '#211a1c', headShape: 'square', wristbands: true },
+  'D. Fox': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#151419', hairAccentColor: '#56443b', facialHairColor: '#211b1c', headShape: 'round', armTattoos: true },
+  'J. Harden': { hairStyle: 'bald', beardStyle: 'full_beard', hairColor: '#18171a', hairAccentColor: '#514039', facialHairColor: '#21191a', headShape: 'round', armTattoos: true },
+  'M. Johnson': { hairStyle: 'short', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#4d3a32', facialHairColor: '#1d1718', headShape: 'square' },
+  'I. Thomas': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#4f3d33', facialHairColor: '#20191a', headShape: 'round' },
+  'S. Nash': { hairStyle: 'short', beardStyle: 'none', hairColor: '#a77d54', hairAccentColor: '#d2aa7b', facialHairColor: '#9a795d', headShape: 'long' },
+  'J. Stockton': { hairStyle: 'short', beardStyle: 'none', hairColor: '#8a674b', hairAccentColor: '#c09a70', facialHairColor: '#806149', headShape: 'square' },
+  'A. Iverson': { hairStyle: 'braids', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#59443b', facialHairColor: '#21191b', headShape: 'round', headband: true, headbandColor: '#f4f0e6', armTattoos: true, wristbands: true },
+  'D. Rose': { hairStyle: 'fade', beardStyle: 'stubble', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#201a1c', headShape: 'round', armTattoos: true },
+  'R. Rondo': { hairStyle: 'fade', beardStyle: 'goatee', hairColor: '#111116', hairAccentColor: '#51434a', facialHairColor: '#171519', headShape: 'long', headband: true, headbandColor: '#f6f0e5' },
+  'G. Payton': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#5a4639', facialHairColor: '#20191a', headShape: 'square' },
+
+  'D. Booker': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#201a19', hairAccentColor: '#60463a', facialHairColor: '#251c1b', headShape: 'square' },
+  'D. Mitchell': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#564338', facialHairColor: '#20191a', headShape: 'round', armTattoos: true },
+  'B. Beal': { hairStyle: 'fade', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#20191b', headShape: 'round' },
+  'A. Edwards': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#59453b', facialHairColor: '#20191b', headShape: 'square', armTattoos: true },
+  'Z. LaVine': { hairStyle: 'fade', beardStyle: 'stubble', hairColor: '#211a18', hairAccentColor: '#6a4935', facialHairColor: '#49352d', headShape: 'long', headband: true, headbandColor: '#eeeae0' },
+  'J. Brown': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#59443b', facialHairColor: '#21191b', headShape: 'square', armTattoos: true },
+  'P. George': { hairStyle: 'braids', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#544239', facialHairColor: '#211a1b', headShape: 'long', armTattoos: true },
+  'K. Thompson': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#3b2b25', hairAccentColor: '#73543d', facialHairColor: '#3d2e28', headShape: 'square' },
+  'D. DeRozan': { hairStyle: 'braids', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#594338', facialHairColor: '#211a1b', headShape: 'long', armTattoos: true },
+  'C. McCollum': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#1e1918', hairAccentColor: '#68503b', facialHairColor: '#281e1c', headShape: 'round' },
+  'M. Jordan': { hairStyle: 'bald', beardStyle: 'none', hairColor: '#1a1716', hairAccentColor: '#56453a', facialHairColor: '#2b201b', headShape: 'square', browStyle: 'heavy', wristbands: true },
+  'K. Bryant': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17161a', hairAccentColor: '#51413a', facialHairColor: '#20191a', headShape: 'square', browStyle: 'heavy' },
+  'D. Wade': { hairStyle: 'bald', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#524039', facialHairColor: '#21191a', headShape: 'square', armTattoos: true, wristbands: true },
+  'R. Miller': { hairStyle: 'bald', beardStyle: 'none', hairColor: '#211c1a', hairAccentColor: '#665044', facialHairColor: '#211c1a', headShape: 'long' },
+  'R. Allen': { hairStyle: 'bald', beardStyle: 'goatee', hairColor: '#191719', hairAccentColor: '#5a453a', facialHairColor: '#211a1b', headShape: 'square' },
+  'A. Ginobili': { hairStyle: 'long', beardStyle: 'stubble', hairColor: '#49352b', hairAccentColor: '#8c684c', facialHairColor: '#594033', headShape: 'long' },
+  'T. McGrady': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#594338', facialHairColor: '#211a1b', headShape: 'long' },
+  'V. Carter': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#16151a', hairAccentColor: '#544139', facialHairColor: '#20191a', headShape: 'square' },
+  'C. Drexler': { hairStyle: 'short', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#574338', facialHairColor: '#211a1b', headShape: 'square' },
+  'P. Maravich': { hairStyle: 'long', beardStyle: 'mustache', hairColor: '#8c633e', hairAccentColor: '#c19565', facialHairColor: '#745038', headShape: 'long' },
+
+  'L. James': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#171519', hairAccentColor: '#51403a', facialHairColor: '#21191b', headShape: 'square', browStyle: 'heavy', headband: true, headbandColor: '#f8f2e7', armSleeve: true, armTattoos: true, wristbands: true },
+  'K. Durant': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#59463d', facialHairColor: '#201a1b', headShape: 'long', armTattoos: true },
+  'J. Tatum': { hairStyle: 'fade', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#594338', facialHairColor: '#20191a', headShape: 'square', armTattoos: true },
+  'K. Leonard': { hairStyle: 'braids', beardStyle: 'stubble', hairColor: '#17151a', hairAccentColor: '#4d3c34', facialHairColor: '#20191a', headShape: 'square', browStyle: 'heavy', wristbands: true },
+  'J. Butler': { hairStyle: 'dreads', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#5a463b', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
+  'M. Bridges': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#59443a', facialHairColor: '#20191a', headShape: 'long' },
+  'A. Wiggins': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#514138', facialHairColor: '#20191b', headShape: 'round' },
+  'O. Anunoby': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#17151a', hairAccentColor: '#544036', facialHairColor: '#201a1a', headShape: 'square', armTattoos: true },
+  'B. Ingram': { hairStyle: 'braids', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#514039', facialHairColor: '#20191a', headShape: 'long' },
+  'L. Bird': { hairStyle: 'short', beardStyle: 'none', hairColor: '#c6a06b', hairAccentColor: '#f0d19b', facialHairColor: '#98764d', headShape: 'long', browStyle: 'heavy' },
+  'S. Pippen': { hairStyle: 'fade', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51403a', facialHairColor: '#201a1b', headShape: 'long' },
+  'E. Baylor': { hairStyle: 'short', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#564239', facialHairColor: '#20191b', headShape: 'square' },
+  'J. Worthy': { hairStyle: 'short', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#594338', facialHairColor: '#20191b', headShape: 'round' },
+  'D. Wilkins': { hairStyle: 'fade', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#524036', facialHairColor: '#20191b', headShape: 'square' },
+  'P. Pierce': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#21191a', headShape: 'round', armTattoos: true },
+  'C. Anthony': { hairStyle: 'braids', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#544036', facialHairColor: '#20191a', headShape: 'square', headband: true, headbandColor: '#f4efe5', armTattoos: true },
+  'A. English': { hairStyle: 'afro', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#55433a', facialHairColor: '#201a1b', headShape: 'round' },
+  'B. King': { hairStyle: 'short', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#514037', facialHairColor: '#20191a', headShape: 'square' },
+  'J. Havlicek': { hairStyle: 'long', beardStyle: 'none', hairColor: '#8b674a', hairAccentColor: '#c49b70', facialHairColor: '#86654c', headShape: 'long' },
+  'K. Korver': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#c9a575', hairAccentColor: '#efcf9b', facialHairColor: '#987c5c', headShape: 'long' },
+
+  'G. Antetokounmpo': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#524137', facialHairColor: '#211a1b', headShape: 'long', browStyle: 'heavy', armTattoos: true },
+  'A. Davis': { hairStyle: 'fade', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#554139', facialHairColor: '#20191a', headShape: 'square', browStyle: 'unibrow', armTattoos: true },
+  'Z. Williamson': { hairStyle: 'fade', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#5b4638', facialHairColor: '#20191b', headShape: 'round', armTattoos: true },
+  'P. Siakam': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#514036', facialHairColor: '#20191b', headShape: 'long' },
+  'J. Randle': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#594439', facialHairColor: '#201a1b', headShape: 'square', armTattoos: true },
+  'D. Sabonis': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#6c4e38', hairAccentColor: '#a27a54', facialHairColor: '#5b4031', headShape: 'round' },
+  'L. Markkanen': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#b28a5d', hairAccentColor: '#e1c08a', facialHairColor: '#8d704f', headShape: 'long' },
+  'K. Porzingis': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#c4a16f', hairAccentColor: '#ead1a0', facialHairColor: '#9e805e', headShape: 'long' },
+  'J. Jackson Jr.': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#574238', facialHairColor: '#20191a', headShape: 'long' },
+  'A. Gordon': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#594437', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
+  'T. Duncan': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#554136', facialHairColor: '#211a1b', headShape: 'long' },
+  'K. Malone': { hairStyle: 'bald', beardStyle: 'mustache', hairColor: '#332822', hairAccentColor: '#76543c', facialHairColor: '#574032', headShape: 'square' },
+  'C. Barkley': { hairStyle: 'bald', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#5b463b', facialHairColor: '#211a1b', headShape: 'round' },
+  'D. Nowitzki': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#b28a61', hairAccentColor: '#d7b384', facialHairColor: '#826147', headShape: 'long' },
+  'K. Garnett': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#544136', facialHairColor: '#20191a', headShape: 'long', headband: true, headbandColor: '#f4f0e8', armTattoos: true },
+  'D. Rodman': { hairStyle: 'short', beardStyle: 'none', hairColor: '#d946a7', hairAccentColor: '#e9d44c', facialHairColor: '#21191a', headShape: 'square', browStyle: 'heavy', armTattoos: true },
+  'K. McHale': { hairStyle: 'short', beardStyle: 'mustache', hairColor: '#98724d', hairAccentColor: '#c29b6b', facialHairColor: '#79563e', headShape: 'long' },
+  'B. McAdoo': { hairStyle: 'afro', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#574338', facialHairColor: '#21191a', headShape: 'round' },
+  'P. Gasol': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#6f503a', hairAccentColor: '#a17a55', facialHairColor: '#59402f', headShape: 'long' },
+  'S. Kemp': { hairStyle: 'fade', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#574238', facialHairColor: '#21191b', headShape: 'square', armTattoos: true },
+
+  'N. Jokic': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#6e4d36', hairAccentColor: '#a47a54', facialHairColor: '#59402f', headShape: 'round' },
+  'J. Embiid': { hairStyle: 'dreads', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#554137', facialHairColor: '#21191a', headShape: 'square', browStyle: 'heavy', armTattoos: true },
+  'B. Adebayo': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#544137', facialHairColor: '#21191a', headShape: 'square', armTattoos: true },
+  'R. Gobert': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#574339', facialHairColor: '#211a1b', headShape: 'long' },
+  'K. Towns': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#20191a', hairAccentColor: '#625044', facialHairColor: '#211a1b', headShape: 'round' },
+  'J. Allen': { hairStyle: 'afro', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#4f3c34', facialHairColor: '#21191b', headShape: 'round', headband: true, headbandColor: '#f5f0e5' },
+  'M. Turner': { hairStyle: 'braids', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#594237', facialHairColor: '#21191b', headShape: 'long' },
+  'D. Ayton': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#554036', facialHairColor: '#21191b', headShape: 'square' },
+  'V. Wembanyama': { hairStyle: 'short', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#59453b', facialHairColor: '#211a1b', headShape: 'long' },
+  'C. Holmgren': { hairStyle: 'long', beardStyle: 'stubble', hairColor: '#98764d', hairAccentColor: '#d3b17d', facialHairColor: '#80654c', headShape: 'long' },
+  'K. Abdul-Jabbar': { hairStyle: 'short', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#524039', facialHairColor: '#20191b', headShape: 'long', goggles: true },
+  'W. Chamberlain': { hairStyle: 'short', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#514039', facialHairColor: '#21191a', headShape: 'square' },
+  'B. Russell': { hairStyle: 'short', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#524137', facialHairColor: '#21191a', headShape: 'round' },
+  "S. O'Neal": { hairStyle: 'bald', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#55443a', facialHairColor: '#21191a', headShape: 'round' },
+  'H. Olajuwon': { hairStyle: 'short', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#514039', facialHairColor: '#211a1b', headShape: 'square' },
+  'D. Robinson': { hairStyle: 'fade', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#57443a', facialHairColor: '#211a1b', headShape: 'square' },
+  'P. Ewing': { hairStyle: 'fade', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#554137', facialHairColor: '#21191a', headShape: 'square' },
+  'M. Malone': { hairStyle: 'bald', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#58443a', facialHairColor: '#21191b', headShape: 'round' },
+  'B. Walton': { hairStyle: 'long', beardStyle: 'full_beard', hairColor: '#a65f3c', hairAccentColor: '#d8945e', facialHairColor: '#a65f3c', headShape: 'long' },
+  'A. Sabonis': { hairStyle: 'long', beardStyle: 'full_beard', hairColor: '#70523c', hairAccentColor: '#a88869', facialHairColor: '#614633', headShape: 'square' }
+};
+
 function buildPlayer(position: Position, row: Row, index: number): PlayerProfile {
   const [name, number, skinTone, heightScale, bodyWidth, hairStyle, beardStyle, accessoryCode, speed, threePoint, dunk, defense] = row;
+  const look = SIGNATURE_LOOKS[name];
+  const resolvedHair = look?.hairStyle ?? hairStyle;
+  const resolvedBeard = look?.beardStyle ?? beardStyle;
+  const resolvedHairColor = look?.hairColor ?? (skinTone === 'light' || skinTone === 'tan' ? '#49352d' : '#201e26');
   return {
     id: position + '-' + String(index + 1).padStart(2, '0'),
     name, position, number,
     appearance: {
-      skinTone, hairColor: skinTone === 'light' || skinTone === 'tan' ? '#49352d' : '#201e26', heightScale, bodyWidth, hairStyle, beardStyle,
+      skinTone,
+      hairColor: resolvedHairColor,
+      hairAccentColor: look?.hairAccentColor ?? (resolvedHairColor === '#201e26' ? '#51434a' : '#b18b65'),
+      facialHairColor: look?.facialHairColor ?? '#30211d',
+      headbandColor: look?.headbandColor ?? '#f6f0e5',
+      headShape: look?.headShape ?? 'round',
+      browStyle: look?.browStyle ?? 'normal',
+      heightScale, bodyWidth,
+      hairStyle: resolvedHair,
+      beardStyle: resolvedBeard,
       accessories: {
-        headband: accessoryCode.includes('h'),
-        armSleeve: accessoryCode.includes('a'),
-        goggles: accessoryCode.includes('g')
+        headband: look?.headband ?? accessoryCode.includes('h'),
+        armSleeve: look?.armSleeve ?? accessoryCode.includes('a'),
+        goggles: look?.goggles ?? accessoryCode.includes('g'),
+        armTattoos: look?.armTattoos ?? false,
+        wristbands: look?.wristbands ?? false
       }
     },
     stats: { speed, threePoint, dunk, defense }
