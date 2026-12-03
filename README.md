@@ -30,6 +30,7 @@ The production bundle is generated in the dist/ directory.
 | Z | Pass on offense / attempt a steal on defense |
 | X / Space | Shoot or dunk on offense / jump and contest on defense |
 | C | Switch the controlled home-team player |
+| Touch buttons | On-screen movement pad, turbo, pass/steal, shoot/block and switch controls on touch displays |
 
 ## Match rules and systems
 
@@ -61,4 +62,4 @@ For a local change followed by a GitHub push:
     git commit -m "Update N-oh-BA"
     git push origin main
 
-The Pages workflow starts automatically after the push.
+The Pages workflow starts automatically after the push. The first deployment requires the repository Pages source to be set to **GitHub Actions** once in Settings → Pages. The workflow cannot create a Pages site until that repository-level setting has been enabled.
