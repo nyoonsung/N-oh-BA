@@ -276,9 +276,9 @@ function drawHair(ctx: CanvasRenderingContext2D, style: string, x: number, top: 
       for (let i = -2; i <= 2; i += 1) rect(ctx, x + i * 3, top, 2, 8 + (Math.abs(i) % 2) * 3, dark);
       break;
     case 'long':
-      rect(ctx, x - w * 0.5, top - 2, w, 5, '#47352f');
-      rect(ctx, x - w * 0.55, top, 3, 13, '#47352f');
-      rect(ctx, x + w * 0.43, top, 3, 13, '#47352f');
+      rect(ctx, x - w * 0.5, top - 2, w, 5, dark);
+      rect(ctx, x - w * 0.55, top, 3, 13, dark);
+      rect(ctx, x + w * 0.43, top, 3, 13, dark);
       break;
     case 'fade':
       rect(ctx, x - w * 0.46, top - 1, w * 0.92, 4, dark);
@@ -448,10 +448,6 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
     ctx.fill();
     rect(ctx, x - 18, headY - 17, 36, 4, '#182033');
     rect(ctx, x - 17, headY - 16, 34 * (actor.stamina / 100), 2, '#9be56c');
-    ctx.fillStyle = '#fff5d8';
-    ctx.font = 'bold 9px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(localizePlayerName(profile.name), x, headY - 22);
   }
 
   if (game.onFireTeam === actor.team) {
