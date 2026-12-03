@@ -174,6 +174,22 @@ function drawHoop(ctx: CanvasRenderingContext2D, hoopX: number, facing: 1 | -1, 
   const rim = courtPoint(hoopX, 300, 104);
   const rimBack = courtPoint(hoopX - facing * 5, 300, 104);
   const rimFront = courtPoint(hoopX + facing * 12, 300, 104);
+  const bracket = courtPoint(boardX + facing * 9, 300, 126);
+
+  // A rigid metal arm visibly joins the rim to the backboard frame.
+  ctx.lineCap = 'square';
+  ctx.strokeStyle = '#1b2a3a';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(bracket.x, bracket.y);
+  ctx.lineTo(rimBack.x, rimBack.y);
+  ctx.stroke();
+  ctx.strokeStyle = '#b7c6d3';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(bracket.x, bracket.y - 1);
+  ctx.lineTo(rimBack.x, rimBack.y - 1);
+  ctx.stroke();
 
   // Net strands are drawn behind the near half of the rim.
   ctx.strokeStyle = 'rgba(247,248,238,0.92)';
@@ -586,6 +602,7 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   ctx.fillText(String(profile.number), x + 0.8 * scale, torsoTop + torsoH * 0.58 + 1 * scale);
   ctx.fillStyle = team.trim;
   ctx.fillText(String(profile.number), x, torsoTop + torsoH * 0.56);
+  ctx.textBaseline = 'alphabetic';
   rect(ctx, x - 2 * scale, torsoTop + torsoH * 0.16, 4 * scale, 1.2 * scale, team.glow);
   rect(ctx, x - 1 * scale, torsoTop + torsoH * 0.16, 2 * scale, 1.2 * scale, team.trim);
 
@@ -623,6 +640,7 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   };
   drawArm(upperL, elbowL, handL, app.accessories.armSleeve);
   drawArm(upperR, elbowR, handR, app.accessories.armSleeve);
+  ctx.lineCap = 'butt';
 
   // Neck, ears, jaw, cheek shade and face expression are independently shaded.
   const neckY = headY + headH * 0.76;
