@@ -7,6 +7,7 @@ import {
 } from './physics';
 import { playSfx } from './audio';
 import { localizePlayerName } from './localization';
+import { getShotMeterPosition, getShotTiming, type ShotTiming } from './shot-meter';
 
 export interface GameInput {
   moveX: number;
@@ -14,6 +15,8 @@ export interface GameInput {
   turbo: boolean;
   passPressed: boolean;
   shootPressed: boolean;
+  shootHeld: boolean;
+  shootReleased: boolean;
   switchPressed: boolean;
 }
 
@@ -43,7 +46,8 @@ export interface MatchResult {
 const RIM_MISS_MARGIN = RIM_RADIUS + 14;
 
 const EMPTY_INPUT: GameInput = {
-  moveX: 0, moveY: 0, turbo: false, passPressed: false, shootPressed: false, switchPressed: false
+  moveX: 0, moveY: 0, turbo: false, passPressed: false, shootPressed: false,
+  shootHeld: false, shootReleased: false, switchPressed: false
 };
 
 export class GameEngine {
@@ -62,6 +66,7 @@ export class GameEngine {
   particles: Particle[] = [];
   cameraShake = 0;
   cameraZoomPulse = 0;
+  shotCharge: { actorId: string; elapsed: number; position: number } | null = null;
   hitStop = 0;
   gameTime = 0;
   announcement = '경기 시작!';
@@ -96,6 +101,7 @@ export class GameEngine {
     this.particles = [];
     this.cameraShake = 0;
     this.cameraZoomPulse = 0;
+    this.shotCharge = null;
     this.hitStop = 0;
     this.gameTime = 0;
     this.announcement = '경기 시작!';
@@ -180,7 +186,38 @@ export class GameEngine {
       }
     }
 
-    if (input.switchPressed) this.switchControlledPlayer();
+    if (input.switchPressed) {
+      this.shotCharge = null;
+      this.switchControlledPlayer();
+    }
+    if (input.passPressed && this.shotCharge) this.shotCharge = null;
+
+    if (!this.shotCharge && input.shootPressed) {
+      const shooter = this.controlledActor;
+      if (shooter?.hasBall && this.ball.mode === 'held' && shooter.cooldown <= 0) {
+        this.shotCharge = { actorId: shooter.id, elapsed: 0, position: 0 };
+        this.announcement = '슛 게이지를 맞춰라! X를 놓으면 슛!';
+        this.announcementTimer = 0.9;
+      } else {
+        this.handleShootOrBlock(shooter);
+      }
+    }
+
+    if (this.shotCharge) {
+      const shooter = this.actors.find((actor) => actor.id === this.shotCharge!.actorId);
+      if (!shooter?.hasBall || this.ball.mode !== 'held' || this.inboundTimer > 0 || this.pendingQuarterEnd) {
+        this.shotCharge = null;
+      } else if (input.shootReleased) {
+        const hoop = goalXForTeam(shooter.team, this.quarter) < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
+        const distance = distance2D(shooter.x, shooter.y, hoop.x, hoop.y);
+        const timing = getShotTiming(distance, this.shotCharge.position);
+        this.shotCharge = null;
+        this.handleShootOrBlock(shooter, timing);
+      } else if (input.shootHeld) {
+        this.shotCharge.elapsed += dt;
+        this.shotCharge.position = getShotMeterPosition(this.shotCharge.elapsed);
+      }
+    }
 
     const owner = this.ball.ownerId ? this.actors.find((actor) => actor.id === this.ball!.ownerId) : null;
     for (const actor of this.actors) {
@@ -202,7 +239,8 @@ export class GameEngine {
           actor.cooldown = intent.action === 'shoot' ? 1.2 : 0.85;
         }
       }
-      moveActor(actor, moveX, moveY, dt, turbo, this.onFireTeam === actor.team);
+      const shotMovement = this.shotCharge?.actorId === actor.id ? 0.42 : 1;
+      moveActor(actor, moveX, moveY, dt, turbo && shotMovement === 1, this.onFireTeam === actor.team, shotMovement);
       if (actor.z === 0 && Math.hypot(actor.vx, actor.vy) < 9 && !actor.hasBall && actor.action === 'run') actor.action = 'idle';
     }
 
@@ -218,7 +256,6 @@ export class GameEngine {
     }
 
     if (this.inboundTimer <= 0 && !this.pendingQuarterEnd && input.passPressed) this.handlePassOrSteal(this.controlledActor);
-    if (this.inboundTimer <= 0 && !this.pendingQuarterEnd && input.shootPressed) this.handleShootOrBlock(this.controlledActor);
 
     if (this.ball.mode !== 'held' && this.ball.mode !== 'inbound') {
       const previousMode = this.ball.mode;
@@ -327,7 +364,7 @@ export class GameEngine {
     }
   }
 
-  private handleShootOrBlock(actor?: Actor): void {
+  private handleShootOrBlock(actor?: Actor, timing: ShotTiming = 'orange'): void {
     if (!actor || !this.ball || actor.cooldown > 0) return;
     if (!actor.hasBall && this.ball.mode === 'shot' && this.ball.shotTeam !== actor.team) {
       const ballDistance = distance2D(actor.x, actor.y, this.ball.x, this.ball.y);
@@ -354,7 +391,8 @@ export class GameEngine {
       chance += (actor.stamina - 65) * 0.001;
       if (contest < 90) chance -= (90 - contest) * (dunk ? 0.0016 : 0.0027);
       if (this.onFireTeam === actor.team) chance += 0.10;
-      chance = clamp(chance, 0.12, dunk ? 0.94 : 0.82);
+      chance += timing === 'green' ? 0.18 : timing === 'orange' ? -0.045 : -0.25;
+      chance = clamp(chance, 0.05, dunk ? 0.97 : 0.88);
       const madeAim = Math.random() < chance;
       const previousPossession = this.possession;
       const backboardMiss = !madeAim && Math.random() < 0.28;
