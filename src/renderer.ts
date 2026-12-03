@@ -24,13 +24,13 @@ function depthFactor(y: number): number {
 
 function worldX(x: number, y = WORLD_HEIGHT / 2): number {
   const depth = depthFactor(y);
-  const left = 140 - 110 * depth;
-  const right = 820 + 110 * depth;
+  const left = 60 - 45 * depth;
+  const right = 900 + 45 * depth;
   return left + (x / WORLD_WIDTH) * (right - left);
 }
 
 function worldY(y: number, z = 0): number {
-  return 128 + depthFactor(y) * 294 - z * 0.42;
+  return 110 + depthFactor(y) * 328 - z * 0.44;
 }
 
 function courtPoint(x: number, y: number, z = 0): { x: number; y: number } {
@@ -523,12 +523,13 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
 
   // Every piece is placed on a 64-unit pixel grid, then scaled with court depth.
   const px = (left: number, y: number, w: number, h: number, color: string): void => {
-    rect(ctx, x + left * unit * widthFactor, top + (y + bob) * unit, w * unit * widthFactor, h * unit, color);
+    const projectedLeft = mirrorX === 1 ? left : -left - w;
+    rect(ctx, x + projectedLeft * unit * widthFactor, top + (y + bob) * unit, w * unit * widthFactor, h * unit, color);
   };
   const line = (x1: number, y1: number, x2: number, y2: number, color: string, thickness: number): void => {
-    const sx = x + x1 * unit * widthFactor;
+    const sx = x + x1 * mirrorX * unit * widthFactor;
     const sy = top + (y1 + bob) * unit;
-    const ex = x + x2 * unit * widthFactor;
+    const ex = x + x2 * mirrorX * unit * widthFactor;
     const ey = top + (y2 + bob) * unit;
     ctx.strokeStyle = color;
     ctx.lineWidth = Math.max(1, thickness * unit);
@@ -616,6 +617,12 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   ctx.fillText(String(profile.number), x + 0.8 * unit, top + 37 * unit, 15 * unit);
   ctx.fillStyle = team.trim;
   ctx.fillText(String(profile.number), x, top + 36.6 * unit, 15 * unit);
+  if (orientation === 'back') {
+    ctx.fillStyle = team.dark;
+    ctx.fillText(String(profile.number), x + 0.7 * unit, top + 36.6 * unit, 15 * unit);
+    ctx.fillStyle = team.trim;
+    ctx.fillText(String(profile.number), x, top + 36.0 * unit, 15 * unit);
+  }
   ctx.textBaseline = 'alphabetic';
   // Team patch, small position initials and two tiny jersey stitching lines.
   px(-8, 31, 3, 3, team.dark);
@@ -664,6 +671,20 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
     px(frontShoulderX - 2, shoulderY + 1, 4, 4, team.trim);
     px(frontShoulderX - 2, shoulderY + 4, 4, 1, team.glow);
   }
+  if (app.accessories.wristbands) {
+    px(frontShoulderX > 0 ? 16 : -20, 39, 5, 2, '#f3eee5');
+    px(frontShoulderX > 0 ? 16 : -20, 40, 5, 1, '#9ca8b7');
+  }
+  if (app.accessories.armTattoos) {
+    px(-17, 35, 2, 1, '#27242a');
+    px(-16, 37, 3, 1, '#27242a');
+    px(-15, 39, 2, 1, '#27242a');
+    px(14, 34, 2, 1, '#27242a');
+    px(14, 36, 3, 1, '#27242a');
+    px(15, 38, 2, 1, '#27242a');
+    px(-16, 41, 1, 2, '#27242a');
+    px(16, 41, 1, 2, '#27242a');
+  }
 
   // Neck and ears bridge the small torso and oversized square head.
   px(-4, 22, 8, 7, skinShadow);
@@ -673,15 +694,29 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   px(13, 11, 4, 7, skinShadow);
   px(14, 12, 3, 5, skin);
   
-  // Oversized square head with separate jaw, cheek planes and forehead highlight.
-  px(-16, 3, 32, 21, skinShadow);
-  px(-15, 4, 30, 19, skin);
-  px(-13, 5, 26, 2, skinLight);
-  px(-15, 7, 2, 12, skinShadow);
-  px(13, 7, 2, 12, skinShadow);
-  px(-13, 19, 26, 3, skinShadow);
-  px(-12, 18, 24, 3, skin);
-  px(-11, 6, 22, 1, 'rgba(255,244,223,0.22)');
+  // Oversized face silhouette varies by player: round cheeks, square jaw or long profile.
+  const headHalf = app.headShape === 'square' ? 17 : app.headShape === 'long' ? 14 : 16;
+  const headWidth = headHalf * 2;
+  px(-headHalf, 3, headWidth, 21, skinShadow);
+  px(-headHalf + 1, 4, headWidth - 2, 19, skin);
+  if (app.headShape === 'round') {
+    px(-headHalf + 2, 3, headWidth - 4, 1, skin);
+    px(-headHalf + 2, 22, headWidth - 4, 1, skinShadow);
+    px(-headHalf, 7, 1, 12, skinShadow);
+    px(headHalf - 1, 7, 1, 12, skinShadow);
+  } else if (app.headShape === 'square') {
+    px(-headHalf, 17, 3, 5, skinShadow);
+    px(headHalf - 3, 17, 3, 5, skinShadow);
+  } else {
+    px(-headHalf + 2, 2, headWidth - 4, 1, skinShadow);
+    px(-headHalf + 2, 21, headWidth - 4, 2, skinShadow);
+  }
+  px(-headHalf + 3, 5, headWidth - 8, 2, skinLight);
+  px(-headHalf + 1, 7, 2, 12, skinShadow);
+  px(headHalf - 3, 7, 2, 12, skinShadow);
+  px(-headHalf + 3, 19, headWidth - 6, 3, skinShadow);
+  px(-headHalf + 4, 18, headWidth - 8, 3, skin);
+  px(-headHalf + 5, 6, headWidth - 10, 1, 'rgba(255,244,223,0.22)');
   px(-13, 12, 3, 4, skinLight);
   px(10, 12, 3, 4, skinShadow);
   
@@ -700,6 +735,12 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   px(-2, 18, 4, 1, '#d78c72');
   px(-11, 18, 3, 1, 'rgba(255,233,200,0.24)');
   px(8, 18, 3, 1, 'rgba(44,24,18,0.18)');
+  if (app.browStyle === 'heavy') {
+    px(-10, 9, 7, 2, facialHair);
+    px(3, 9, 7, 2, facialHair);
+  } else if (app.browStyle === 'unibrow') {
+    px(-10, 9, 20, 2, facialHair);
+  }
 
   // Hair caps vary by player's actual roster hairstyle.
   switch (app.hairStyle) {
@@ -752,29 +793,57 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
 
   // Headband, goggles and beard are separate signature features.
   if (app.accessories.headband) {
-    px(-15, 7, 30, 3, '#f7f0dd');
+    px(-15, 7, 30, 3, app.headbandColor);
     px(-15, 9, 30, 1, actor.team === 0 ? '#d94652' : '#397bd2');
     px(-15, 7, 3, 3, '#fffdf0');
     px(12, 7, 3, 3, '#fffdf0');
   }
   if (app.beardStyle === 'full_beard') {
-    px(-10, 18, 20, 5, '#2a1e1b');
-    px(-8, 19, 16, 3, '#49332c');
+    px(-10, 18, 20, 5, facialHair);
+    px(-8, 19, 16, 3, app.hairAccentColor);
     for (let beard = -3; beard <= 3; beard += 1) px(beard * 2 - 1, 21, 1, 1, hairLight);
   } else if (app.beardStyle === 'goatee') {
-    px(-3, 19, 6, 4, '#2a1e1b');
+    px(-3, 19, 6, 4, facialHair);
     px(-2, 19, 4, 1, '#80553b');
   } else if (app.beardStyle === 'mustache') {
-    px(-7, 17, 6, 2, '#2a1e1b');
-    px(1, 17, 6, 2, '#2a1e1b');
+    px(-7, 17, 6, 2, facialHair);
+    px(1, 17, 6, 2, facialHair);
   } else if (app.beardStyle === 'stubble') {
-    for (let dot = -4; dot <= 4; dot += 1) px(dot * 2, 21, 1, 1, '#51403b');
+    for (let dot = -4; dot <= 4; dot += 1) px(dot * 2, 21, 1, 1, facialHair);
   }
   if (app.accessories.goggles) {
     px(-11, 11, 9, 6, '#152231');
     px(2, 11, 9, 6, '#152231');
     px(-10, 12, 6, 1, '#9ee8f0');
     px(3, 12, 6, 1, '#9ee8f0');
+  }
+
+  if (orientation === 'side') {
+    // Hide the far half of the face; retain one visible eye, a projecting nose and jaw.
+    px(-15, 7, 15, 14, hair);
+    px(1, 8, 12, 13, skin);
+    px(5, 12, 4, 2, facialHair);
+    px(6, 14, 3, 4, '#fff0d8');
+    px(7, 15, 1, 2, '#171b26');
+    px(11, 17, 3, 2, skinLight);
+    px(5, 19, 7, 2, facialHair);
+    px(4, 21, 8, 1, skinShadow);
+    if (app.accessories.headband) {
+      px(-15, 7, 30, 3, app.headbandColor);
+      px(-15, 9, 30, 1, actor.team === 0 ? '#d94652' : '#397bd2');
+    }
+  } else if (orientation === 'back') {
+    // Rear-facing sprite: back of hair and neck, no front-facing facial features.
+    px(-15, 5, 30, 18, hair);
+    px(-13, 7, 26, 14, hair);
+    px(-11, 8, 2, 10, hairLight);
+    px(-6, 6, 2, 13, 'rgba(255,255,255,0.12)');
+    px(2, 6, 2, 14, 'rgba(0,0,0,0.18)');
+    px(7, 8, 2, 10, hairLight);
+    if (app.accessories.headband) {
+      px(-15, 7, 30, 3, app.headbandColor);
+      px(-15, 9, 30, 1, actor.team === 0 ? '#d94652' : '#397bd2');
+    }
   }
 
   // A few shoulder and jersey highlights keep each roster member distinctive.
