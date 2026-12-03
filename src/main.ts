@@ -390,7 +390,7 @@ function frame(timestamp: number): void {
       accumulator -= FIXED_DT;
     }
     pressed.clear();
-    renderGame(context, game);
+    renderGame(context!, game);
     if (game.state === 'result' && game.result) renderResult(game.result);
   }
 }
