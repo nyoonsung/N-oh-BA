@@ -509,7 +509,11 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   const skinLight = app.skinTone === 'dark' ? '#85552f' : app.skinTone === 'brown' ? '#b97843' : '#f6dfbd';
   const skinShadow = app.skinTone === 'dark' ? '#321d17' : app.skinTone === 'brown' ? '#63391f' : '#a96e4e';
   const hair = app.hairColor;
-  const hairLight = hair === '#201e26' ? '#51434a' : '#c69a68';
+  const hairLight = app.hairAccentColor;
+  const facialHair = app.facialHairColor;
+  const orientation: 'front' | 'side' | 'back' = Math.abs(actor.vx) > Math.max(15, Math.abs(actor.vy) * 1.15)
+    ? 'side' : actor.vy < -24 ? 'back' : 'front';
+  const mirrorX = orientation === 'side' && actor.vx < 0 ? -1 : 1;
   const jerseyHighlight = actor.team === 0 ? '#f47779' : '#82b8ff';
   const ballSide = actor.facing >= 0 ? 1 : -1;
   const hasBall = actor.hasBall && game.ball?.mode === 'held';
