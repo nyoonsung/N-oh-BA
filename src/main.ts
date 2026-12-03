@@ -1,6 +1,6 @@
 import './style.css';
 import { FIXED_DT, SKIN_COLORS, TEAM_COLORS } from './constants';
-import { PLAYERS, type PlayerProfile, type Position, type HairStyle, type BeardStyle, type SkinTone } from './players';
+import { PLAYERS, type PlayerProfile, type Position } from './players';
 import { localizePlayerName } from './localization';
 import { GameEngine, type GameInput, type MatchResult } from './game';
 import { renderGame } from './renderer';
@@ -20,45 +20,81 @@ app.innerHTML = `
     </header>
 
     <section id="lobby-screen" class="screen active">
-      <div class="lobby-head">
-        <div>
-          <div class="kicker">선수 선택 / 01</div>
-          <h2 class="section-title">나만의 선발 3명을 구성하고,<br>코트를 지배하라.</h2>
-          <p class="section-copy">100명의 선수 중 3명을 골라 팀을 구성하세요. 선수마다 다른 외형과 체형, 능력치를 가지고 있습니다.</p>
-        </div>
-        <div class="kicker">홈팀: 빨간 유니폼 &nbsp; / &nbsp; 원정팀: 파란 유니폼</div>
-      </div>
+      <div class="player-select-window">
+        <header class="player-select-header">
+          <div>
+            <p>ROSTER SELECTION / 01</p>
+            <h2>선수 선택</h2>
+          </div>
+          <div class="player-select-header-right">
+            <span>홈팀 <b class="red-dot"></b></span>
+            <span>원정팀 <b class="blue-dot"></b></span>
+            <strong>3 ON 3 ARCADE</strong>
+          </div>
+        </header>
 
-      <div class="lobby-layout">
-        <section class="panel roster-panel">
-          <div class="roster-toolbar">
-            <div class="tabs" id="position-tabs">
-              <button class="tab active" data-position="ALL">전체</button>
-              <button class="tab" data-position="PG">PG</button>
-              <button class="tab" data-position="SG">SG</button>
-              <button class="tab" data-position="SF">SF</button>
-              <button class="tab" data-position="PF">PF</button>
-              <button class="tab" data-position="C">C</button>
+        <div class="player-select-layout">
+          <aside class="player-focus-panel">
+            <div class="focus-panel-heading"><span>선수 미리보기</span><span>PLAYER PROFILE</span></div>
+            <div class="player-focus-main">
+              <div class="player-focus-art">
+                <canvas id="focus-player-canvas" width="176" height="205"></canvas>
+                <span id="focus-number-chip">#30</span>
+              </div>
+              <div class="player-focus-info">
+                <div class="focus-name-block">
+                  <strong id="focus-player-name">스테픈 커리</strong>
+                  <span id="focus-position-tag">PG · 포인트 가드</span>
+                </div>
+                <div class="focus-profile-rows">
+                  <div><span>등번호</span><b id="focus-number">#30</b></div>
+                  <div><span>포지션</span><b id="focus-position">PG</b></div>
+                  <div><span>신장 유형</span><b id="focus-height">표준형</b></div>
+                </div>
+                <div class="focus-stats-title">선수 능력치</div>
+                <div class="focus-stats" id="focus-stats"></div>
+                <button class="arcade-btn focus-pick-btn" id="focus-pick-btn" type="button">홈팀에 추가</button>
+                <p class="focus-hint" id="focus-hint">선수를 선택해 선발 라인업에 추가하세요.</p>
+              </div>
             </div>
-            <div class="roster-count" id="roster-count">100명</div>
-          </div>
-          <div class="roster-grid" id="roster-grid"></div>
-        </section>
+          </aside>
 
-        <aside class="panel selection-panel">
-          <div class="team-heading"><h3>홈팀 라인업</h3><span id="pick-count">00 / 03</span></div>
-          <div class="lineup-list" id="lineup-list"></div>
-          <div class="vs-divider">VS</div>
-          <div class="cpu-card">
-            <div class="cpu-emblem">CPU</div>
-            <div><strong>원정팀 도전자</strong><small>선수 3명 · 파란 유니폼 · 인공지능 조작</small></div>
+          <section class="player-roster-panel">
+            <div class="roster-main-heading">
+              <div><p>100 PLAYERS / FIVE POSITIONS</p><h3>선수 명단</h3></div>
+              <span id="roster-count">100명</span>
+            </div>
+            <div class="roster-toolbar">
+              <div class="tabs" id="position-tabs">
+                <button class="tab active" data-position="ALL">전체</button>
+                <button class="tab" data-position="PG">PG</button>
+                <button class="tab" data-position="SG">SG</button>
+                <button class="tab" data-position="SF">SF</button>
+                <button class="tab" data-position="PF">PF</button>
+                <button class="tab" data-position="C">C</button>
+              </div>
+            </div>
+            <div class="roster-grid" id="roster-grid"></div>
+          </section>
+        </div>
+
+        <footer class="team-selection-footer">
+          <div class="team-heading"><h3>홈팀 선발 라인업</h3><span id="pick-count">00 / 03</span></div>
+          <div class="team-selection-row">
+            <div class="lineup-list" id="lineup-list"></div>
+            <div class="cpu-card">
+              <div class="cpu-emblem">CPU</div>
+              <div><strong>원정팀 도전자</strong><small>선수 3명 · 파란 유니폼 · 인공지능 조작</small></div>
+            </div>
           </div>
-          <div class="action-row">
-            <button class="arcade-btn secondary" id="random-btn">팀 무작위 구성</button>
-            <button class="arcade-btn" id="start-btn" disabled>경기 시작</button>
+          <div class="selection-footer-actions">
+            <p class="selection-hint" id="selection-hint">선수를 3명 선택하면 경기를 시작할 수 있습니다.</p>
+            <div class="action-row">
+              <button class="arcade-btn secondary" id="random-btn">팀 무작위 구성</button>
+              <button class="arcade-btn" id="start-btn" disabled>경기 시작</button>
+            </div>
           </div>
-          <p class="selection-hint" id="selection-hint">선수 3명을 선택하면 경기를 시작할 수 있습니다.</p>
-        </aside>
+        </footer>
       </div>
     </section>
 
@@ -96,41 +132,6 @@ app.innerHTML = `
 
     <div class="footer-note">N-OH-BA • 2.5D 픽셀 코트 • 버저가 울릴 때까지</div>
 
-    <div class="player-editor-overlay" id="player-editor" hidden>
-      <section class="player-editor-window" role="dialog" aria-modal="true" aria-labelledby="editor-title">
-        <header class="player-editor-header">
-          <div><p>선수 설정 / PLAYER LAB</p><h2 id="editor-title">선수 편집</h2></div>
-          <button class="editor-close" id="editor-close" type="button">닫기 ✕</button>
-        </header>
-        <div class="player-editor-layout">
-          <aside class="editor-preview-panel">
-            <div class="editor-preview-stage"><canvas id="editor-preview" width="144" height="168"></canvas></div>
-            <strong id="editor-player-name">선수 이름</strong>
-            <span id="editor-player-meta">#00 · PG</span>
-            <p>픽셀 선수 미리보기</p>
-          </aside>
-          <div class="editor-fields">
-            <div class="editor-field-row">
-              <label>등번호<input id="editor-number" type="number" min="0" max="99" /></label>
-              <label>포지션<select id="editor-position"><option value="PG">PG · 포인트 가드</option><option value="SG">SG · 슈팅 가드</option><option value="SF">SF · 스몰 포워드</option><option value="PF">PF · 파워 포워드</option><option value="C">C · 센터</option></select></label>
-            </div>
-            <label class="editor-height">선수 키 비율 <strong id="editor-height-value">100%</strong><input id="editor-height" type="range" min="0.90" max="1.28" step="0.01" /></label>
-            <div class="editor-option-group"><span>피부 색상</span><div class="editor-swatches" id="editor-skin-swatches">
-              <button type="button" data-skin-tone="light" aria-label="밝은 피부색"></button><button type="button" data-skin-tone="tan" aria-label="황갈색 피부색"></button><button type="button" data-skin-tone="medium" aria-label="중간 피부색"></button><button type="button" data-skin-tone="brown" aria-label="갈색 피부색"></button><button type="button" data-skin-tone="dark" aria-label="짙은 피부색"></button>
-            </div></div>
-            <div class="editor-field-row">
-              <label>헤어스타일<select id="editor-hair-style"><option value="short">짧은 머리</option><option value="fade">페이드</option><option value="afro">아프로</option><option value="braids">브레이드</option><option value="dreads">드레드</option><option value="bald">삭발</option><option value="long">장발</option></select></label>
-              <label>수염<select id="editor-beard"><option value="none">없음</option><option value="stubble">짧은 수염</option><option value="goatee">턱수염</option><option value="full_beard">풍성한 수염</option><option value="mustache">콧수염</option></select></label>
-            </div>
-            <div class="editor-option-group"><span>머리 색상</span><div class="editor-swatches hair-swatches" id="editor-hair-swatches">
-              <button type="button" data-hair-color="#201e26" aria-label="검은색"></button><button type="button" data-hair-color="#49352d" aria-label="짙은 갈색"></button><button type="button" data-hair-color="#8b633d" aria-label="갈색"></button><button type="button" data-hair-color="#d4b16c" aria-label="금발"></button><button type="button" data-hair-color="#9d5145" aria-label="적갈색"></button><button type="button" data-hair-color="#466b9c" aria-label="파란색"></button>
-            </div></div>
-            <div class="editor-rating-panel"><div class="editor-rating-title">선수 능력치</div><div id="editor-stats" class="editor-stats"></div></div>
-          </div>
-        </div>
-        <footer class="player-editor-footer"><p id="editor-hint">선수 외형을 설정하고 라인업에 추가하세요.</p><button class="arcade-btn" id="editor-pick-btn" type="button">라인업에 추가</button></footer>
-      </section>
-    </div>
   </div>
 `;
 
@@ -144,21 +145,16 @@ const hint = document.querySelector<HTMLParagraphElement>('#selection-hint')!;
 const startButton = document.querySelector<HTMLButtonElement>('#start-btn')!;
 const randomButton = document.querySelector<HTMLButtonElement>('#random-btn')!;
 const resultOverlay = document.querySelector<HTMLDivElement>('#result-overlay')!;
-const playerEditor = document.querySelector<HTMLDivElement>('#player-editor')!;
-const editorPreview = document.querySelector<HTMLCanvasElement>('#editor-preview')!;
-const editorPlayerName = document.querySelector<HTMLElement>('#editor-player-name')!;
-const editorPlayerMeta = document.querySelector<HTMLElement>('#editor-player-meta')!;
-const editorNumber = document.querySelector<HTMLInputElement>('#editor-number')!;
-const editorPosition = document.querySelector<HTMLSelectElement>('#editor-position')!;
-const editorHeight = document.querySelector<HTMLInputElement>('#editor-height')!;
-const editorHeightValue = document.querySelector<HTMLElement>('#editor-height-value')!;
-const editorHairStyle = document.querySelector<HTMLSelectElement>('#editor-hair-style')!;
-const editorBeard = document.querySelector<HTMLSelectElement>('#editor-beard')!;
-const editorStats = document.querySelector<HTMLDivElement>('#editor-stats')!;
-const editorHint = document.querySelector<HTMLParagraphElement>('#editor-hint')!;
-const editorPickButton = document.querySelector<HTMLButtonElement>('#editor-pick-btn')!;
-const editorCloseButton = document.querySelector<HTMLButtonElement>('#editor-close')!;
-let editingPlayer: PlayerProfile | null = null;
+const focusPlayerCanvas = document.querySelector<HTMLCanvasElement>('#focus-player-canvas')!;
+const focusPlayerName = document.querySelector<HTMLElement>('#focus-player-name')!;
+const focusPositionTag = document.querySelector<HTMLElement>('#focus-position-tag')!;
+const focusNumberChip = document.querySelector<HTMLElement>('#focus-number-chip')!;
+const focusNumber = document.querySelector<HTMLElement>('#focus-number')!;
+const focusPosition = document.querySelector<HTMLElement>('#focus-position')!;
+const focusHeight = document.querySelector<HTMLElement>('#focus-height')!;
+const focusStats = document.querySelector<HTMLDivElement>('#focus-stats')!;
+const focusPickButton = document.querySelector<HTMLButtonElement>('#focus-pick-btn')!;
+const focusHint = document.querySelector<HTMLParagraphElement>('#focus-hint')!;
 const canvas = document.querySelector<HTMLCanvasElement>('#game-canvas')!;
 const context = canvas.getContext('2d', { alpha: false });
 if (!context) throw new Error('이 브라우저에서는 Canvas 2D를 지원하지 않습니다.');
@@ -167,6 +163,7 @@ context.imageSmoothingEnabled = false;
 let selectedPlayers: PlayerProfile[] = [];
 let cpuPlayers: PlayerProfile[] = [];
 let activePosition: Position | 'ALL' = 'ALL';
+let focusedPlayer: PlayerProfile = PLAYERS[0];
 let game: GameEngine | null = null;
 let showResult = false;
 const keys = new Set<string>();
@@ -286,53 +283,51 @@ function drawMiniPlayer(target: HTMLCanvasElement, player: PlayerProfile, teamIn
   ctx.restore();
 }
 
-function refreshPlayerEditor(): void {
-  const player = editingPlayer;
-  if (!player) return;
-  editorPlayerName.textContent = localizePlayerName(player.name);
-  editorPlayerMeta.textContent = '#' + player.number + ' · ' + player.position;
-  editorNumber.value = String(player.number);
-  editorPosition.value = player.position;
-  editorHeight.value = String(player.appearance.heightScale);
-  editorHeightValue.textContent = Math.round(player.appearance.heightScale * 100) + '%';
-  editorHairStyle.value = player.appearance.hairStyle;
-  editorBeard.value = player.appearance.beardStyle;
-  drawMiniPlayer(editorPreview, player, 0);
+function renderFocusedPlayer(): void {
+  const player = focusedPlayer;
+  drawMiniPlayer(focusPlayerCanvas, player, 0);
+  focusPlayerName.textContent = localizePlayerName(player.name);
+  focusPositionTag.textContent = player.position + ' · ' + ({
+    PG: '포인트 가드', SG: '슈팅 가드', SF: '스몰 포워드', PF: '파워 포워드', C: '센터'
+  }[player.position]);
+  focusNumberChip.textContent = '#' + player.number;
+  focusNumber.textContent = '#' + player.number;
+  focusPosition.textContent = player.position;
+  focusHeight.textContent = player.appearance.heightScale >= 1.18 ? '장신형' :
+    player.appearance.heightScale <= 0.96 ? '단신형' : '표준형';
 
-  editorStats.innerHTML = [
-    ['민첩', player.stats.speed],
-    ['3점슛', player.stats.threePoint],
-    ['덩크', player.stats.dunk],
-    ['수비', player.stats.defense]
-  ].map(([label, value]) => `
-    <div class="editor-stat"><span>${label}</span><div><i style="width:${Number(value) * 10}%"></i></div><b>${value}/10</b></div>
+  const ratings: Array<[string, number, string]> = [
+    ['민첩', player.stats.speed, 'speed'],
+    ['3점슛', player.stats.threePoint, 'three'],
+    ['덩크', player.stats.dunk, 'dunk'],
+    ['수비', player.stats.defense, 'defense']
+  ];
+  focusStats.innerHTML = ratings.map(([label, value, kind]) => `
+    <div class="focus-stat-row">
+      <span>${label}</span>
+      <div class="focus-stat-track ${kind}"><i style="width:${value * 10}%"></i></div>
+      <b>${value}<small>/10</small></b>
+    </div>
   `).join('');
 
-  document.querySelectorAll<HTMLButtonElement>('[data-skin-tone]').forEach((button) => {
-    button.classList.toggle('active', button.dataset.skinTone === player.appearance.skinTone);
-  });
-  document.querySelectorAll<HTMLButtonElement>('[data-hair-color]').forEach((button) => {
-    button.classList.toggle('active', button.dataset.hairColor === player.appearance.hairColor);
-  });
   const selected = selectedPlayers.some((entry) => entry.id === player.id);
-  editorPickButton.textContent = selected ? '라인업에서 제외' : '라인업에 추가';
-  editorPickButton.disabled = !selected && selectedPlayers.length >= 3;
-  editorHint.textContent = selected
+  focusPickButton.textContent = selected ? '선발에서 제외' : '홈팀에 추가';
+  focusPickButton.disabled = !selected && selectedPlayers.length >= 3;
+  focusHint.textContent = selected
     ? '현재 홈팀 라인업에 포함된 선수입니다.'
     : selectedPlayers.length >= 3
-      ? '라인업은 최대 3명입니다. 먼저 한 명을 제외하세요.'
-      : '외형을 조정한 뒤 라인업에 추가하세요.';
+      ? '선발 3명이 모두 찼습니다. 라인업에서 한 명을 제외하세요.'
+      : '이 선수를 홈팀 선발 라인업에 추가할 수 있습니다.';
 }
 
-function openPlayerEditor(player: PlayerProfile): void {
-  editingPlayer = player;
-  refreshPlayerEditor();
-  playerEditor.hidden = false;
-}
-
-function closePlayerEditor(): void {
-  playerEditor.hidden = true;
-  editingPlayer = null;
+function toggleFocusedPlayer(): void {
+  const existing = selectedPlayers.findIndex((entry) => entry.id === focusedPlayer.id);
+  if (existing >= 0) selectedPlayers.splice(existing, 1);
+  else if (selectedPlayers.length < 3) selectedPlayers.push(focusedPlayer);
+  else {
+    focusHint.textContent = '선발은 최대 3명입니다. 먼저 한 명을 제외하세요.';
+    return;
+  }
   renderLobby();
 }
 
@@ -341,9 +336,10 @@ function renderRoster(): void {
   rosterCount.textContent = visible.length.toString().padStart(3, '0') + '명';
   rosterGrid.innerHTML = visible.map((player) => {
     const selected = selectedPlayers.some((entry) => entry.id === player.id);
+    const focused = focusedPlayer.id === player.id;
     const stats = [player.stats.speed, player.stats.threePoint, player.stats.dunk, player.stats.defense];
     return `
-      <button class="player-card ${selected ? 'selected' : ''}" data-player-id="${player.id}" type="button" aria-pressed="${selected}">
+      <button class="player-card ${selected ? 'selected' : ''} ${focused ? 'focused' : ''}" data-player-id="${player.id}" type="button" aria-pressed="${selected}">
         <canvas width="48" height="56" data-card-player="${player.id}"></canvas>
         <span class="player-card-info">
           <span class="player-name">${escapeText(localizePlayerName(player.name))}</span>
@@ -361,7 +357,8 @@ function renderRoster(): void {
     button.addEventListener('click', () => {
       const player = PLAYERS.find((entry) => entry.id === button.dataset.playerId);
       if (!player) return;
-      openPlayerEditor(player);
+      focusedPlayer = player;
+      renderLobby();
     });
   });
 }
@@ -391,6 +388,7 @@ function renderLineup(): void {
 }
 
 function renderLobby(): void {
+  renderFocusedPlayer();
   renderRoster();
   renderLineup();
   startButton.disabled = selectedPlayers.length !== 3;
@@ -399,73 +397,7 @@ function renderLobby(): void {
     : '선수를 ' + (3 - selectedPlayers.length) + '명 더 선택해 주세요.';
 }
 
-const skinSwatchColors: Record<SkinTone, string> = {
-  light: '#f5d0b1', tan: '#e0ac69', medium: '#c68b59', brown: '#8d5524', dark: '#523218'
-};
-document.querySelectorAll<HTMLButtonElement>('[data-skin-tone]').forEach((button) => {
-  const tone = button.dataset.skinTone as SkinTone;
-  button.style.backgroundColor = skinSwatchColors[tone];
-  button.addEventListener('click', () => {
-    if (!editingPlayer) return;
-    editingPlayer.appearance.skinTone = tone;
-    refreshPlayerEditor();
-  });
-});
-document.querySelectorAll<HTMLButtonElement>('[data-hair-color]').forEach((button) => {
-  button.style.backgroundColor = button.dataset.hairColor ?? '#201e26';
-  button.addEventListener('click', () => {
-    if (!editingPlayer || !button.dataset.hairColor) return;
-    editingPlayer.appearance.hairColor = button.dataset.hairColor;
-    refreshPlayerEditor();
-  });
-});
-editorNumber.addEventListener('change', () => {
-  if (!editingPlayer) return;
-  const parsed = Number.parseInt(editorNumber.value, 10);
-  if (!Number.isFinite(parsed)) return;
-  editingPlayer.number = Math.max(0, Math.min(99, parsed));
-  refreshPlayerEditor();
-  renderLobby();
-  refreshPlayerEditor();
-});
-editorPosition.addEventListener('change', () => {
-  if (!editingPlayer) return;
-  editingPlayer.position = editorPosition.value as Position;
-  refreshPlayerEditor();
-  renderLobby();
-  refreshPlayerEditor();
-});
-editorHeight.addEventListener('input', () => {
-  if (!editingPlayer) return;
-  editingPlayer.appearance.heightScale = Number(editorHeight.value);
-  refreshPlayerEditor();
-});
-editorHairStyle.addEventListener('change', () => {
-  if (!editingPlayer) return;
-  editingPlayer.appearance.hairStyle = editorHairStyle.value as HairStyle;
-  refreshPlayerEditor();
-});
-editorBeard.addEventListener('change', () => {
-  if (!editingPlayer) return;
-  editingPlayer.appearance.beardStyle = editorBeard.value as BeardStyle;
-  refreshPlayerEditor();
-});
-editorPickButton.addEventListener('click', () => {
-  if (!editingPlayer) return;
-  const existing = selectedPlayers.findIndex((entry) => entry.id === editingPlayer!.id);
-  if (existing >= 0) selectedPlayers.splice(existing, 1);
-  else if (selectedPlayers.length < 3) selectedPlayers.push(editingPlayer);
-  else {
-    editorHint.textContent = '라인업은 최대 3명입니다. 먼저 한 명을 제외하세요.';
-    return;
-  }
-  renderLobby();
-  refreshPlayerEditor();
-});
-editorCloseButton.addEventListener('click', closePlayerEditor);
-playerEditor.addEventListener('click', (event) => {
-  if (event.target === playerEditor) closePlayerEditor();
-});
+focusPickButton.addEventListener('click', toggleFocusedPlayer);
 
 function randomSelection(source: PlayerProfile[], count: number, exclude: Set<string> = new Set()): PlayerProfile[] {
   const pool = source.filter((player) => !exclude.has(player.id));
@@ -567,6 +499,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-position]').forEach((button)
 
 randomButton.addEventListener('click', () => {
   selectedPlayers = randomSelection(PLAYERS, 3);
+  focusedPlayer = selectedPlayers[0] ?? PLAYERS[0];
   cpuPlayers = [];
   renderLobby();
 });
