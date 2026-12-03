@@ -1,7 +1,8 @@
-import { PALETTE, SKIN_COLORS, TEAM_COLORS, VIEW_HEIGHT, VIEW_WIDTH, WORLD_HEIGHT, WORLD_WIDTH, formatClock } from './constants';
+import { HOOPS, PALETTE, SKIN_COLORS, TEAM_COLORS, VIEW_HEIGHT, VIEW_WIDTH, WORLD_HEIGHT, WORLD_WIDTH, formatClock } from './constants';
 import type { GameEngine, Particle } from './game';
 import type { Actor } from './physics';
 import { localizePlayerName } from './localization';
+import { getShotMeterZones, getShotTiming } from './shot-meter';
 
 const CROWD_COLORS = ['#f05a66', '#e9c46a', '#62b8b0', '#668fe1', '#d7dbe5', '#d987bd', '#f4efe0'];
 const spectators = Array.from({ length: 175 }, (_, index) => ({
@@ -107,6 +108,49 @@ function drawCourt(ctx: CanvasRenderingContext2D, game: GameEngine): void {
     rect(ctx, x, y, 2 + (fleck % 3), 1, fleck % 2 ? 'rgba(255,226,175,0.18)' : 'rgba(104,57,37,0.16)');
   }
 
+  // Painted keys and free-throw lanes, like a broadcast-style hardwood court.
+  const keyTop = worldY(190);
+  const keyBottom = worldY(410);
+  const keyHeight = keyBottom - keyTop;
+  const paint = 'rgba(57,119,157,0.78)';
+  for (const hoopX of [76, 1124]) {
+    const leftSide = hoopX < 600;
+    const rimX = worldX(hoopX);
+    const farX = worldX(leftSide ? 260 : 940);
+    const nearX = worldX(leftSide ? 24 : 1176);
+    const x = Math.min(nearX, farX);
+    const width = Math.abs(farX - nearX);
+    ctx.fillStyle = paint;
+    ctx.fillRect(x, keyTop, width, keyHeight);
+    ctx.fillStyle = 'rgba(198,226,232,0.12)';
+    ctx.fillRect(x + 3, keyTop + 3, Math.max(1, width - 6), keyHeight - 6);
+    ctx.strokeStyle = 'rgba(255,239,210,0.92)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, keyTop, width, keyHeight);
+    const freeThrowX = worldX(leftSide ? 260 : 940);
+    ctx.beginPath();
+    ctx.moveTo(freeThrowX, keyTop);
+    ctx.lineTo(freeThrowX, keyBottom);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(freeThrowX, (keyTop + keyBottom) / 2, 31, 25, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(rimX, worldY(300), 42, 23, 0, leftSide ? -Math.PI / 2 : Math.PI / 2, leftSide ? Math.PI / 2 : Math.PI * 1.5);
+    ctx.stroke();
+    // Corner marks and a curved three-point boundary complete both half-courts.
+    ctx.beginPath();
+    ctx.ellipse(rimX, worldY(300), 194 * 0.72, 172 * 0.42, 0, leftSide ? -Math.PI / 2 : Math.PI / 2, leftSide ? Math.PI / 2 : Math.PI * 1.5);
+    ctx.stroke();
+    const cornerX = worldX(leftSide ? 205 : 995);
+    ctx.beginPath();
+    ctx.moveTo(cornerX, keyTop - 31);
+    ctx.lineTo(cornerX, keyTop);
+    ctx.moveTo(cornerX, keyBottom);
+    ctx.lineTo(cornerX, keyBottom + 31);
+    ctx.stroke();
+  }
+
   ctx.strokeStyle = '#ffe8b6';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
@@ -124,6 +168,26 @@ function drawCourt(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   ctx.beginPath();
   ctx.ellipse(worldX(600), 276, 56, 43, 0, 0, Math.PI * 2);
   ctx.stroke();
+  ctx.fillStyle = 'rgba(14,29,43,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(worldX(600), 276, 24, 18, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,236,192,0.7)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.ellipse(worldX(600), 276, 24, 18, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,245,216,0.82)';
+  ctx.font = 'bold 8px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('NB', worldX(600), 279);
+  ctx.save();
+  ctx.translate(18, 278);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = 'rgba(255,240,208,0.9)';
+  ctx.font = 'bold 10px monospace';
+  ctx.fillText('N-OH-BA ARENA', 0, 0);
+  ctx.restore();
 
   for (const hoopX of [76, 1124]) {
     const sx = worldX(hoopX);
@@ -191,8 +255,8 @@ function drawShadow(ctx: CanvasRenderingContext2D, actor: Actor): void {
   ctx.fill();
 }
 
-function drawHair(ctx: CanvasRenderingContext2D, style: string, x: number, top: number, width: number, skin: string): void {
-  const dark = '#1c1c25';
+function drawHair(ctx: CanvasRenderingContext2D, style: string, x: number, top: number, width: number, skin: string, hairColor = '#1c1c25'): void {
+  const dark = hairColor;
   const w = Math.max(7, width);
   switch (style) {
     case 'bald':
@@ -225,6 +289,31 @@ function drawHair(ctx: CanvasRenderingContext2D, style: string, x: number, top: 
       rect(ctx, x - w * 0.48, top - 2, w * 0.96, 4, dark);
       rect(ctx, x - w * 0.4, top - 4, w * 0.75, 3, dark);
   }
+}
+
+function drawPlayerNameTag(ctx: CanvasRenderingContext2D, actor: Actor, selected: boolean): void {
+  const x = worldX(actor.x);
+  const y = worldY(actor.y) + 5;
+  const name = localizePlayerName(actor.profile.name);
+  ctx.save();
+  ctx.font = 'bold 7px "Malgun Gothic", sans-serif';
+  const width = Math.max(34, Math.min(78, Math.ceil(ctx.measureText(name).width + 10)));
+  const left = Math.round(x - width / 2);
+  const top = Math.round(y);
+  ctx.fillStyle = 'rgba(9,15,25,0.88)';
+  ctx.fillRect(left, top, width, 12);
+  ctx.fillStyle = TEAM_COLORS[actor.team].jersey;
+  ctx.fillRect(left, top, 3, 12);
+  if (selected) {
+    ctx.strokeStyle = '#ffe45c';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(left - 1, top - 1, width + 2, 14);
+  }
+  ctx.fillStyle = '#fff4d8';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(name, x + 1, top + 9, width - 7);
+  ctx.restore();
 }
 
 function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine): void {
@@ -333,7 +422,7 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   rect(ctx, x - headW * 0.28, headY + headH * 0.39, 2 * scale, 1 * scale, '#30262a');
   rect(ctx, x + headW * 0.1, headY + headH * 0.39, 2 * scale, 1 * scale, '#30262a');
   rect(ctx, x - 0.5 * scale, headY + headH * 0.58, 1 * scale, 1.5 * scale, '#a66e54');
-  drawHair(ctx, app.hairStyle, x, headY + 1, headW, skin);
+  drawHair(ctx, app.hairStyle, x, headY + 1, headW, skin, app.hairColor);
   if (app.hairStyle !== 'bald') {
     rect(ctx, x - headW * 0.18, headY - 1, 2 * scale, 1 * scale, '#514047');
     rect(ctx, x + headW * 0.18, headY, 1 * scale, 1 * scale, '#514047');
@@ -369,6 +458,7 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
     const flicker = Math.sin(game.gameTime * 23 + actor.x) > 0;
     rect(ctx, x - bodyW - 2, torsoTop + torsoH - 5, 3, flicker ? 7 : 4, '#ff8b35');
   }
+  drawPlayerNameTag(ctx, actor, actor.id === game.controlledId);
 }
 
 function drawBall(ctx: CanvasRenderingContext2D, ball: NonNullable<GameEngine['ball']>, time: number, game: GameEngine): void {
@@ -450,6 +540,49 @@ function drawScoreboard(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   }
 }
 
+function drawShotMeter(ctx: CanvasRenderingContext2D, game: GameEngine): void {
+  if (!game.shotCharge) return;
+  const shooter = game.actors.find((actor) => actor.id === game.shotCharge!.actorId);
+  if (!shooter) return;
+  const attacksRight = (shooter.team === 0) !== (game.quarter === 2);
+  const hoop = attacksRight ? HOOPS.right : HOOPS.left;
+  const distance = Math.hypot(shooter.x - hoop.x, shooter.y - hoop.y);
+  const zones = getShotMeterZones(distance);
+  const timing = getShotTiming(distance, game.shotCharge.position);
+  const width = 142;
+  const height = 13;
+  const left = Math.max(9, Math.min(VIEW_WIDTH - width - 9, worldX(shooter.x) - width / 2));
+  const top = Math.max(112, Math.min(380, worldY(shooter.y) - 67));
+  const center = left + width / 2;
+  const greenWidth = zones.greenHalf * width;
+  const orangeWidth = zones.orangeHalf * width;
+  ctx.save();
+  ctx.fillStyle = 'rgba(7,12,21,0.94)';
+  ctx.fillRect(left - 4, top - 17, width + 8, height + 24);
+  ctx.strokeStyle = '#f4dfac';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(left - 4, top - 17, width + 8, height + 24);
+  ctx.fillStyle = '#777d86';
+  ctx.fillRect(left, top, width, height);
+  ctx.fillStyle = '#e18b36';
+  ctx.fillRect(center - orangeWidth, top, orangeWidth - greenWidth, height);
+  ctx.fillRect(center + greenWidth, top, orangeWidth - greenWidth, height);
+  ctx.fillStyle = '#63d66c';
+  ctx.fillRect(center - greenWidth, top, greenWidth * 2, height);
+  ctx.fillStyle = 'rgba(255,255,255,0.25)';
+  ctx.fillRect(left, top, width, 2);
+  const needleX = left + game.shotCharge.position * width;
+  ctx.fillStyle = '#fff5df';
+  ctx.fillRect(Math.round(needleX) - 2, top - 4, 4, height + 8);
+  ctx.fillStyle = timing === 'green' ? '#79f38a' : timing === 'orange' ? '#ffb04e' : '#c4c8cc';
+  ctx.fillRect(Math.round(needleX) - 1, top - 3, 2, height + 6);
+  ctx.fillStyle = '#fff1cf';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 9px "Malgun Gothic", sans-serif';
+  ctx.fillText('슛 타이밍  ·  X를 놓으세요', left + width / 2, top - 6);
+  ctx.restore();
+}
+
 export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   ctx.save();
   if (game.cameraShake > 0) {
@@ -480,6 +613,7 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
   drawParticles(ctx, game.particles);
   ctx.restore();
   drawScoreboard(ctx, game);
+  drawShotMeter(ctx, game);
 
   if (game.announcementTimer > 0 && game.announcement) {
     const intensity = Math.min(1, game.announcementTimer * 2);
