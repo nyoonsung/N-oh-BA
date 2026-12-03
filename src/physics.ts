@@ -278,9 +278,9 @@ export function stepBall(ball: Ball, actors: Actor[], dt: number): BallEvents {
   return events;
 }
 
-export function moveActor(actor: Actor, moveX: number, moveY: number, dt: number, turbo: boolean): void {
+export function moveActor(actor: Actor, moveX: number, moveY: number, dt: number, turbo: boolean, onFire = false): void {
   const stats = actor.profile.stats;
-  const maxSpeed = (172 + stats.speed * 17) * (turbo && actor.stamina > 2 ? 1.34 : 1);
+  const maxSpeed = (172 + stats.speed * 17) * (onFire ? 1.1 : 1) * (turbo && actor.stamina > 2 ? 1.34 : 1);
   let dx = moveX;
   let dy = moveY;
   const magnitude = Math.hypot(dx, dy);
