@@ -40,6 +40,13 @@ function drawCrowd(ctx: CanvasRenderingContext2D, time: number): void {
     rect(ctx, person.x - 6, person.y + 8 + bob, 13, 8, person.color);
     rect(ctx, person.x - 7, person.y + 15 + bob, 4, 5, '#313d55');
     rect(ctx, person.x + 3, person.y + 15 + bob, 4, 5, '#313d55');
+    // Tiny face, hair and sleeve pixels make the crowd read as individual spectators.
+    rect(ctx, person.x - 4, person.y - 1 + bob, 8, 2, '#292531');
+    rect(ctx, person.x - 2, person.y + 3 + bob, 1, 1, '#292531');
+    rect(ctx, person.x + 2, person.y + 3 + bob, 1, 1, '#292531');
+    rect(ctx, person.x - 5, person.y + 9 + bob, 2, 3, '#f1d4a8');
+    rect(ctx, person.x + 3, person.y + 9 + bob, 2, 3, '#f1d4a8');
+    rect(ctx, person.x - 3, person.y + 9 + bob, 2, 1, 'rgba(255,255,255,.2)');
   }
   rect(ctx, 18, 31, 170, 5, '#f0c76d');
   rect(ctx, 772, 31, 170, 5, '#f0c76d');
@@ -79,6 +86,24 @@ function drawCourt(ctx: CanvasRenderingContext2D, game: GameEngine): void {
     ctx.moveTo(45 - i * 1.6, y);
     ctx.lineTo(915 + i * 1.6, y);
     ctx.stroke();
+  }
+
+  // Perspective plank seams and short grain flecks give the floor a finer pixel-art texture.
+  ctx.strokeStyle = 'rgba(103,55,34,0.2)';
+  ctx.lineWidth = 1;
+  for (let column = 1; column < 15; column += 1) {
+    const t = column / 15;
+    const topX = 63 + 834 * t;
+    const bottomX = 22 + 916 * t;
+    ctx.beginPath();
+    ctx.moveTo(topX, 151);
+    ctx.lineTo(bottomX, 398);
+    ctx.stroke();
+  }
+  for (let fleck = 0; fleck < 54; fleck += 1) {
+    const x = 35 + (fleck * 79) % 885;
+    const y = 162 + (fleck * 43) % 220;
+    rect(ctx, x, y, 2 + (fleck % 3), 1, fleck % 2 ? 'rgba(255,226,175,0.18)' : 'rgba(104,57,37,0.16)');
   }
 
   ctx.strokeStyle = '#ffe8b6';
@@ -125,6 +150,9 @@ function drawCourt(ctx: CanvasRenderingContext2D, game: GameEngine): void {
     ctx.lineTo(sx + side * 37, sy + 32);
     ctx.stroke();
     rect(ctx, sx + side * 36 - 3, sy - 3, 7, 7, '#f8f6e9');
+    rect(ctx, sx + side * 34, sy - 27, 3, 2, '#dce4ea');
+    rect(ctx, sx + side * 34, sy + 25, 3, 2, '#dce4ea');
+    rect(ctx, sx + side * 39, sy - 2, 1, 1, '#8795a8');
     ctx.strokeStyle = '#ed594b';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -227,8 +255,18 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   rect(ctx, x + bodyW * 0.13 + stride * 0.25, hipY, bodyW * 0.48, height * 0.27, skin);
   rect(ctx, x - bodyW * 0.74 - stride * 0.25, ground - 4 * scale, bodyW * 0.66, 4 * scale, '#f1f0e9');
   rect(ctx, x + bodyW * 0.05 + stride * 0.25, ground - 4 * scale, bodyW * 0.66, 4 * scale, '#f1f0e9');
+  // Shoe soles, toe caps and sock bands are rendered as separate one-pixel accents.
+  rect(ctx, x - bodyW * 0.76 - stride * 0.25, ground - 1 * scale, bodyW * 0.68, 1 * scale, '#aebbd0');
+  rect(ctx, x + bodyW * 0.04 + stride * 0.25, ground - 1 * scale, bodyW * 0.68, 1 * scale, '#aebbd0');
+  rect(ctx, x - bodyW * 0.68 - stride * 0.25, ground - 3 * scale, 2 * scale, 1 * scale, '#d7e3ed');
+  rect(ctx, x + bodyW * 0.48 + stride * 0.25, ground - 3 * scale, 2 * scale, 1 * scale, '#d7e3ed');
+  rect(ctx, x - bodyW * 0.38, hipY + height * 0.19, 2 * scale, 2 * scale, '#f5f0df');
+  rect(ctx, x + bodyW * 0.27, hipY + height * 0.19, 2 * scale, 2 * scale, '#f5f0df');
   rect(ctx, x - bodyW * 0.72, hipY - 1, bodyW * 1.45, shortsH, team.shorts);
   rect(ctx, x - bodyW * 0.7, hipY + shortsH - 2, bodyW * 1.4, 2, team.trim);
+  rect(ctx, x - bodyW * 0.65, hipY + 1, 1 * scale, Math.max(2, shortsH - 3), team.trim);
+  rect(ctx, x + bodyW * 0.51, hipY + 1, 1 * scale, Math.max(2, shortsH - 3), team.trim);
+  rect(ctx, x - bodyW * 0.18, hipY + 2, 2 * scale, 1 * scale, team.glow);
 
   const torsoH = height * 0.36;
   rect(ctx, x - bodyW * 0.78, torsoTop, bodyW * 1.56, torsoH, team.jersey);
@@ -236,6 +274,15 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   rect(ctx, x + bodyW * 0.58, torsoTop, 3 * scale, torsoH, team.dark);
   rect(ctx, x - bodyW * 0.68, torsoTop + 2, bodyW * 1.36, 2 * scale, team.trim);
   rect(ctx, x - 2 * scale, torsoTop + 2 * scale, 4 * scale, 4 * scale, team.trim);
+  // Collar, piping and tiny fabric highlights add layered uniform construction.
+  rect(ctx, x - 2.5 * scale, torsoTop + 1 * scale, 5 * scale, 1 * scale, team.dark);
+  rect(ctx, x - bodyW * 0.57, torsoTop + 7 * scale, 1 * scale, torsoH - 11 * scale, 'rgba(255,255,255,0.32)');
+  rect(ctx, x + bodyW * 0.48, torsoTop + 7 * scale, 1 * scale, torsoH - 11 * scale, 'rgba(20,25,38,0.2)');
+  rect(ctx, x - bodyW * 0.28, torsoTop + torsoH - 3 * scale, 2 * scale, 1 * scale, team.glow);
+  ctx.fillStyle = team.dark;
+  ctx.font = 'bold ' + Math.max(6, 7 * scale) + 'px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(String(profile.number), x + 1, torsoTop + torsoH * 0.68 + 1);
   ctx.fillStyle = '#fff5d8';
   ctx.font = 'bold ' + Math.max(6, 7 * scale) + 'px monospace';
   ctx.textAlign = 'center';
@@ -255,6 +302,11 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   rect(ctx, x + bodyW * 0.7, armY + rightRaise, bodyW * 0.38, armLen, rightColor);
   rect(ctx, x - bodyW * 1.08, armY + armLen + leftRaise - 2, bodyW * 0.4, 5 * scale, skin);
   rect(ctx, x + bodyW * 0.7, armY + armLen + rightRaise - 2, bodyW * 0.4, 5 * scale, skin);
+  // Matching wrist tape keeps the same-team kit language consistent across both arms.
+  rect(ctx, x - bodyW * 1.1, armY + armLen * 0.68 + leftRaise, bodyW * 0.43, 1.5 * scale, team.trim);
+  rect(ctx, x + bodyW * 0.68, armY + armLen * 0.68 + rightRaise, bodyW * 0.43, 1.5 * scale, team.trim);
+  rect(ctx, x - bodyW * 1.08, armY + armLen * 0.36 + leftRaise, 1 * scale, 2 * scale, 'rgba(255,255,255,0.25)');
+  rect(ctx, x + bodyW * 1.02, armY + armLen * 0.36 + rightRaise, 1 * scale, 2 * scale, 'rgba(255,255,255,0.25)');
   if (app.accessories.armSleeve) {
     rect(ctx, x - bodyW * 1.11, armY + armLen * 0.22 + leftRaise, bodyW * 0.44, armLen * 0.55, '#f3eee6');
     rect(ctx, x + bodyW * 0.67, armY + armLen * 0.22 + rightRaise, bodyW * 0.44, armLen * 0.55, '#f3eee6');
@@ -262,6 +314,10 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
 
   rect(ctx, x - headW * 0.52, headY, headW * 1.04, headH, skin);
   rect(ctx, x - headW * 0.58, headY + headH * 0.35, headW * 1.16, headH * 0.43, skin);
+  // Face pixels separate forehead, cheek, nose and expression without changing the silhouette.
+  rect(ctx, x - headW * 0.3, headY + headH * 0.12, headW * 0.6, 1 * scale, 'rgba(255,245,220,0.28)');
+  rect(ctx, x - headW * 0.58, headY + headH * 0.42, 1 * scale, 2 * scale, 'rgba(48,31,28,0.18)');
+  rect(ctx, x + headW * 0.48, headY + headH * 0.42, 1 * scale, 2 * scale, 'rgba(48,31,28,0.18)');
   if (app.beardStyle === 'full_beard') {
     rect(ctx, x - headW * 0.43, headY + headH * 0.68, headW * 0.86, headH * 0.3, '#2a1e1b');
   } else if (app.beardStyle === 'goatee') {
@@ -273,7 +329,14 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   }
   rect(ctx, x - headW * 0.22, headY + headH * 0.48, 1.5 * scale, 1.5 * scale, '#26212a');
   rect(ctx, x + headW * 0.15, headY + headH * 0.48, 1.5 * scale, 1.5 * scale, '#26212a');
+  rect(ctx, x - headW * 0.28, headY + headH * 0.39, 2 * scale, 1 * scale, '#30262a');
+  rect(ctx, x + headW * 0.1, headY + headH * 0.39, 2 * scale, 1 * scale, '#30262a');
+  rect(ctx, x - 0.5 * scale, headY + headH * 0.58, 1 * scale, 1.5 * scale, '#a66e54');
   drawHair(ctx, app.hairStyle, x, headY + 1, headW, skin);
+  if (app.hairStyle !== 'bald') {
+    rect(ctx, x - headW * 0.18, headY - 1, 2 * scale, 1 * scale, '#514047');
+    rect(ctx, x + headW * 0.18, headY, 1 * scale, 1 * scale, '#514047');
+  }
   if (app.accessories.headband) {
     rect(ctx, x - headW * 0.57, headY + headH * 0.23, headW * 1.14, 3 * scale, '#f2f0e7');
     rect(ctx, x + headW * 0.42, headY + headH * 0.2, 3 * scale, 4 * scale, team.jersey);
@@ -313,9 +376,12 @@ function drawBall(ctx: CanvasRenderingContext2D, ball: NonNullable<GameEngine['b
   const bounce = ball.mode === 'held' ? Math.sin(time * 11) * 1.5 : 0;
   rect(ctx, x - 5, y - 5 + bounce, 10, 10, '#f18a35');
   rect(ctx, x - 4, y - 4 + bounce, 8, 2, '#ffb35b');
+  rect(ctx, x - 3, y - 3 + bounce, 2, 1, '#ffd08a');
   rect(ctx, x - 1, y - 5 + bounce, 2, 10, '#653728');
   rect(ctx, x - 5, y - 1 + bounce, 10, 2, '#653728');
   rect(ctx, x + 3, y - 3 + bounce, 2, 2, '#d76b2c');
+  rect(ctx, x + 1, y + 2 + bounce, 2, 1, '#b9572b');
+  rect(ctx, x - 3, y + 3 + bounce, 1, 1, '#ffd08a');
   const owner = ball.ownerId ? game.actors.find((actor) => actor.id === ball.ownerId) : undefined;
   if (owner && game.onFireTeam === owner.team) {
     const flicker = Math.sin(time * 26) > 0;
@@ -431,9 +497,9 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
 
   if (game.state === 'playing') {
     ctx.fillStyle = 'rgba(13,19,32,0.82)';
-    ctx.fillRect(24, 424, 250, 38);
+    ctx.fillRect(24, 424, 340, 38);
     ctx.fillStyle = '#f4e7c8';
-    ctx.font = 'bold 10px monospace';
+    ctx.font = 'bold 9px "Malgun Gothic", sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText('방향키 이동   SHIFT 질주', 36, 439);
     ctx.fillText('Z 패스/스틸   X 슛/블록   C 선수 교체', 36, 453);
