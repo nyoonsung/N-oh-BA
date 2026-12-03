@@ -401,7 +401,7 @@ function drawShadow(ctx: CanvasRenderingContext2D, actor: Actor): void {
   const scale = depthScale;
   ctx.fillStyle = 'rgba(30,23,27,0.28)';
   ctx.beginPath();
-  ctx.ellipse(x, y, 10 * actor.profile.appearance.bodyWidth * scale, 3.4 * scale, 0, 0, Math.PI * 2);
+  ctx.ellipse(x, y, 27 * actor.profile.appearance.bodyWidth * scale, 6 * scale, 0, 0, Math.PI * 2);
   ctx.fill();
 }
 
@@ -494,14 +494,17 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   const app = profile.appearance;
   const team = TEAM_COLORS[actor.team];
   const depth = depthFactor(actor.y);
-  const scale = 0.78 + depth * 0.28;
+  // 200px source character, compressed by perspective for distant lanes.
+  const scale = 0.42 + depth * 0.58;
   const x = worldX(actor.x, actor.y);
   const ground = worldY(actor.y, actor.z);
-  const height = 55 * app.heightScale * scale;
-  const bodyW = 18.5 * app.bodyWidth * scale;
+  const height = 200 * app.heightScale * scale;
+  const bodyW = 67 * app.bodyWidth * scale;
   const skin = SKIN_COLORS[app.skinTone];
   const skinLight = app.skinTone === 'dark' ? '#85552f' : app.skinTone === 'brown' ? '#b97843' : '#f6dfbd';
   const skinShadow = app.skinTone === 'dark' ? '#321d17' : app.skinTone === 'brown' ? '#63391f' : '#a96e4e';
+  const playerAccent = profile.number % 3 === 0 ? team.glow : profile.number % 3 === 1 ? team.trim : '#e8d89f';
+  const hairHighlight = app.hairColor === '#201e26' ? '#51434a' : '#c69a68';
   const running = actor.action === 'run' || actor.action === 'dribble';
   const stride = running ? Math.sin(actor.animTime * 14) * 4.2 * scale : 0;
   const bob = running ? Math.abs(Math.sin(actor.animTime * 14)) * 1.8 * scale : 0;
@@ -534,6 +537,16 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   rect(ctx, frontX, legTop - stride * 0.05, legWidth, Math.max(5, shoeY - legTop), skin);
   rect(ctx, frontX + legWidth * 0.64, legTop + 2 * scale, 2 * scale, shoeY - legTop - 5 * scale, skinShadow);
   rect(ctx, frontX + 2 * scale, legTop + 3 * scale, 2 * scale, shoeY - legTop - 7 * scale, skinLight);
+  // Kneecaps, calf contours and subtle muscle highlights.
+  rect(ctx, backX + 1 * scale, legTop + height * 0.095, legWidth - 2 * scale, 3 * scale, skinShadow);
+  rect(ctx, backX + 2 * scale, legTop + height * 0.10, legWidth * 0.42, 2 * scale, skinLight);
+  rect(ctx, frontX + 1 * scale, legTop + height * 0.095, legWidth - 2 * scale, 3 * scale, skinLight);
+  rect(ctx, frontX + legWidth * 0.58, legTop + height * 0.11, 2 * scale, 4 * scale, skinShadow);
+  rect(ctx, backX + legWidth * 0.18, legTop + height * 0.26, 1.3 * scale, height * 0.13, 'rgba(255,229,195,0.22)');
+  rect(ctx, frontX + legWidth * 0.62, legTop + height * 0.24, 1.3 * scale, height * 0.14, 'rgba(45,24,18,0.18)');
+  for (let muscle = 0; muscle < 3; muscle += 1) {
+    rect(ctx, frontX + (2 + muscle * 2) * scale, legTop + height * (0.31 + muscle * 0.025), 1.2 * scale, 1.2 * scale, skinLight);
+  }
 
   // High socks, ankle ribbing and shoes with layered panels and tiny laces.
   rect(ctx, backX, shoeY - 8 * scale, legWidth, 8 * scale, '#f2eee4');
@@ -546,9 +559,21 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   rect(ctx, frontX - 2 * scale, ground - 6 * scale, legWidth + 6 * scale, 5 * scale, team.dark);
   rect(ctx, frontX - 1 * scale, ground - 9 * scale, legWidth + 5 * scale, 4 * scale, '#fff4df');
   rect(ctx, frontX + 1 * scale, ground - 8 * scale, 3 * scale, 1 * scale, team.glow);
-  for (let lace = 0; lace < 3; lace += 1) {
-    rect(ctx, frontX + (4 + lace * 2) * scale, ground - (8 - lace) * scale, 2 * scale, 1 * scale, '#69778a');
+  for (let stripe = 0; stripe < 3; stripe += 1) {
+    rect(ctx, backX + 2 * scale, shoeY - (5 - stripe * 2) * scale, legWidth - 4 * scale, 1 * scale, stripe === 1 ? '#c5d2dc' : '#e2e4df');
+    rect(ctx, frontX + 2 * scale, shoeY - (5 - stripe * 2) * scale, legWidth - 4 * scale, 1 * scale, stripe === 1 ? '#bccbd7' : '#e5e6e2');
   }
+  for (let lace = 0; lace < 5; lace += 1) {
+    const laceY = ground - (8 - lace * 0.7) * scale;
+    rect(ctx, frontX + (3 + lace * 1.7) * scale, laceY, 2.2 * scale, 1 * scale, '#59687d');
+    rect(ctx, frontX + (4 + lace * 1.7) * scale, laceY + 1 * scale, 1.4 * scale, 1 * scale, '#f8f2e7');
+  }
+  // Player-specific shoe stripe and reinforced sole layers.
+  rect(ctx, backX - 1 * scale, ground - 4 * scale, legWidth + 4 * scale, 1.2 * scale, playerAccent);
+  rect(ctx, frontX - 1 * scale, ground - 4 * scale, legWidth + 5 * scale, 1.2 * scale, playerAccent);
+  rect(ctx, backX - 2 * scale, ground - 1 * scale, legWidth + 6 * scale, 1.5 * scale, '#263044');
+  rect(ctx, frontX - 2 * scale, ground - 1 * scale, legWidth + 7 * scale, 1.5 * scale, '#263044');
+  rect(ctx, frontX + legWidth * 0.42, ground - 7 * scale, 4 * scale, 1.2 * scale, playerAccent);
 
   // Shorts: waistband, side piping, hem folds and fabric highlights.
   const shortsTop = hipY - 2 * scale;
@@ -561,6 +586,14 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   rect(ctx, x - bodyW * 0.1, shortsTop + 6 * scale, 2 * scale, shortsH * 0.45, 'rgba(255,255,255,0.18)');
   rect(ctx, x + bodyW * 0.08, shortsTop + shortsH - 2 * scale, bodyW * 0.42, 1 * scale, team.glow);
   rect(ctx, x - bodyW * 0.59, shortsTop + shortsH - 2 * scale, bodyW * 0.4, 1 * scale, team.dark);
+  rect(ctx, x - bodyW * 0.53, shortsTop + 5 * scale, bodyW * 0.18, shortsH - 8 * scale, 'rgba(255,255,255,0.12)');
+  rect(ctx, x + bodyW * 0.31, shortsTop + 5 * scale, bodyW * 0.17, shortsH - 8 * scale, 'rgba(0,0,0,0.12)');
+  for (let fold = 0; fold < 5; fold += 1) {
+    const fx = x - bodyW * 0.4 + fold * bodyW * 0.2;
+    rect(ctx, fx, shortsTop + shortsH * 0.47, 1.2 * scale, 3 * scale, fold % 2 ? 'rgba(255,255,255,0.13)' : 'rgba(0,0,0,0.10)');
+  }
+  rect(ctx, x - bodyW * 0.12, shortsTop - 2 * scale, bodyW * 0.24, 1.3 * scale, '#fff0d2');
+  rect(ctx, x - bodyW * 0.1, shortsTop - 1 * scale, bodyW * 0.2, 1 * scale, team.glow);
 
   // Jersey torso is slightly tapered with a neck opening and separated shoulder straps.
   const torsoH = height * 0.365;
@@ -593,11 +626,29 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   rect(ctx, x - 2 * scale, torsoTop + 1 * scale, 4 * scale, 3 * scale, team.trim);
   rect(ctx, x - bodyW * 0.28, torsoTop + 11 * scale, 1 * scale, torsoH * 0.43, 'rgba(255,255,255,0.19)');
   rect(ctx, x + bodyW * 0.26, torsoTop + 11 * scale, 1 * scale, torsoH * 0.43, 'rgba(0,0,0,0.12)');
+  // Fine mesh perforations are deliberately kept away from the chest number.
+  for (let row = 0; row < 6; row += 1) {
+    for (let column = 0; column < 4; column += 1) {
+      const px = x - bodyW * 0.49 + column * 3.2 * scale;
+      const py = torsoTop + 13 * scale + row * 4.1 * scale;
+      rect(ctx, px, py, 1.1 * scale, 1.1 * scale, 'rgba(255,255,255,0.16)');
+      rect(ctx, x + bodyW * 0.23 + column * 3.1 * scale, py + 1 * scale, 1 * scale, 1 * scale, 'rgba(0,0,0,0.10)');
+    }
+  }
+  // Side gussets, reinforced seams and tiny stitched trim.
+  rect(ctx, x - bodyW * 0.63, torsoTop + 8 * scale, 2 * scale, torsoH * 0.68, team.trim);
+  rect(ctx, x + bodyW * 0.58, torsoTop + 8 * scale, 2 * scale, torsoH * 0.68, team.trim);
+  for (let stitch = 0; stitch < 7; stitch += 1) {
+    rect(ctx, x - bodyW * 0.58, torsoTop + (12 + stitch * 4) * scale, 1 * scale, 1.4 * scale, 'rgba(255,255,255,0.48)');
+    rect(ctx, x + bodyW * 0.53, torsoTop + (12 + stitch * 4) * scale, 1 * scale, 1.4 * scale, 'rgba(10,15,24,0.23)');
+  }
+  rect(ctx, x - bodyW * 0.31, torsoTop + torsoH * 0.30, 2 * scale, 5 * scale, team.dark);
+  rect(ctx, x + bodyW * 0.24, torsoTop + torsoH * 0.30, 2 * scale, 5 * scale, team.dark);
 
   // Chest number and a tiny original chest crest.
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '900 ' + Math.max(7, 9 * scale) + 'px monospace';
+  ctx.font = '900 ' + Math.max(12, 16 * scale) + 'px monospace';
   ctx.fillStyle = 'rgba(5,18,35,0.65)';
   ctx.fillText(String(profile.number), x + 0.8 * scale, torsoTop + torsoH * 0.58 + 1 * scale);
   ctx.fillStyle = team.trim;
@@ -605,6 +656,14 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   ctx.textBaseline = 'alphabetic';
   rect(ctx, x - 2 * scale, torsoTop + torsoH * 0.16, 4 * scale, 1.2 * scale, team.glow);
   rect(ctx, x - 1 * scale, torsoTop + torsoH * 0.16, 2 * scale, 1.2 * scale, team.trim);
+  rect(ctx, x - bodyW * 0.43, torsoTop + torsoH * 0.17, 7 * scale, 6 * scale, team.dark);
+  rect(ctx, x - bodyW * 0.41, torsoTop + torsoH * 0.19, 5 * scale, 2 * scale, playerAccent);
+  rect(ctx, x - bodyW * 0.39, torsoTop + torsoH * 0.24, 3 * scale, 1 * scale, team.trim);
+  ctx.fillStyle = team.trim;
+  ctx.font = '900 ' + Math.max(5, 6 * scale) + 'px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(profile.position, x + bodyW * 0.39, torsoTop + torsoH * 0.25);
+  ctx.textBaseline = 'alphabetic';
 
   // Arms are built in upper-arm, elbow, forearm, wrist and hand segments.
   const armLen = height * 0.255;
@@ -637,6 +696,18 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
       rect(ctx, hand.x - 2 * scale + finger * 2 * scale, hand.y + 2 * scale, 1 * scale, 2 * scale, skinLight);
     }
     rect(ctx, hand.x - 2 * scale, elbow.y + 2 * scale, 4 * scale, 1.5 * scale, team.trim);
+    rect(ctx, shoulder.x - 1.8 * scale, shoulder.y + 3 * scale, 2.3 * scale, 5 * scale, sleeve ? team.glow : skinLight);
+    rect(ctx, elbow.x - 1 * scale, elbow.y - 3 * scale, 2 * scale, 2 * scale, sleeve ? team.trim : skinShadow);
+    rect(ctx, elbow.x + 1 * scale, elbow.y + 1 * scale, 1.4 * scale, 3 * scale, sleeve ? team.dark : skinLight);
+    rect(ctx, hand.x - 4 * scale, hand.y - 3 * scale, 2 * scale, 2 * scale, skinLight);
+    rect(ctx, hand.x + 2 * scale, hand.y - 2 * scale, 2 * scale, 2 * scale, skinShadow);
+    for (let finger = 0; finger < 5; finger += 1) {
+      const fx = hand.x - 4 * scale + finger * 1.8 * scale;
+      rect(ctx, fx, hand.y + 1.5 * scale, 1.1 * scale, 3.4 * scale, skin);
+      rect(ctx, fx, hand.y + 1.5 * scale, 1 * scale, 1 * scale, skinLight);
+    }
+    rect(ctx, hand.x - 5 * scale, hand.y - 0.5 * scale, 2 * scale, 3 * scale, skinShadow);
+    rect(ctx, hand.x + 4 * scale, hand.y - 0.5 * scale, 2 * scale, 3 * scale, skinShadow);
   };
   drawArm(upperL, elbowL, handL, Boolean(app.accessories.armSleeve));
   drawArm(upperR, elbowR, handR, Boolean(app.accessories.armSleeve));
@@ -653,6 +724,13 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   rect(ctx, x - headW * 0.35, headY + headH * 0.08, headW * 0.54, 2 * scale, skinLight);
   rect(ctx, x - headW * 0.42, headY + headH * 0.55, 2 * scale, headH * 0.15, skinShadow);
   rect(ctx, x + headW * 0.3, headY + headH * 0.55, 2 * scale, headH * 0.15, skinShadow);
+  rect(ctx, x - headW * 0.58, headY + headH * 0.43, 3 * scale, 4 * scale, skin);
+  rect(ctx, x + headW * 0.48, headY + headH * 0.43, 3 * scale, 4 * scale, skin);
+  rect(ctx, x - headW * 0.56, headY + headH * 0.46, 1 * scale, 2 * scale, skinLight);
+  rect(ctx, x + headW * 0.57, headY + headH * 0.46, 1 * scale, 2 * scale, skinShadow);
+  rect(ctx, x - headW * 0.35, headY + headH * 0.21, headW * 0.7, 1.5 * scale, 'rgba(255,242,214,0.22)');
+  rect(ctx, x - headW * 0.37, headY + headH * 0.59, 2.5 * scale, 2 * scale, 'rgba(255,224,188,0.19)');
+  rect(ctx, x + headW * 0.24, headY + headH * 0.59, 2.5 * scale, 2 * scale, 'rgba(255,224,188,0.16)');
 
   // Eyebrows, eyes, nose bridge, nostril, cheek highlight and mouth.
   rect(ctx, x - headW * 0.28, headY + headH * 0.39, 4 * scale, 1.4 * scale, '#34252a');
@@ -661,6 +739,11 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   rect(ctx, x + headW * 0.11, headY + headH * 0.47, 2.5 * scale, 2 * scale, '#fff4dc');
   rect(ctx, x - headW * 0.21, headY + headH * 0.48, 1.4 * scale, 1.6 * scale, '#1a1c25');
   rect(ctx, x + headW * 0.15, headY + headH * 0.48, 1.4 * scale, 1.6 * scale, '#1a1c25');
+  rect(ctx, x - headW * 0.25, headY + headH * 0.46, 1 * scale, 1 * scale, '#ffffff');
+  rect(ctx, x + headW * 0.13, headY + headH * 0.46, 1 * scale, 1 * scale, '#ffffff');
+  rect(ctx, x - headW * 0.29, headY + headH * 0.55, 4 * scale, 1 * scale, 'rgba(30,22,23,0.24)');
+  rect(ctx, x + headW * 0.1, headY + headH * 0.55, 4 * scale, 1 * scale, 'rgba(30,22,23,0.24)');
+  rect(ctx, x - 2 * scale, headY + headH * 0.73, 4 * scale, 1 * scale, '#d8a18b');
   rect(ctx, x - 0.5 * scale, headY + headH * 0.5, 1.3 * scale, 3 * scale, skinLight);
   rect(ctx, x - 1.5 * scale, headY + headH * 0.67, 3 * scale, 1 * scale, skinShadow);
   rect(ctx, x - 3 * scale, headY + headH * 0.76, 6 * scale, 1.2 * scale, '#532b28');
@@ -682,10 +765,29 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   }
 
   drawHair(ctx, app.hairStyle, x, headY + 1, headW, skin, app.hairColor, scale);
+  if (app.hairStyle !== 'bald') {
+    for (let strand = -3; strand <= 3; strand += 1) {
+      const hx = x + strand * headW * 0.105;
+      rect(ctx, hx, headY - 1 * scale + (Math.abs(strand) % 2) * scale, 1.15 * scale, 2.2 * scale, hairHighlight);
+    }
+  }
+  if (app.hairStyle === 'fade' || app.hairStyle === 'short') {
+    for (let line = 0; line < 4; line += 1) {
+      rect(ctx, x - headW * 0.42 + line * 2.4 * scale, headY + 5 * scale, 1 * scale, 1.2 * scale, 'rgba(255,255,255,0.18)');
+    }
+  }
   if (app.accessories.headband) {
     rect(ctx, x - headW * 0.55, headY + headH * 0.22, headW * 1.1, 2.5 * scale, '#f2f0e7');
     rect(ctx, x - headW * 0.5, headY + headH * 0.22, headW, 1 * scale, '#ffffff');
     rect(ctx, x + headW * 0.42, headY + headH * 0.18, 3 * scale, 4 * scale, team.jersey);
+  }
+  if (app.accessories.armSleeve) {
+    rect(ctx, x - bodyW * 1.10, armY + armLen * 0.25 + leftRaise, bodyW * 0.4, 2 * scale, team.trim);
+    rect(ctx, x + bodyW * 0.70, armY + armLen * 0.25 + rightRaise, bodyW * 0.4, 2 * scale, team.trim);
+    for (let seam = 0; seam < 4; seam += 1) {
+      rect(ctx, x - bodyW * 1.08, armY + (8 + seam * 4) * scale + leftRaise, bodyW * 0.34, 1 * scale, 'rgba(255,255,255,0.18)');
+      rect(ctx, x + bodyW * 0.72, armY + (8 + seam * 4) * scale + rightRaise, bodyW * 0.34, 1 * scale, 'rgba(255,255,255,0.18)');
+    }
   }
   if (app.accessories.goggles) {
     rect(ctx, x - headW * 0.5, headY + headH * 0.42, headW * 0.44, 4 * scale, '#101c2b');
