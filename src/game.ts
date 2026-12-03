@@ -63,7 +63,7 @@ export class GameEngine {
   cameraZoomPulse = 0;
   hitStop = 0;
   gameTime = 0;
-  announcement = 'TIP OFF!';
+  announcement = '경기 시작!';
   announcementTimer = 1.8;
   scoreFlash = 0;
   inboundTimer = 0;
@@ -152,7 +152,7 @@ export class GameEngine {
           inbounder.x = goalXForTeam(this.possession, this.quarter) > WORLD_WIDTH / 2 ? 145 : WORLD_WIDTH - 145;
           inbounder.y = 300;
           attachBall(this.ball, inbounder);
-          this.announcement = 'PLAY BALL!';
+          this.announcement = '플레이 볼!';
           this.announcementTimer = 0.85;
         }
         this.inboundActorId = null;
@@ -164,7 +164,7 @@ export class GameEngine {
       if (this.timeLeft <= 0) {
         this.pendingQuarterEnd = true;
         playSfx('buzzer', 0.9);
-        this.announcement = 'BUZZER!';
+        this.announcement = '버저!';
         this.announcementTimer = 1.5;
         if (this.ball.mode !== 'shot') this.finishQuarter();
       }
@@ -173,7 +173,7 @@ export class GameEngine {
     if (this.ball.mode !== 'inbound' && !this.pendingQuarterEnd) {
       this.shotClock = Math.max(0, this.shotClock - dt);
       if (this.shotClock <= 0) {
-        this.announcement = 'SHOT CLOCK VIOLATION';
+        this.announcement = '공격 제한 시간 위반!';
         this.announcementTimer = 1.15;
         this.startInbound((1 - this.possession) as TeamId);
       }
@@ -275,7 +275,7 @@ export class GameEngine {
     const next = team[(current + 1) % team.length];
     if (next) {
       this.controlledId = next.id;
-      this.announcement = 'CONTROL: ' + next.profile.name.toUpperCase();
+      this.announcement = '조작 선수: ' + next.profile.name.toUpperCase();
       this.announcementTimer = 0.55;
     }
   }
@@ -314,7 +314,7 @@ export class GameEngine {
       }
       if (actor.team === 0) this.controlledId = actor.id;
       actor.box.steals += 1;
-      this.announcement = 'POCKET PICKED!';
+      this.announcement = '공을 빼앗았다!';
       this.announcementTimer = 0.85;
       playSfx('steal', 1.1);
       this.emit(carrier.x, carrier.y, 35, '#ffe36e', 8, 180);
@@ -436,7 +436,7 @@ export class GameEngine {
     this.ball.age = 0;
     this.ball.targetId = null;
     actor.box.blocks += 1;
-    this.announcement = 'REJECTED!';
+    this.announcement = '슛 블록!';
     this.announcementTimer = 0.9;
     this.cameraShake = 0.16;
     this.cameraZoomPulse = Math.max(this.cameraZoomPulse, 0.08);
@@ -465,7 +465,7 @@ export class GameEngine {
         this.onFireTeam = null;
         this.onFireTimer = 0;
       }
-      this.announcement = 'PASS INTERCEPTED!';
+      this.announcement = '패스 차단!';
       this.announcementTimer = 0.9;
       playSfx('steal', 0.9);
       this.emit(actor.x, actor.y, 28, '#ffe36e', 8, 155);
@@ -489,7 +489,7 @@ export class GameEngine {
       shootBall(this.ball, actor, hoop, true, passer);
       this.ball.vy += (Math.random() - 0.5) * 8;
       actor.cooldown = 0.95;
-      this.announcement = 'ALLEY-OOP!';
+      this.announcement = '앨리웁!';
       this.announcementTimer = 1.0;
       this.cameraShake = 0.12;
       playSfx('dunk', 0.8);
@@ -520,7 +520,7 @@ export class GameEngine {
     if (this.fireStreak[team] >= 3) {
       this.onFireTeam = team;
       this.onFireTimer = 12;
-      this.announcement = '🔥 ON FIRE! 🔥';
+      this.announcement = '🔥 불타오른다! 🔥';
       this.announcementTimer = 1.6;
       this.emit(this.ball.x, this.ball.y, 30, '#ff6c43', 28, 280);
       this.emit(this.ball.x, this.ball.y, 20, '#ffc34f', 20, 240);
@@ -529,7 +529,7 @@ export class GameEngine {
         this.onFireTeam = null;
         this.onFireTimer = 0;
       }
-      this.announcement = (value === 3 ? 'FROM DOWNTOWN! +' : (this.ball.isDunk ? 'MONSTER JAM! +' : 'BUCKET! +')) + value;
+      this.announcement = (value === 3 ? '장거리 3점슛! +' : (this.ball.isDunk ? '파워 덩크! +' : '득점! +')) + value;
       this.announcementTimer = 1.15;
     }
     this.scoreFlash = 0.42;
@@ -583,7 +583,7 @@ export class GameEngine {
     if (this.quarter === 1) {
       this.quarter = 2;
       this.timeLeft = QUARTER_SECONDS;
-      this.announcement = 'QUARTER 2 — SWITCH SIDES';
+      this.announcement = '2쿼터 시작 — 코트 교대';
       this.announcementTimer = 1.8;
       this.startInbound((1 - this.possession) as TeamId);
       return;
@@ -603,7 +603,7 @@ export class GameEngine {
       mvp: players[0],
       players
     };
-    this.announcement = this.result.winner === 'draw' ? 'FINAL — TIE GAME' : this.result.winner === 0 ? 'FINAL — YOU WIN!' : 'FINAL — CPU WINS';
+    this.announcement = this.result.winner === 'draw' ? '경기 종료 — 무승부' : this.result.winner === 0 ? '경기 종료 — 승리!' : '경기 종료 — 패배';
     this.announcementTimer = 3;
   }
 
