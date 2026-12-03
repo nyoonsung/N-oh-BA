@@ -22,7 +22,7 @@ app.innerHTML = `
       <div class="lobby-head">
         <div>
           <div class="kicker">PLAYER SELECT / 01</div>
-          <h2 class="section-title">BUILD YOUR STARTING FIVE.<br>THEN TAKE THE COURT.</h2>
+          <h2 class="section-title">BUILD YOUR STARTING THREE.<br>THEN TAKE THE COURT.</h2>
           <p class="section-copy">Choose three players from the 100-player roster. Every player has a distinct pixel silhouette, body type and skill profile.</p>
         </div>
         <div class="kicker">HOME: RED KIT &nbsp; / &nbsp; AWAY: BLUE KIT</div>
@@ -108,8 +108,11 @@ const pressed = new Set<string>();
 let lastFrame = 0;
 let accumulator = 0;
 
+const HTML_ENTITIES: Record<string, string> = {
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+};
 function escapeText(value: string): string {
-  return value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] ?? char));
+  return value.replace(/[&<>"']/g, (char) => HTML_ENTITIES[char] ?? char);
 }
 
 function drawMiniPlayer(target: HTMLCanvasElement, player: PlayerProfile, teamIndex = 0): void {
