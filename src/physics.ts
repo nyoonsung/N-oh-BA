@@ -279,7 +279,10 @@ export function stepBall(ball: Ball, actors: Actor[], dt: number): BallEvents {
       const d = distance2D(ball.x, ball.y, actor.x, actor.y);
       if (d < best) { best = d; nearest = actor; }
     }
-    if (nearest && best < 22 && ball.z < 34 && nearest.action !== 'shoot' && nearest.action !== 'dunk') {
+    const reboundReach = nearest
+      ? 16 + nearest.profile.stats.defense * 0.55 + nearest.profile.appearance.heightScale * 2
+      : 16;
+    if (nearest && best < reboundReach && ball.z < 34 && nearest.action !== 'shoot' && nearest.action !== 'dunk') {
       events.caught = nearest;
     }
   }
