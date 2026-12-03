@@ -285,6 +285,56 @@ function drawMiniPlayer(target: HTMLCanvasElement, player: PlayerProfile, teamIn
   }
   ctx.restore();
 
+function refreshPlayerEditor(): void {
+  const player = editingPlayer;
+  if (!player) return;
+  editorPlayerName.textContent = localizePlayerName(player.name);
+  editorPlayerMeta.textContent = '#' + player.number + ' · ' + player.position;
+  editorNumber.value = String(player.number);
+  editorPosition.value = player.position;
+  editorHeight.value = String(player.appearance.heightScale);
+  editorHeightValue.textContent = Math.round(player.appearance.heightScale * 100) + '%';
+  editorHairStyle.value = player.appearance.hairStyle;
+  editorBeard.value = player.appearance.beardStyle;
+  drawMiniPlayer(editorPreview, player, 0);
+
+  editorStats.innerHTML = [
+    ['민첩', player.stats.speed],
+    ['3점슛', player.stats.threePoint],
+    ['덩크', player.stats.dunk],
+    ['수비', player.stats.defense]
+  ].map(([label, value]) => `
+    <div class="editor-stat"><span>${label}</span><div><i style="width:${Number(value) * 10}%"></i></div><b>${value}/10</b></div>
+  `).join('');
+
+  document.querySelectorAll<HTMLButtonElement>('[data-skin-tone]').forEach((button) => {
+    button.classList.toggle('active', button.dataset.skinTone === player.appearance.skinTone);
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-hair-color]').forEach((button) => {
+    button.classList.toggle('active', button.dataset.hairColor === player.appearance.hairColor);
+  });
+  const selected = selectedPlayers.some((entry) => entry.id === player.id);
+  editorPickButton.textContent = selected ? '라인업에서 제외' : '라인업에 추가';
+  editorPickButton.disabled = !selected && selectedPlayers.length >= 3;
+  editorHint.textContent = selected
+    ? '현재 홈팀 라인업에 포함된 선수입니다.'
+    : selectedPlayers.length >= 3
+      ? '라인업은 최대 3명입니다. 먼저 한 명을 제외하세요.'
+      : '외형을 조정한 뒤 라인업에 추가하세요.';
+}
+
+function openPlayerEditor(player: PlayerProfile): void {
+  editingPlayer = player;
+  refreshPlayerEditor();
+  playerEditor.hidden = false;
+}
+
+function closePlayerEditor(): void {
+  playerEditor.hidden = true;
+  editingPlayer = null;
+  renderLobby();
+}
+
 function renderRoster(): void {
   const visible = activePosition === 'ALL' ? PLAYERS : PLAYERS.filter((player) => player.position === activePosition);
   rosterCount.textContent = visible.length.toString().padStart(3, '0') + '명';
@@ -347,6 +397,74 @@ function renderLobby(): void {
     ? '선발 구성 완료! 경기 시작 준비 끝!'
     : '선수를 ' + (3 - selectedPlayers.length) + '명 더 선택해 주세요.';
 }
+
+const skinSwatchColors: Record<SkinTone, string> = {
+  light: '#f5d0b1', tan: '#e0ac69', medium: '#c68b59', brown: '#8d5524', dark: '#523218'
+};
+document.querySelectorAll<HTMLButtonElement>('[data-skin-tone]').forEach((button) => {
+  const tone = button.dataset.skinTone as SkinTone;
+  button.style.backgroundColor = skinSwatchColors[tone];
+  button.addEventListener('click', () => {
+    if (!editingPlayer) return;
+    editingPlayer.appearance.skinTone = tone;
+    refreshPlayerEditor();
+  });
+});
+document.querySelectorAll<HTMLButtonElement>('[data-hair-color]').forEach((button) => {
+  button.style.backgroundColor = button.dataset.hairColor ?? '#201e26';
+  button.addEventListener('click', () => {
+    if (!editingPlayer || !button.dataset.hairColor) return;
+    editingPlayer.appearance.hairColor = button.dataset.hairColor;
+    refreshPlayerEditor();
+  });
+});
+editorNumber.addEventListener('change', () => {
+  if (!editingPlayer) return;
+  const parsed = Number.parseInt(editorNumber.value, 10);
+  if (!Number.isFinite(parsed)) return;
+  editingPlayer.number = Math.max(0, Math.min(99, parsed));
+  refreshPlayerEditor();
+  renderLobby();
+  refreshPlayerEditor();
+});
+editorPosition.addEventListener('change', () => {
+  if (!editingPlayer) return;
+  editingPlayer.position = editorPosition.value as Position;
+  refreshPlayerEditor();
+  renderLobby();
+  refreshPlayerEditor();
+});
+editorHeight.addEventListener('input', () => {
+  if (!editingPlayer) return;
+  editingPlayer.appearance.heightScale = Number(editorHeight.value);
+  refreshPlayerEditor();
+});
+editorHairStyle.addEventListener('change', () => {
+  if (!editingPlayer) return;
+  editingPlayer.appearance.hairStyle = editorHairStyle.value as HairStyle;
+  refreshPlayerEditor();
+});
+editorBeard.addEventListener('change', () => {
+  if (!editingPlayer) return;
+  editingPlayer.appearance.beardStyle = editorBeard.value as BeardStyle;
+  refreshPlayerEditor();
+});
+editorPickButton.addEventListener('click', () => {
+  if (!editingPlayer) return;
+  const existing = selectedPlayers.findIndex((entry) => entry.id === editingPlayer!.id);
+  if (existing >= 0) selectedPlayers.splice(existing, 1);
+  else if (selectedPlayers.length < 3) selectedPlayers.push(editingPlayer);
+  else {
+    editorHint.textContent = '라인업은 최대 3명입니다. 먼저 한 명을 제외하세요.';
+    return;
+  }
+  renderLobby();
+  refreshPlayerEditor();
+});
+editorCloseButton.addEventListener('click', closePlayerEditor);
+playerEditor.addEventListener('click', (event) => {
+  if (event.target === playerEditor) closePlayerEditor();
+});
 
 function randomSelection(source: PlayerProfile[], count: number, exclude: Set<string> = new Set()): PlayerProfile[] {
   const pool = source.filter((player) => !exclude.has(player.id));
