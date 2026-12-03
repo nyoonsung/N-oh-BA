@@ -234,8 +234,10 @@ export function stepBall(ball: Ball, actors: Actor[], dt: number): BallEvents {
         ball.vz = Math.abs(ball.vz) * 0.52 + 85;
       }
     }
-    const backboardX = hoop.x + (hoop.x > WORLD_WIDTH / 2 ? 1 : -1) * 31;
-    if ((previousX - backboardX) * (ball.x - backboardX) <= 0 && Math.abs(ball.y - hoop.y) < 47 && ball.z > 75 && ball.z < 166) {
+    const boardDirection = hoop.x > WORLD_WIDTH / 2 ? 1 : -1;
+    const backboardX = hoop.x + boardDirection * 31;
+    const crossedBackboard = (previousX - backboardX) * (ball.x - backboardX) <= 0;
+    if (ball.vx * boardDirection > 0 && crossedBackboard && Math.abs(ball.y - hoop.y) < 47 && ball.z > 75 && ball.z < 166) {
       events.board = true;
       ball.vx *= -0.54;
       ball.vz = Math.max(90, Math.abs(ball.vz) * 0.28);
