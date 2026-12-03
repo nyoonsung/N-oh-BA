@@ -825,29 +825,73 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
 }
 
 function drawBall(ctx: CanvasRenderingContext2D, ball: NonNullable<GameEngine['ball']>, time: number, game: GameEngine): void {
+  const depth = depthFactor(ball.y);
+  const scale = 0.82 + depth * 0.28;
   const x = worldX(ball.x, ball.y);
   const y = worldY(ball.y, ball.z);
-  const bounce = ball.mode === 'held' ? Math.sin(time * 11) * 1.5 : 0;
-  rect(ctx, x - 5, y - 5 + bounce, 10, 10, '#f18a35');
-  rect(ctx, x - 4, y - 4 + bounce, 8, 2, '#ffb35b');
-  rect(ctx, x - 3, y - 3 + bounce, 2, 1, '#ffd08a');
-  rect(ctx, x - 1, y - 5 + bounce, 2, 10, '#653728');
-  rect(ctx, x - 5, y - 1 + bounce, 10, 2, '#653728');
-  rect(ctx, x + 3, y - 3 + bounce, 2, 2, '#d76b2c');
-  rect(ctx, x + 1, y + 2 + bounce, 2, 1, '#b9572b');
-  rect(ctx, x - 3, y + 3 + bounce, 1, 1, '#ffd08a');
+  const radius = 8.5 * scale;
+  const diameter = radius * 2;
+  const bounce = ball.mode === 'held' ? Math.sin(time * 11) * 1.5 * scale : 0;
+  const drawY = y + bounce;
+
+  // A shaded, larger basketball with bright grain and curved seam detail.
+  ctx.save();
+  ctx.fillStyle = 'rgba(37,21,16,0.26)';
+  ctx.beginPath();
+  ctx.ellipse(x + 1 * scale, drawY + radius * 0.7, radius * 0.8, radius * 0.27, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#b9572b';
+  ctx.beginPath();
+  ctx.arc(x, drawY, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ed7b2e';
+  ctx.beginPath();
+  ctx.arc(x - radius * 0.12, drawY - radius * 0.12, radius * 0.87, -Math.PI * 0.2, Math.PI * 1.55);
+  ctx.fill();
+  ctx.fillStyle = '#ffbd62';
+  ctx.beginPath();
+  ctx.ellipse(x - radius * 0.3, drawY - radius * 0.45, radius * 0.38, radius * 0.17, -0.35, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#623526';
+  ctx.lineWidth = 1.35 * scale;
+  ctx.beginPath();
+  ctx.moveTo(x - radius * 0.94, drawY - radius * 0.08);
+  ctx.bezierCurveTo(x - radius * 0.24, drawY - radius * 0.42, x + radius * 0.26, drawY + radius * 0.42, x + radius * 0.94, drawY + radius * 0.08);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x - radius * 0.08, drawY - radius * 0.98);
+  ctx.bezierCurveTo(x - radius * 0.48, drawY - radius * 0.25, x + radius * 0.48, drawY + radius * 0.25, x + radius * 0.08, drawY + radius * 0.98);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x - radius * 0.68, drawY + radius * 0.68);
+  ctx.lineTo(x - radius * 0.36, drawY + radius * 0.36);
+  ctx.moveTo(x + radius * 0.68, drawY - radius * 0.68);
+  ctx.lineTo(x + radius * 0.36, drawY - radius * 0.36);
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(255,228,178,0.28)';
+  for (let grain = 0; grain < 6; grain += 1) {
+    const gx = x - radius * 0.54 + (grain % 3) * radius * 0.42;
+    const gy = drawY - radius * 0.12 + Math.floor(grain / 3) * radius * 0.36;
+    rect(ctx, gx, gy, 1 * scale, 1 * scale, 'rgba(255,228,178,0.30)');
+  }
+  ctx.restore();
+
   const owner = ball.ownerId ? game.actors.find((actor) => actor.id === ball.ownerId) : undefined;
   if (owner && game.onFireTeam === owner.team) {
     const flicker = Math.sin(time * 26) > 0;
-    rect(ctx, x - 9, y + 3, 3, flicker ? 5 : 3, '#ff7542');
-    rect(ctx, x + 6, y - 6, 3, flicker ? 5 : 3, '#ffd45b');
-    rect(ctx, x - 2, y - 9, 3, 3, '#ff9b43');
+    rect(ctx, x - radius - 4 * scale, drawY + radius * 0.45, 3 * scale, flicker ? 6 * scale : 4 * scale, '#ff7542');
+    rect(ctx, x + radius + 1 * scale, drawY - radius * 0.7, 3 * scale, flicker ? 6 * scale : 4 * scale, '#ffd45b');
+    rect(ctx, x - 2 * scale, drawY - radius - 4 * scale, 3 * scale, 3 * scale, '#ff9b43');
   }
   if (ball.mode === 'shot' && ball.age < 0.75) {
-    rect(ctx, x - 8, y + 4, 2, 2, 'rgba(255,220,139,0.8)');
-    rect(ctx, x - 11, y + 7, 2, 2, 'rgba(255,220,139,0.45)');
+    rect(ctx, x - radius * 1.35, drawY + radius * 0.75, 2 * scale, 2 * scale, 'rgba(255,220,139,0.8)');
+    rect(ctx, x - radius * 1.7, drawY + radius * 1.05, 2 * scale, 2 * scale, 'rgba(255,220,139,0.45)');
   }
 }
+
 
 function drawParticles(ctx: CanvasRenderingContext2D, particles: Particle[]): void {
   for (const particle of particles) {
