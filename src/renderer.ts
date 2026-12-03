@@ -3,7 +3,7 @@ import type { GameEngine, Particle } from './game';
 import type { Actor } from './physics';
 import { localizePlayerName } from './localization';
 import { getShotMeterZones, getShotTiming } from './shot-meter';
-import { drawPlayerSprite, type PlayerSpriteView } from './player-sprite';
+import { drawPlayerSprite, choosePlayerView } from './player-sprite';
 
 const CROWD_COLORS = ['#f05a66', '#e9c46a', '#62b8b0', '#668fe1', '#d7dbe5', '#d987bd', '#f4efe0'];
 const spectators = Array.from({ length: 175 }, (_, index) => ({
@@ -439,13 +439,8 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   const ground = worldY(actor.y, actor.z);
   const height = 76 * actor.profile.appearance.heightScale * (0.60 + depth * 0.35);
 
-  // Pick a matching turnaround view from the player's movement direction.
-  let view: PlayerSpriteView = 'front';
-  if (Math.abs(actor.vx) > 18 && Math.abs(actor.vx) > Math.abs(actor.vy) * 1.1) {
-    view = actor.vx < 0 ? 'side-left' : 'side-right';
-  } else if (actor.vy < -22) {
-    view = 'back';
-  }
+  // Turn the same player model toward movement; the turnaround is used only in-game.
+  const view = choosePlayerView(actor.vx, actor.vy, actor.facing);
 
   drawPlayerSprite(ctx, actor.profile, {
     centerX: x,
