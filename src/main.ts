@@ -269,10 +269,16 @@ function renderLobby(): void {
 
 function randomSelection(source: PlayerProfile[], count: number, exclude: Set<string> = new Set()): PlayerProfile[] {
   const pool = source.filter((player) => !exclude.has(player.id));
-  const shuffled = [...pool].sort(() => Math.random() - 0.5);
+  const shuffled = [...pool];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
   const result: PlayerProfile[] = [];
-  for (const position of ['PG', 'SG', 'SF', 'PF', 'C'] as Position[]) {
-    const candidate = shuffled.find((player) => player.position === position && !result.some((item) => item.id === player.id));
+  const balancedPositions: Position[] = ['PG', 'SF', 'C'];
+  for (const position of balancedPositions) {
+    const candidates = shuffled.filter((player) => player.position === position && !result.some((item) => item.id === player.id));
+    const candidate = candidates[0];
     if (candidate && result.length < count) result.push(candidate);
   }
   for (const candidate of shuffled) {
