@@ -2,7 +2,7 @@ import './style.css';
 import { FIXED_DT } from './constants';
 import { PLAYERS, type PlayerProfile, type Position } from './players';
 import { localizePlayerName } from './localization';
-import { drawPlayerSprite, drawPlayerTurnaround } from './player-sprite';
+import { drawPlayerSprite } from './player-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
 import { renderGame } from './renderer';
 import { unlockAudio } from './audio';
@@ -58,14 +58,7 @@ app.innerHTML = `
                 <p class="focus-hint" id="focus-hint">선수를 선택해 선발 라인업에 추가하세요.</p>
               </div>
             </div>
-                      <div class="focus-turnaround">
-              <div class="focus-turnaround-heading">
-                <strong>4방향 선수 스프라이트</strong>
-                <span>정면 · 좌측면 · 우측면 · 후면</span>
-              </div>
-              <canvas id="focus-player-turnaround" width="320" height="116"></canvas>
-            </div>
-          </aside>
+                    </aside>
 
           <section class="player-roster-panel">
             <div class="roster-main-heading">
@@ -154,7 +147,6 @@ const startButton = document.querySelector<HTMLButtonElement>('#start-btn')!;
 const randomButton = document.querySelector<HTMLButtonElement>('#random-btn')!;
 const resultOverlay = document.querySelector<HTMLDivElement>('#result-overlay')!;
 const focusPlayerCanvas = document.querySelector<HTMLCanvasElement>('#focus-player-canvas')!;
-const focusPlayerTurnaround = document.querySelector<HTMLCanvasElement>('#focus-player-turnaround')!;
 const focusPlayerName = document.querySelector<HTMLElement>('#focus-player-name')!;
 const focusPositionTag = document.querySelector<HTMLElement>('#focus-position-tag')!;
 const focusNumberChip = document.querySelector<HTMLElement>('#focus-number-chip')!;
@@ -229,8 +221,6 @@ function renderFocusedPlayer(): void {
       carryBall: true
     });
   }
-  const turnaroundContext = focusPlayerTurnaround.getContext('2d');
-  if (turnaroundContext) drawPlayerTurnaround(turnaroundContext, player, 0);
   focusPlayerName.textContent = localizePlayerName(player.name);
   focusPositionTag.textContent = player.position + ' · ' + ({
     PG: '포인트 가드', SG: '슈팅 가드', SF: '스몰 포워드', PF: '파워 포워드', C: '센터'
