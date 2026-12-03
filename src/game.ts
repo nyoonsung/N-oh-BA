@@ -128,7 +128,11 @@ export class GameEngine {
     this.cameraShake = Math.max(0, this.cameraShake - dt);
     if (this.onFireTeam !== null) {
       this.onFireTimer = Math.max(0, this.onFireTimer - dt);
-      if (this.onFireTimer === 0) this.onFireTeam = null;
+      if (this.onFireTimer === 0) {
+        const expiredTeam = this.onFireTeam;
+        this.onFireTeam = null;
+        if (expiredTeam !== null) this.fireStreak[expiredTeam] = 0;
+      }
     }
     this.updateParticles(dt);
 
@@ -348,7 +352,7 @@ export class GameEngine {
         y: hoop.y + (Math.random() < 0.5 ? -1 : 1) * (RIM_MISS_MARGIN + Math.random() * 38),
         x: hoop.x + (Math.random() - 0.5) * 22
       };
-      shootBall(this.ball, actor, shotTarget, dunk);
+      shootBall(this.ball, actor, shotTarget, dunk, null, isThree ? 3 : 2);
       if (!madeAim) this.ball.vx += (Math.random() - 0.5) * 12;
       if (this.ball.shotValue === 3 && isThree) this.ball.shotValue = 3;
       this.lastShotTeam = actor.team;
