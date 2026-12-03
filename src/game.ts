@@ -1,4 +1,4 @@
-import { HOOPS, QUARTER_SECONDS, SHOT_CLOCK_SECONDS, WORLD_HEIGHT, WORLD_WIDTH, clamp, distance2D, type TeamId } from './constants';
+import { HOOPS, QUARTER_SECONDS, RIM_RADIUS, SHOT_CLOCK_SECONDS, WORLD_HEIGHT, WORLD_WIDTH, clamp, distance2D, type TeamId } from './constants';
 import type { PlayerProfile } from './players';
 import { goalXForTeam, getAIIntent, choosePassTarget } from './ai';
 import {
@@ -38,6 +38,8 @@ export interface MatchResult {
   mvp: PlayerResult;
   players: PlayerResult[];
 }
+
+const RIM_MISS_MARGIN = RIM_RADIUS + 14;
 
 const EMPTY_INPUT: GameInput = {
   moveX: 0, moveY: 0, turbo: false, passPressed: false, shootPressed: false, switchPressed: false
@@ -283,7 +285,8 @@ export class GameEngine {
     }
     const carrier = this.actors.find((candidate) => candidate.hasBall && candidate.team !== actor.team);
     if (!carrier || distance2D(actor.x, actor.y, carrier.x, carrier.y) > 62) return;
-    const chance = 0.17 + actor.profile.stats.defense * 0.038 - carrier.profile.stats.speed * 0.006 + (this.onFireTeam === actor.team ? 0.08 : 0);
+    const defenseRating = Math.min(10, actor.profile.stats.defense + (this.onFireTeam === actor.team ? 2 : 0));
+    const chance = 0.17 + defenseRating * 0.038 - carrier.profile.stats.speed * 0.006;
     actor.cooldown = 0.72;
     if (Math.random() < chance) {
       releaseOwner(this.ball, this.actors);
@@ -311,7 +314,7 @@ export class GameEngine {
       if (ballDistance < 138) {
         actor.z = 1; actor.vz = 430; actor.action = 'block'; actor.actionTimer = 0.38;
         actor.cooldown = 0.62;
-        if (ballDistance < 78 && Math.random() < 0.27 + actor.profile.stats.defense * 0.045) this.blockShot(actor);
+        if (ballDistance < 78 && Math.random() < 0.27 + Math.min(10, actor.profile.stats.defense + (this.onFireTeam === actor.team ? 2 : 0)) * 0.045) this.blockShot(actor);
         return;
       }
     }
@@ -321,24 +324,26 @@ export class GameEngine {
       const dunk = basketDistance < 128 && actor.profile.stats.dunk >= 6;
       const defenders = this.actors.filter((candidate) => candidate.team !== actor.team);
       const contest = defenders.reduce((nearest, defender) => Math.min(nearest, distance2D(actor.x, actor.y, defender.x, defender.y)), 999);
+      const fireBonus = this.onFireTeam === actor.team ? 2 : 0;
+      const dunkRating = Math.min(10, actor.profile.stats.dunk + fireBonus);
+      const threeRating = Math.min(10, actor.profile.stats.threePoint + fireBonus);
       const isThree = basketDistance > 390;
       let chance = dunk
-        ? 0.73 + actor.profile.stats.dunk * 0.025
-        : 0.24 + actor.profile.stats.threePoint * 0.045 - Math.max(0, basketDistance - 250) * 0.00055;
+        ? 0.73 + dunkRating * 0.025
+        : 0.24 + threeRating * 0.045 - Math.max(0, basketDistance - 250) * 0.00055;
       chance += (actor.stamina - 65) * 0.001;
       if (contest < 90) chance -= (90 - contest) * 0.0027;
       if (this.onFireTeam === actor.team) chance += 0.10;
       chance = clamp(chance, 0.12, dunk ? 0.94 : 0.82);
       const madeAim = Math.random() < chance;
       const previousPossession = this.possession;
-      shootBall(this.ball, actor, hoop, dunk);
-      if (!madeAim) {
-        const miss = 27 + Math.random() * 46;
-        this.ball.vy += (actor.y < hoop.y ? -1 : 1) * miss / (dunk ? 0.5 : 0.95);
-        this.ball.vx *= 0.97;
-      } else {
-        this.ball.vy += (Math.random() - 0.5) * 15;
-      }
+      const shotTarget = madeAim ? hoop : {
+        ...hoop,
+        y: hoop.y + (Math.random() < 0.5 ? -1 : 1) * (RIM_MISS_MARGIN + Math.random() * 38),
+        x: hoop.x + (Math.random() - 0.5) * 22
+      };
+      shootBall(this.ball, actor, shotTarget, dunk);
+      if (!madeAim) this.ball.vx += (Math.random() - 0.5) * 12;
       if (this.ball.shotValue === 3 && isThree) this.ball.shotValue = 3;
       this.lastShotTeam = actor.team;
       actor.cooldown = dunk ? 1.0 : 0.82;
@@ -365,7 +370,7 @@ export class GameEngine {
     if (distance < 115) {
       actor.z = 1; actor.vz = 390; actor.action = 'block'; actor.actionTimer = 0.35;
       actor.cooldown = 0.65;
-      if (this.ball.mode === 'shot' && distance2D(actor.x, actor.y, this.ball.x, this.ball.y) < 90 && Math.random() < 0.52) this.blockShot(actor);
+      if (this.ball.mode === 'shot' && distance2D(actor.x, actor.y, this.ball.x, this.ball.y) < 90 && Math.random() < 0.52 + (this.onFireTeam === actor.team ? 0.08 : 0)) this.blockShot(actor);
     }
   }
 
@@ -416,19 +421,35 @@ export class GameEngine {
 
   private handleCatch(actor: Actor, previousMode: string): void {
     if (!this.ball) return;
-    if (previousMode === 'shot' || (this.ball.mode === 'loose' && this.lastShotTeam !== null)) {
-      if (this.lastShotTeam !== null && actor.team === this.lastShotTeam) actor.box.rebounds += 1;
-      else actor.box.rebounds += 1;
-      this.shotClock = 14;
-      this.lastShotTeam = null;
-    }
-    const wasAlleyOop = this.ball.isAlleyOop && previousMode === 'pass';
+    const previousTouchTeam = this.ball.lastTouchTeam;
     const passer = this.ball.passerId;
-    if (passer) this.assistLinks[actor.id] = { passerId: passer, time: this.gameTime };
+    const wasPassToTarget = previousMode === 'pass' && this.ball.targetId === actor.id;
+    const wasAlleyOop = this.ball.isAlleyOop && wasPassToTarget;
+    const wasShotRebound = previousMode === 'shot' || (previousMode === 'loose' && this.lastShotTeam !== null);
+
+    if (wasShotRebound) {
+      actor.box.rebounds += 1;
+      this.shotClock = this.lastShotTeam === actor.team ? 14 : SHOT_CLOCK_SECONDS;
+      this.lastShotTeam = null;
+    } else if (previousMode === 'pass' && actor.team !== previousTouchTeam) {
+      actor.box.steals += 1;
+      this.shotClock = SHOT_CLOCK_SECONDS;
+      this.fireStreak[previousTouchTeam] = 0;
+      if (this.onFireTeam === previousTouchTeam) this.onFireTeam = null;
+      this.announcement = 'PASS INTERCEPTED!';
+      this.announcementTimer = 0.9;
+      playSfx('steal', 0.9);
+      this.emit(actor.x, actor.y, 28, '#ffe36e', 8, 155);
+    } else if (previousMode === 'loose' && actor.team !== this.possession) {
+      this.shotClock = SHOT_CLOCK_SECONDS;
+    }
+
+    if (passer && wasPassToTarget && !wasAlleyOop) {
+      this.assistLinks[actor.id] = { passerId: passer, time: this.gameTime };
+    }
     attachBall(this.ball, actor);
     this.possession = actor.team;
     this.ball.lastTouchTeam = actor.team;
-    this.shotClock = Math.max(this.shotClock, 14);
     if (wasAlleyOop) {
       const hoop = goalXForTeam(actor.team, this.quarter) < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
       actor.action = 'dunk';
