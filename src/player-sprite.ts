@@ -201,14 +201,14 @@ export function drawPlayerSprite(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const numberY = view === 'back' ? 55 : 52;
-  if (view !== 'side-left' && view !== 'side-right') {
+  if (view === 'front') {
     p(25, numberY - 6, 14, 14, team.dark);
     ctx.lineWidth = 2;
     ctx.strokeStyle = team.dark;
     ctx.strokeText(String(player.number), left + 32 * scaleX, top + (numberY + 0.2) * scaleY);
     ctx.fillStyle = team.trim;
     ctx.fillText(String(player.number), left + 32 * scaleX, top + numberY * scaleY, 15 * scaleX);
-  } else {
+  } else if (isSide) {
     p(30, 49, 12, 9, team.dark);
     ctx.fillStyle = team.trim;
     ctx.font = '900 8px monospace';
