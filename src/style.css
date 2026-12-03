@@ -176,3 +176,65 @@ button:focus-visible { outline: 3px solid #ffe07b; outline-offset: 3px; }
 
 .player-rating-labels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-top: 6px; color: #8596b0; text-align: center; font: 7px monospace; }
 .player-rating { margin-top: 3px; }
+
+.touch-controls { display: none; }
+@media (max-width: 760px), (pointer: coarse) {
+  .touch-controls {
+    max-width: 1120px;
+    margin: 10px auto 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px;
+    background: rgba(17, 25, 41, .9);
+    border: 1px solid rgba(231, 200, 121, .3);
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  .touch-dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 42px);
+    grid-template-rows: repeat(2, 39px);
+    gap: 4px;
+  }
+  .touch-key {
+    border: 1px solid #65748d;
+    background: linear-gradient(180deg, #34435e, #202d44);
+    color: #fff0d2;
+    min-height: 38px;
+    padding: 6px;
+    font: 900 10px monospace;
+    box-shadow: 0 3px 0 #0b1120;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .touch-key.pressed {
+    transform: translateY(2px);
+    background: #d9b85f;
+    color: #1a2438;
+    box-shadow: 0 1px 0 #0b1120;
+  }
+  .touch-key.up { grid-column: 2; grid-row: 1; }
+  .touch-key.left { grid-column: 1; grid-row: 2; }
+  .touch-key.down { grid-column: 2; grid-row: 2; }
+  .touch-key.right { grid-column: 3; grid-row: 2; }
+  .touch-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(76px, 1fr));
+    gap: 7px;
+    flex: 1;
+    max-width: 260px;
+  }
+  .touch-key.turbo { background: #66502f; border-color: #d0a65f; }
+  .touch-key.pass { background: #294f70; }
+  .touch-key.shoot { background: #793d48; border-color: #d97975; }
+  .touch-key.switch { background: #34445e; }
+  .controls-bar { font-size: 8px; gap: 6px 9px; }
+}
+@media (max-width: 390px) {
+  .touch-dpad { grid-template-columns: repeat(3, 34px); grid-template-rows: repeat(2, 34px); }
+  .touch-actions { grid-template-columns: repeat(2, minmax(68px, 1fr)); gap: 5px; }
+  .touch-key { font-size: 8px; min-height: 34px; padding: 4px; }
+}
