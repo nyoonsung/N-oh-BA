@@ -1,6 +1,7 @@
 import './style.css';
 import { FIXED_DT, SKIN_COLORS, TEAM_COLORS } from './constants';
 import { PLAYERS, type PlayerProfile, type Position } from './players';
+import { localizePlayerName } from './localization';
 import { GameEngine, type GameInput, type MatchResult } from './game';
 import { renderGame } from './renderer';
 import { unlockAudio } from './audio';
@@ -238,7 +239,7 @@ function renderRoster(): void {
       <button class="player-card ${selected ? 'selected' : ''}" data-player-id="${player.id}" type="button" aria-pressed="${selected}">
         <canvas width="48" height="56" data-card-player="${player.id}"></canvas>
         <span class="player-card-info">
-          <span class="player-name">${escapeText(player.name)}</span>
+          <span class="player-name">${escapeText(localizePlayerName(player.name))}</span>
           <span class="player-meta">#${player.number} <b>${player.position}</b></span>
           <span class="player-rating-labels"><i>민첩</i><i>3점</i><i>덩크</i><i>수비</i></span>
           <span class="player-rating">${stats.map((stat) => `<span class="rating-track"><i style="width:${stat * 10}%"></i></span>`).join('')}</span>
@@ -273,8 +274,8 @@ function renderLineup(): void {
     return `
       <div class="lineup-card">
         <canvas width="48" height="56" data-lineup-player="${player.id}"></canvas>
-        <div><div class="lineup-name">${escapeText(player.name)}</div><div class="lineup-detail">#${player.number} / ${player.position}</div></div>
-        <button class="remove-pick" type="button" data-remove-player="${player.id}" aria-label="${escapeText(player.name)} 선수 제외">×</button>
+        <div><div class="lineup-name">${escapeText(localizePlayerName(player.name))}</div><div class="lineup-detail">#${player.number} / ${player.position}</div></div>
+        <button class="remove-pick" type="button" data-remove-player="${player.id}" aria-label="${escapeText(localizePlayerName(player.name))} 선수 제외">×</button>
       </div>`;
   }).join('');
   lineupList.querySelectorAll<HTMLCanvasElement>('canvas[data-lineup-player]').forEach((portrait) => {
@@ -350,7 +351,7 @@ function renderResult(result: MatchResult): void {
   const winnerText = result.winner === 'draw' ? '무승부' : result.winner === 0 ? '승리했습니다!' : '원정팀이 승리했습니다!';
   const rows = result.players.map((player) => `
     <tr class="${player.team === 0 ? 'user-team' : 'cpu-team'}">
-      <td>${formatTeam(player.team)} · #${player.number} ${escapeText(player.name)}</td>
+      <td>${formatTeam(player.team)} · #${player.number} ${escapeText(localizePlayerName(player.name))}</td>
       <td>${player.box.points}</td><td>${player.box.rebounds}</td><td>${player.box.assists}</td><td>${player.box.steals}</td><td>${player.box.blocks}</td>
     </tr>`).join('');
   resultOverlay.innerHTML = `
@@ -362,7 +363,7 @@ function renderResult(result: MatchResult): void {
       <h2 class="result-winner">${winnerText}</h2>
       <div class="mvp-box">
         <div class="mvp-star">★</div>
-        <div><strong>오늘의 MVP — ${escapeText(result.mvp.name)}</strong><small>#${result.mvp.number} ${result.mvp.position} &nbsp;·&nbsp; 득점 ${result.mvp.box.points} / 리바운드 ${result.mvp.box.rebounds} / 어시스트 ${result.mvp.box.assists} / 블록 ${result.mvp.box.blocks}</small></div>
+        <div><strong>오늘의 MVP — ${escapeText(localizePlayerName(result.mvp.name))}</strong><small>#${result.mvp.number} ${result.mvp.position} &nbsp;·&nbsp; 득점 ${result.mvp.box.points} / 리바운드 ${result.mvp.box.rebounds} / 어시스트 ${result.mvp.box.assists} / 블록 ${result.mvp.box.blocks}</small></div>
       </div>
       <div class="stats-wrap">
         <table class="stats-table">
