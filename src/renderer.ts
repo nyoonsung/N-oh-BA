@@ -49,7 +49,7 @@ function drawCrowd(ctx: CanvasRenderingContext2D, time: number): void {
   ctx.fillText('FULL COURT  •  ARCADE LEAGUE', VIEW_WIDTH / 2, 24);
 }
 
-function drawCourt(ctx: CanvasRenderingContext2D): void {
+function drawCourt(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   ctx.beginPath();
   ctx.moveTo(48, 143);
   ctx.lineTo(912, 143);
@@ -135,7 +135,8 @@ function drawCourt(ctx: CanvasRenderingContext2D): void {
     for (let i = -2; i <= 2; i += 1) {
       ctx.beginPath();
       ctx.moveTo(sx + i * 5, sy + 1);
-      ctx.lineTo(sx + i * 3, sy + 20);
+      const netSnap = game.scoreFlash > 0 ? Math.sin(game.gameTime * 42 + i * 1.7) * game.scoreFlash * 13 : 0;
+      ctx.lineTo(sx + i * 3 + netSnap * 0.22, sy + 20 + netSnap);
       ctx.stroke();
     }
   }
@@ -389,7 +390,15 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
     ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
   }
   drawCrowd(ctx, game.gameTime);
-  drawCourt(ctx);
+  drawCourt(ctx, game);
+
+  ctx.save();
+  const zoom = 1 + game.cameraZoomPulse;
+  if (zoom > 1.001) {
+    ctx.translate(VIEW_WIDTH / 2, VIEW_HEIGHT / 2);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-VIEW_WIDTH / 2, -VIEW_HEIGHT / 2);
+  }
 
   for (const actor of game.actors) drawShadow(ctx, actor);
 
@@ -402,6 +411,7 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
   for (const drawable of drawables) drawable.draw();
 
   drawParticles(ctx, game.particles);
+  ctx.restore();
   drawScoreboard(ctx, game);
 
   if (game.announcementTimer > 0 && game.announcement) {
