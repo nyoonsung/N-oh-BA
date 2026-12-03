@@ -221,7 +221,6 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
     rect(ctx, x + bodyW - 3, ground - 1, 4, 8, '#ffd34f');
   }
 
-  const legColor = '#e0ac69';
   const shortsH = height * 0.21;
   rect(ctx, x - bodyW * 0.6 - stride * 0.25, hipY, bodyW * 0.48, height * 0.27, skin);
   rect(ctx, x + bodyW * 0.13 + stride * 0.25, hipY, bodyW * 0.48, height * 0.27, skin);
@@ -243,14 +242,21 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
 
   const armY = torsoTop + 4 * scale;
   const armLen = height * 0.29;
-  const armOffset = actor.action === 'shoot' || actor.action === 'dunk' ? 6 * scale : 0;
-  rect(ctx, x - bodyW * 1.08, armY + armOffset, bodyW * 0.38, armLen, app.accessories.armSleeve ? team.dark : skin);
-  rect(ctx, x + bodyW * 0.7, armY - armOffset, bodyW * 0.38, armLen, app.accessories.armSleeve ? team.dark : skin);
-  rect(ctx, x - bodyW * 1.08, armY + armLen + armOffset - 2, bodyW * 0.4, 5 * scale, skin);
-  rect(ctx, x + bodyW * 0.7, armY + armLen - armOffset - 2, bodyW * 0.4, 5 * scale, skin);
+  const raisingBoth = actor.action === 'dunk' || actor.action === 'block' || actor.action === 'jump';
+  const shooting = actor.action === 'shoot';
+  const passing = actor.action === 'pass';
+  const runSwing = running ? Math.sin(actor.animTime * 14) * 4 * scale : 0;
+  const leftRaise = raisingBoth ? -8 * scale : shooting ? 0 : passing ? -2 * scale : runSwing;
+  const rightRaise = raisingBoth ? -8 * scale : shooting ? -10 * scale : passing ? -5 * scale : -runSwing;
+  const leftColor = app.accessories.armSleeve ? team.dark : skin;
+  const rightColor = app.accessories.armSleeve ? team.dark : skin;
+  rect(ctx, x - bodyW * 1.08, armY + leftRaise, bodyW * 0.38, armLen, leftColor);
+  rect(ctx, x + bodyW * 0.7, armY + rightRaise, bodyW * 0.38, armLen, rightColor);
+  rect(ctx, x - bodyW * 1.08, armY + armLen + leftRaise - 2, bodyW * 0.4, 5 * scale, skin);
+  rect(ctx, x + bodyW * 0.7, armY + armLen + rightRaise - 2, bodyW * 0.4, 5 * scale, skin);
   if (app.accessories.armSleeve) {
-    rect(ctx, x - bodyW * 1.11, armY + armLen * 0.22, bodyW * 0.44, armLen * 0.55, '#f3eee6');
-    rect(ctx, x + bodyW * 0.67, armY + armLen * 0.22, bodyW * 0.44, armLen * 0.55, '#f3eee6');
+    rect(ctx, x - bodyW * 1.11, armY + armLen * 0.22 + leftRaise, bodyW * 0.44, armLen * 0.55, '#f3eee6');
+    rect(ctx, x + bodyW * 0.67, armY + armLen * 0.22 + rightRaise, bodyW * 0.44, armLen * 0.55, '#f3eee6');
   }
 
   rect(ctx, x - headW * 0.52, headY, headW * 1.04, headH, skin);
@@ -264,9 +270,9 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   } else if (app.beardStyle === 'stubble') {
     rect(ctx, x - 3 * scale, headY + headH * 0.75, 6 * scale, 1 * scale, '#51403b');
   }
-  drawHair(ctx, app.hairStyle, x, headY + 1, headW, skin);
   rect(ctx, x - headW * 0.22, headY + headH * 0.48, 1.5 * scale, 1.5 * scale, '#26212a');
   rect(ctx, x + headW * 0.15, headY + headH * 0.48, 1.5 * scale, 1.5 * scale, '#26212a');
+  drawHair(ctx, app.hairStyle, x, headY + 1, headW, skin);
   if (app.accessories.headband) {
     rect(ctx, x - headW * 0.57, headY + headH * 0.23, headW * 1.14, 3 * scale, '#f2f0e7');
     rect(ctx, x + headW * 0.42, headY + headH * 0.2, 3 * scale, 4 * scale, team.jersey);
@@ -300,7 +306,7 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   }
 }
 
-function drawBall(ctx: CanvasRenderingContext2D, ball: NonNullable<GameEngine['ball']>, time: number): void {
+function drawBall(ctx: CanvasRenderingContext2D, ball: NonNullable<GameEngine['ball']>, time: number, game: GameEngine): void {
   const x = worldX(ball.x);
   const y = worldY(ball.y, ball.z);
   const bounce = ball.mode === 'held' ? Math.sin(time * 11) * 1.5 : 0;
@@ -309,6 +315,13 @@ function drawBall(ctx: CanvasRenderingContext2D, ball: NonNullable<GameEngine['b
   rect(ctx, x - 1, y - 5 + bounce, 2, 10, '#653728');
   rect(ctx, x - 5, y - 1 + bounce, 10, 2, '#653728');
   rect(ctx, x + 3, y - 3 + bounce, 2, 2, '#d76b2c');
+  const owner = ball.ownerId ? game.actors.find((actor) => actor.id === ball.ownerId) : undefined;
+  if (owner && game.onFireTeam === owner.team) {
+    const flicker = Math.sin(time * 26) > 0;
+    rect(ctx, x - 9, y + 3, 3, flicker ? 5 : 3, '#ff7542');
+    rect(ctx, x + 6, y - 6, 3, flicker ? 5 : 3, '#ffd45b');
+    rect(ctx, x - 2, y - 9, 3, 3, '#ff9b43');
+  }
   if (ball.mode === 'shot' && ball.age < 0.75) {
     rect(ctx, x - 8, y + 4, 2, 2, 'rgba(255,220,139,0.8)');
     rect(ctx, x - 11, y + 7, 2, 2, 'rgba(255,220,139,0.45)');
@@ -384,7 +397,7 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
     y: actor.y,
     draw: () => drawActor(ctx, actor, game)
   }));
-  if (game.ball) drawables.push({ y: game.ball.y + 0.1, draw: () => drawBall(ctx, game.ball!, game.gameTime) });
+  if (game.ball) drawables.push({ y: game.ball.y + 0.1, draw: () => drawBall(ctx, game.ball!, game.gameTime, game) });
   drawables.sort((a, b) => a.y - b.y);
   for (const drawable of drawables) drawable.draw();
 
