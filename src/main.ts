@@ -237,13 +237,19 @@ function drawMiniPlayer(target: HTMLCanvasElement, player: PlayerProfile, teamIn
   ctx.fillRect(cx - Math.floor(torsoW / 2) + 3, top + 10, 1, 6);
   ctx.fillStyle = kit.glow;
   ctx.fillRect(cx + 3, top + 15, 2, 1);
+  ctx.fillStyle = kit.trim;
+  ctx.font = 'bold 5px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(String(player.number), cx, top + 15);
+  ctx.textAlign = 'left';
+  const headHalf = player.appearance.headShape === 'square' ? 6 : player.appearance.headShape === 'long' ? 4 : 5;
   ctx.fillStyle = skin;
-  ctx.fillRect(cx - 5, top + 1, 10, 8);
+  ctx.fillRect(cx - headHalf, top + 1, headHalf * 2, 8);
   ctx.fillRect(cx - 7, top + 8, 3, 9);
   ctx.fillRect(cx + 4, top + 8, 3, 9);
   ctx.fillStyle = 'rgba(255,245,220,.32)';
   ctx.fillRect(cx - 3, top + 2, 6, 1);
-  ctx.fillStyle = '#30262a';
+  ctx.fillStyle = player.appearance.facialHairColor;
   ctx.fillRect(cx - 3, top + 5, 1, 1);
   ctx.fillRect(cx + 2, top + 5, 1, 1);
   ctx.fillRect(cx, top + 6, 1, 1);
@@ -260,17 +266,27 @@ function drawMiniPlayer(target: HTMLCanvasElement, player: PlayerProfile, teamIn
     ctx.fillRect(cx + 4, top + 2, 2, 9);
   } else ctx.fillRect(cx - 5, top, 10, 3);
   if (hair !== 'bald') {
-    ctx.fillStyle = '#55434a';
+    ctx.fillStyle = player.appearance.hairAccentColor;
     ctx.fillRect(cx - 3, top, 2, 1);
     ctx.fillRect(cx + 2, top + 1, 1, 1);
   }
   if (player.appearance.beardStyle !== 'none') {
-    ctx.fillStyle = '#30211d';
+    ctx.fillStyle = player.appearance.facialHairColor;
     ctx.fillRect(cx - 3, top + 7, 6, 2);
   }
+  if (player.appearance.browStyle === 'unibrow') {
+    ctx.fillStyle = player.appearance.facialHairColor;
+    ctx.fillRect(cx - 3, top + 4, 6, 1);
+  } else if (player.appearance.browStyle === 'heavy') {
+    ctx.fillStyle = player.appearance.facialHairColor;
+    ctx.fillRect(cx - 4, top + 4, 3, 1);
+    ctx.fillRect(cx + 1, top + 4, 3, 1);
+  }
   if (player.appearance.accessories.headband) {
-    ctx.fillStyle = '#f6f0e5';
+    ctx.fillStyle = player.appearance.headbandColor;
     ctx.fillRect(cx - 6, top + 3, 12, 2);
+    ctx.fillStyle = kit.jersey;
+    ctx.fillRect(cx - 6, top + 4, 12, 1);
   }
   if (player.appearance.accessories.goggles) {
     ctx.fillStyle = '#172337';
@@ -279,6 +295,16 @@ function drawMiniPlayer(target: HTMLCanvasElement, player: PlayerProfile, teamIn
   if (player.appearance.accessories.armSleeve) {
     ctx.fillStyle = kit.dark;
     ctx.fillRect(cx - 8, top + 9, 2, 6);
+  }
+  if (player.appearance.accessories.armTattoos) {
+    ctx.fillStyle = '#2d2528';
+    ctx.fillRect(cx - 8, top + 13, 1, 3);
+    ctx.fillRect(cx + 7, top + 12, 1, 3);
+  }
+  if (player.appearance.accessories.wristbands) {
+    ctx.fillStyle = '#f3eee5';
+    ctx.fillRect(cx - 9, top + 13, 2, 1);
+    ctx.fillRect(cx + 7, top + 13, 2, 1);
   }
   ctx.restore();
 }
