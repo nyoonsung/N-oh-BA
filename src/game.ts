@@ -288,6 +288,7 @@ export class GameEngine {
     if (Math.random() < chance) {
       releaseOwner(this.ball, this.actors);
       attachBall(this.ball, actor);
+      this.ball.lastTouchTeam = actor.team;
       this.possession = actor.team;
       this.shotClock = SHOT_CLOCK_SECONDS;
       actor.box.steals += 1;
