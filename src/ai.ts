@@ -92,7 +92,7 @@ export function getAIIntent(actor: Actor, allActors: Actor[], ball: Ball, contro
     const carrier = mark.hasBall;
     let targetX = mark.x - direction * (carrier ? 34 : 50);
     let targetY = mark.y + (actor.id.length % 2 ? 24 : -24);
-    if (ball.mode === 'shot' || ball.mode === 'loose') {
+    if (ball.mode === 'shot') {
       targetX = ball.x;
       targetY = ball.y;
     }
