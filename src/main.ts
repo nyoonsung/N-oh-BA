@@ -1,6 +1,6 @@
 import './style.css';
 import { FIXED_DT, SKIN_COLORS, TEAM_COLORS } from './constants';
-import { PLAYERS, type PlayerProfile, type Position } from './players';
+import { PLAYERS, type PlayerProfile, type Position, type HairStyle, type BeardStyle, type SkinTone } from './players';
 import { localizePlayerName } from './localization';
 import { GameEngine, type GameInput, type MatchResult } from './game';
 import { renderGame } from './renderer';
@@ -81,7 +81,7 @@ app.innerHTML = `
         <div class="touch-actions">
           <button class="touch-key turbo" type="button" data-touch-key="shift">질주</button>
           <button class="touch-key pass" type="button" data-touch-key="z">패스 / 스틸</button>
-          <button class="touch-key shoot" type="button" data-touch-key="x">슛 / 블록</button>
+          <button class="touch-key shoot" type="button" data-touch-key="x">슛 게이지</button>
           <button class="touch-key switch" type="button" data-touch-key="c">선수 교체</button>
         </div>
       </div>
@@ -89,12 +89,48 @@ app.innerHTML = `
         <span><b class="keycap">↑ ↓ ← →</b> 이동</span>
         <span><b class="keycap">SHIFT</b> 질주</span>
         <span><b class="keycap">Z</b> 패스 / 스틸</span>
-        <span><b class="keycap">X</b> 슛 / 블록</span>
+        <span><b class="keycap">X</b> 누르기: 게이지 · 놓기: 슛</span>
         <span><b class="keycap">C</b> 선수 교체</span>
       </div>
     </section>
 
     <div class="footer-note">N-OH-BA • 2.5D 픽셀 코트 • 버저가 울릴 때까지</div>
+
+    <div class="player-editor-overlay" id="player-editor" hidden>
+      <section class="player-editor-window" role="dialog" aria-modal="true" aria-labelledby="editor-title">
+        <header class="player-editor-header">
+          <div><p>선수 설정 / PLAYER LAB</p><h2 id="editor-title">선수 편집</h2></div>
+          <button class="editor-close" id="editor-close" type="button">닫기 ✕</button>
+        </header>
+        <div class="player-editor-layout">
+          <aside class="editor-preview-panel">
+            <div class="editor-preview-stage"><canvas id="editor-preview" width="144" height="168"></canvas></div>
+            <strong id="editor-player-name">선수 이름</strong>
+            <span id="editor-player-meta">#00 · PG</span>
+            <p>픽셀 선수 미리보기</p>
+          </aside>
+          <div class="editor-fields">
+            <div class="editor-field-row">
+              <label>등번호<input id="editor-number" type="number" min="0" max="99" /></label>
+              <label>포지션<select id="editor-position"><option value="PG">PG · 포인트 가드</option><option value="SG">SG · 슈팅 가드</option><option value="SF">SF · 스몰 포워드</option><option value="PF">PF · 파워 포워드</option><option value="C">C · 센터</option></select></label>
+            </div>
+            <label class="editor-height">선수 키 비율 <strong id="editor-height-value">100%</strong><input id="editor-height" type="range" min="0.90" max="1.28" step="0.01" /></label>
+            <div class="editor-option-group"><span>피부 색상</span><div class="editor-swatches" id="editor-skin-swatches">
+              <button type="button" data-skin-tone="light" aria-label="밝은 피부색"></button><button type="button" data-skin-tone="tan" aria-label="황갈색 피부색"></button><button type="button" data-skin-tone="medium" aria-label="중간 피부색"></button><button type="button" data-skin-tone="brown" aria-label="갈색 피부색"></button><button type="button" data-skin-tone="dark" aria-label="짙은 피부색"></button>
+            </div></div>
+            <div class="editor-field-row">
+              <label>헤어스타일<select id="editor-hair-style"><option value="short">짧은 머리</option><option value="fade">페이드</option><option value="afro">아프로</option><option value="braids">브레이드</option><option value="dreads">드레드</option><option value="bald">삭발</option><option value="long">장발</option></select></label>
+              <label>수염<select id="editor-beard"><option value="none">없음</option><option value="stubble">짧은 수염</option><option value="goatee">턱수염</option><option value="full_beard">풍성한 수염</option><option value="mustache">콧수염</option></select></label>
+            </div>
+            <div class="editor-option-group"><span>머리 색상</span><div class="editor-swatches hair-swatches" id="editor-hair-swatches">
+              <button type="button" data-hair-color="#201e26" aria-label="검은색"></button><button type="button" data-hair-color="#49352d" aria-label="짙은 갈색"></button><button type="button" data-hair-color="#8b633d" aria-label="갈색"></button><button type="button" data-hair-color="#d4b16c" aria-label="금발"></button><button type="button" data-hair-color="#9d5145" aria-label="적갈색"></button><button type="button" data-hair-color="#466b9c" aria-label="파란색"></button>
+            </div></div>
+            <div class="editor-rating-panel"><div class="editor-rating-title">선수 능력치</div><div id="editor-stats" class="editor-stats"></div></div>
+          </div>
+        </div>
+        <footer class="player-editor-footer"><p id="editor-hint">선수 외형을 설정하고 라인업에 추가하세요.</p><button class="arcade-btn" id="editor-pick-btn" type="button">라인업에 추가</button></footer>
+      </section>
+    </div>
   </div>
 `;
 
@@ -108,6 +144,21 @@ const hint = document.querySelector<HTMLParagraphElement>('#selection-hint')!;
 const startButton = document.querySelector<HTMLButtonElement>('#start-btn')!;
 const randomButton = document.querySelector<HTMLButtonElement>('#random-btn')!;
 const resultOverlay = document.querySelector<HTMLDivElement>('#result-overlay')!;
+const playerEditor = document.querySelector<HTMLDivElement>('#player-editor')!;
+const editorPreview = document.querySelector<HTMLCanvasElement>('#editor-preview')!;
+const editorPlayerName = document.querySelector<HTMLElement>('#editor-player-name')!;
+const editorPlayerMeta = document.querySelector<HTMLElement>('#editor-player-meta')!;
+const editorNumber = document.querySelector<HTMLInputElement>('#editor-number')!;
+const editorPosition = document.querySelector<HTMLSelectElement>('#editor-position')!;
+const editorHeight = document.querySelector<HTMLInputElement>('#editor-height')!;
+const editorHeightValue = document.querySelector<HTMLElement>('#editor-height-value')!;
+const editorHairStyle = document.querySelector<HTMLSelectElement>('#editor-hair-style')!;
+const editorBeard = document.querySelector<HTMLSelectElement>('#editor-beard')!;
+const editorStats = document.querySelector<HTMLDivElement>('#editor-stats')!;
+const editorHint = document.querySelector<HTMLParagraphElement>('#editor-hint')!;
+const editorPickButton = document.querySelector<HTMLButtonElement>('#editor-pick-btn')!;
+const editorCloseButton = document.querySelector<HTMLButtonElement>('#editor-close')!;
+let editingPlayer: PlayerProfile | null = null;
 const canvas = document.querySelector<HTMLCanvasElement>('#game-canvas')!;
 const context = canvas.getContext('2d', { alpha: false });
 if (!context) throw new Error('이 브라우저에서는 Canvas 2D를 지원하지 않습니다.');
@@ -120,6 +171,7 @@ let game: GameEngine | null = null;
 let showResult = false;
 const keys = new Set<string>();
 const pressed = new Set<string>();
+const released = new Set<string>();
 let lastFrame = 0;
 let accumulator = 0;
 
@@ -139,14 +191,18 @@ function drawMiniPlayer(target: HTMLCanvasElement, player: PlayerProfile, teamIn
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = '#111b2c';
   ctx.fillRect(0, 0, w, h);
+  ctx.save();
+  const pixelScale = Math.max(1, Math.min(w / 48, h / 56));
+  ctx.translate((w - 48 * pixelScale) / 2, (h - 56 * pixelScale) / 2);
+  ctx.scale(pixelScale, pixelScale);
   ctx.fillStyle = 'rgba(255,255,255,.04)';
-  for (let y = 5; y < h; y += 8) ctx.fillRect(0, y, w, 1);
+  for (let y = 5; y < 56; y += 8) ctx.fillRect(0, y, 48, 1);
   const skin = SKIN_COLORS[player.appearance.skinTone];
   const kit = TEAM_COLORS[teamIndex];
   const scale = player.appearance.heightScale;
   const bodyWidth = player.appearance.bodyWidth;
-  const cx = Math.round(w / 2);
-  const foot = h - 5;
+  const cx = 24;
+  const foot = 51;
   const bodyH = Math.round(21 * scale);
   const torsoW = Math.round(13 * bodyWidth);
   const top = foot - bodyH;
@@ -194,7 +250,7 @@ function drawMiniPlayer(target: HTMLCanvasElement, player: PlayerProfile, teamIn
   ctx.fillRect(cx - 3, top + 5, 1, 1);
   ctx.fillRect(cx + 2, top + 5, 1, 1);
   ctx.fillRect(cx, top + 6, 1, 1);
-  ctx.fillStyle = '#201e26';
+  ctx.fillStyle = player.appearance.hairColor;
   const hair = player.appearance.hairStyle;
   if (hair === 'afro') ctx.fillRect(cx - 7, top - 2, 14, 5);
   else if (hair === 'bald') ctx.fillRect(cx - 4, top + 1, 8, 1);
@@ -227,7 +283,7 @@ function drawMiniPlayer(target: HTMLCanvasElement, player: PlayerProfile, teamIn
     ctx.fillStyle = kit.dark;
     ctx.fillRect(cx - 8, top + 9, 2, 6);
   }
-}
+  ctx.restore();
 
 function renderRoster(): void {
   const visible = activePosition === 'ALL' ? PLAYERS : PLAYERS.filter((player) => player.position === activePosition);
@@ -254,14 +310,7 @@ function renderRoster(): void {
     button.addEventListener('click', () => {
       const player = PLAYERS.find((entry) => entry.id === button.dataset.playerId);
       if (!player) return;
-      const existing = selectedPlayers.findIndex((entry) => entry.id === player.id);
-      if (existing >= 0) selectedPlayers.splice(existing, 1);
-      else if (selectedPlayers.length < 3) selectedPlayers.push(player);
-      else {
-        hint.textContent = '선발 선수가 모두 찼습니다. 선수를 먼저 제외해 주세요.';
-        return;
-      }
-      renderLobby();
+      openPlayerEditor(player);
     });
   });
 }
@@ -337,6 +386,7 @@ function startMatch(): void {
   showResult = false;
   keys.clear();
   pressed.clear();
+  released.clear();
   lastFrame = 0;
   accumulator = 0;
 }
@@ -410,8 +460,15 @@ window.addEventListener('keydown', (event) => {
   keys.add(key);
   if (gameScreen.classList.contains('active')) void unlockAudio();
 });
-window.addEventListener('keyup', (event) => keys.delete(event.key.toLowerCase()));
-window.addEventListener('blur', () => { keys.clear(); pressed.clear(); });
+window.addEventListener('keyup', (event) => {
+  const key = event.key.toLowerCase();
+  if (keys.has(key)) released.add(key);
+  keys.delete(key);
+});
+window.addEventListener('blur', () => {
+  if (keys.has('x') || keys.has(' ')) { released.add('x'); released.add(' '); }
+  keys.clear(); pressed.clear();
+});
 
 document.querySelectorAll<HTMLButtonElement>('[data-touch-key]').forEach((button) => {
   const key = button.dataset.touchKey;
@@ -426,12 +483,14 @@ document.querySelectorAll<HTMLButtonElement>('[data-touch-key]').forEach((button
   });
   const release = (event: PointerEvent) => {
     event.preventDefault();
+    if (keys.has(key)) released.add(key);
     keys.delete(key);
     button.classList.remove('pressed');
   };
   button.addEventListener('pointerup', release);
   button.addEventListener('pointercancel', release);
   button.addEventListener('lostpointercapture', () => {
+    if (keys.has(key)) released.add(key);
     keys.delete(key);
     button.classList.remove('pressed');
   });
@@ -444,6 +503,8 @@ function getInput(): GameInput {
     turbo: keys.has('shift'),
     passPressed: pressed.has('z'),
     shootPressed: pressed.has('x') || pressed.has(' '),
+    shootHeld: keys.has('x') || keys.has(' '),
+    shootReleased: released.has('x') || released.has(' '),
     switchPressed: pressed.has('c')
   };
 }
@@ -466,6 +527,7 @@ function frame(timestamp: number): void {
       accumulator -= FIXED_DT;
     }
     pressed.clear();
+    released.clear();
     renderGame(context!, game);
     if (game.state === 'result' && game.result) renderResult(game.result);
   }
