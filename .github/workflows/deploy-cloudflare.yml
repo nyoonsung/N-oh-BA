@@ -32,6 +32,12 @@ jobs:
       - name: Verify signature shooting mechanics
         if: env.HAS_TOKEN == 'true'
         run: npm run test:shooting && npm run test:dunks
+      - name: Compile sale economy for regression checks
+        if: env.HAS_TOKEN == 'true'
+        run: npx tsc src/players.ts src/economy.ts --module commonjs --target ES2022 --moduleResolution node --outDir /tmp/n-oh-ba-market-smoke --strict --skipLibCheck
+      - name: Verify player sales and buzzer-beater sequence
+        if: env.HAS_TOKEN == 'true'
+        run: npm run test:market-buzzer -- /tmp/n-oh-ba-market-smoke/players.js /tmp/n-oh-ba-market-smoke/economy.js
       - name: Build (game served from the domain root)
         if: env.HAS_TOKEN == 'true'
         run: npm run build:cf
