@@ -692,7 +692,10 @@ export default {
     if (action === 'pvp/connect') {
       const room = (url.searchParams.get('room') ?? '').toUpperCase();
       if (request.method !== 'GET' || !/^[A-F0-9]{6}$/.test(room)) return json({ ok: false, error: '방 코드가 올바르지 않습니다.' }, 400);
-      return env.PVP_ROOMS.get(env.PVP_ROOMS.idFromName(room)).fetch(request);
+      const stub = env.PVP_ROOMS.get(env.PVP_ROOMS.idFromName(room));
+      const internalUrl = new URL('https://pvp.internal/connect');
+      internalUrl.search = url.search;
+      return stub.fetch(new Request(internalUrl.toString(), request));
     }
     if (action === 'pvp/create' || action === 'pvp/join') {
       if (!post) return json({ ok: false, error: '잘못된 요청입니다.' }, 405);
