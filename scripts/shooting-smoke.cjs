@@ -92,5 +92,7 @@ assert.match(spriteSource, /export function getShotBallHandOffset/, 'Pixel-sprit
 assert.match(shootingSource, /export const SHOT_SPRITE_FRAMES = 8/, 'Shot frame count must be centralized');
 assert.match(rendererSource, /getShotSpriteFrame\(progress\)/, 'Renderer must select the matching shot frame');
 assert.match(physicsSource, /getShotBallHandOffset\(owner\.profile, owner\.view, frame\)/, 'Physics must attach the ball to the rendered hand joint');
+const gameSource = fs.readFileSync(path.join(process.cwd(), 'src/game.ts'), 'utf8');
+assert.match(gameSource, /updateHeldBall\(ball, actor\);\s*actor\.shot = null;/, 'Ball must be snapped to the live hand pose immediately before release');
 
 console.log('Shooting mechanics checks passed: 355 players, seven shot families, release/meter alignment, all three views across eight frames, signature assignments, and exact ball/hand attachment.');
