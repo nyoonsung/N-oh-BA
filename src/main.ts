@@ -666,7 +666,7 @@ function startLeagueMatch(): void {
   const home = getTeam(season?.teamId);
   const away = getLeagueOpponent(leagueCareer);
   if (!season || !home || !away) {
-    renderLeagueScreen();
+    showLeagueScreen();
     return;
   }
   const level = AI_LEVELS[Math.max(0, Math.min(AI_LEVELS.length - 1, leagueCareer.aiLevel - 1))];
@@ -755,9 +755,15 @@ function renderLeagueScreen(): void {
     '</strong><small>상위 6팀 직행 · 7~10위 플레이인</small></div>';
 
   if (season) {
-    const rows = [...season.standings].sort((a, b) =>
-      b.wins - a.wins || (b.pointsFor - b.pointsAgainst) - (a.pointsFor - a.pointsAgainst)
-    );
+    const rows = [...season.standings].sort((a, b) => {
+      const gamesA = a.wins + a.losses;
+      const gamesB = b.wins + b.losses;
+      const percentageA = gamesA > 0 ? a.wins / gamesA : 0;
+      const percentageB = gamesB > 0 ? b.wins / gamesB : 0;
+      return percentageB - percentageA ||
+        (b.pointsFor - b.pointsAgainst) - (a.pointsFor - a.pointsAgainst) ||
+        b.pointsFor - a.pointsFor;
+    });
     leagueStandingsBody.innerHTML = rows.map((row, index) => {
       const club = getTeam(row.teamId);
       const differential = row.pointsFor - row.pointsAgainst;
@@ -942,6 +948,8 @@ function renderResult(result: MatchResult): void {
       <td>${formatTeam(player.team)} · #${player.number} ${escapeText(localizePlayerName(player.name))}</td>
       <td>${player.box.points}</td><td>${player.box.rebounds}</td><td>${player.box.assists}</td><td>${player.box.steals}</td><td>${player.box.blocks}</td>
     </tr>`).join('');
+  const leagueSeasonDone = matchMode === 'league' &&
+    (leagueCareer.season?.stage === 'champion' || leagueCareer.season?.stage === 'eliminated');
   resultOverlay.innerHTML = `
     <div class="result-card">
       <div class="result-label">경기 종료 / 최종 결과</div>
@@ -960,14 +968,18 @@ function renderResult(result: MatchResult): void {
         </table>
       </div>
       <div class="result-actions">
-        <button class="arcade-btn" id="rematch-btn" type="button">${matchMode === "league" ? "다음 경기" : "다시 경기"}</button>
+        <button class="arcade-btn" id="rematch-btn" type="button">${leagueSeasonDone ? "리그 일정 / 다음 시즌" : matchMode === "league" ? "다음 경기" : "다시 경기"}</button>
         <button class="arcade-btn secondary" id="roster-btn" type="button">${matchMode === "league" ? "리그 일정" : "선수 다시 선택"}</button>
       </div>
     </div>`;
   resultOverlay.hidden = false;
   gameScreen.classList.add('overlay-open');
   pauseButton.disabled = true;
-  document.querySelector<HTMLButtonElement>('#rematch-btn')?.addEventListener('click', () => matchMode === 'league' ? startLeagueMatch() : startMatch());
+  document.querySelector<HTMLButtonElement>('#rematch-btn')?.addEventListener('click', () => {
+    if (matchMode !== 'league') { startMatch(); return; }
+    if (leagueSeasonDone) { showLeagueScreen(); return; }
+    startLeagueMatch();
+  });
   document.querySelector<HTMLButtonElement>('#roster-btn')?.addEventListener('click', () => matchMode === 'league' ? showLeagueScreen() : showLobby());
 }
 
