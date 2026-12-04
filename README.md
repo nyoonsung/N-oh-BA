@@ -95,3 +95,15 @@ For a local change followed by a GitHub push:
     git push origin main
 
 The Pages workflow starts automatically after the push. The first deployment requires the repository Pages source to be set to **GitHub Actions** once in Settings → Pages. The workflow cannot create a Pages site until that repository-level setting has been enabled.
+
+## Cloudflare Pages deployment
+
+The same repository can also be deployed on Cloudflare Pages (Workers & Pages → Create → Pages → Connect to Git):
+
+- Production branch: main
+- Build command: npm run build
+- Build output directory: dist
+- Environment variable: NODE_VERSION = 22
+
+Cloudflare sets CF_PAGES=1 during the build, and vite.config.ts then serves the game from the domain root instead of /N-oh-BA/. Saves (gold, owned players) live in each site's own browser storage, so the GitHub Pages and Cloudflare addresses do not share progress.
+
