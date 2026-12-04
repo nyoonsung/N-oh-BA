@@ -1,6 +1,6 @@
 export type Position = 'PG' | 'SG' | 'SF' | 'PF' | 'C';
 export type SkinTone = 'light' | 'tan' | 'medium' | 'brown' | 'dark';
-export type HairStyle = 'short' | 'fade' | 'afro' | 'braids' | 'dreads' | 'bald' | 'long' | 'buzz' | 'dandy';
+export type HairStyle = 'short' | 'fade' | 'afro' | 'braids' | 'dreads' | 'bald' | 'long' | 'buzz' | 'dandy' | 'bowl' | 'middle_part';
 export type BeardStyle = 'none' | 'stubble' | 'goatee' | 'full_beard' | 'mustache';
 export type HeadShape = 'round' | 'square' | 'long';
 export type BrowStyle = 'normal' | 'heavy' | 'unibrow';
@@ -22,7 +22,7 @@ export interface PlayerProfile {
     bodyWidth: number;
     hairStyle: HairStyle;
     beardStyle: BeardStyle;
-    accessories: { headband?: boolean; armSleeve?: boolean; goggles?: boolean; armTattoos?: boolean; wristbands?: boolean };
+    accessories: { headband?: boolean; armSleeve?: boolean; goggles?: boolean; glasses?: boolean; armTattoos?: boolean; wristbands?: boolean; bracelet?: boolean; braceletColor?: string };
   };
   stats: { speed: number; threePoint: number; dunk: number; defense: number };
 }
@@ -645,11 +645,32 @@ export const STARTER_PLAYERS: PlayerProfile[] = [
     },
     stats: { speed: 5, threePoint: 4, dunk: 5, defense: 6 }
   }
+  },
+  {
+    id: 'HU-01', name: '한유민', position: 'PG', number: 17,
+    appearance: {
+      skinTone: 'light', hairColor: '#17151a', hairAccentColor: '#51434a', facialHairColor: '#211a1b',
+      headbandColor: '#f6f0e5', headShape: 'round', browStyle: 'normal',
+      heightScale: heightScaleFromCm(171), bodyWidth: 1.0, hairStyle: 'bowl', beardStyle: 'none',
+      accessories: { glasses: true }
+    },
+    stats: { speed: 6, threePoint: 3, dunk: 1, defense: 5 }
+  },
+  {
+    id: 'KT-01', name: '김태완', position: 'PG', number: 9,
+    appearance: {
+      skinTone: 'light', hairColor: '#76533a', hairAccentColor: '#a77a55', facialHairColor: '#59402f',
+      headbandColor: '#f6f0e5', headShape: 'round', browStyle: 'normal',
+      heightScale: heightScaleFromCm(171), bodyWidth: 1.0, hairStyle: 'middle_part', beardStyle: 'stubble',
+      accessories: { bracelet: true, braceletColor: '#c08b54' }
+    },
+    stats: { speed: 5, threePoint: 3, dunk: 1, defense: 4 }
+  }
 ];
 
 const invalidStarter = STARTER_PLAYERS.find((player) => Object.values(player.stats).some((value) => !isValidStat(value)));
-if (STARTER_PLAYERS.length !== 3 || invalidStarter) {
-  throw new Error('Starter roster integrity check failed: expected three starters with valid 1.0–10.0 ratings.');
+if (STARTER_PLAYERS.length !== 5 || invalidStarter || new Set(STARTER_PLAYERS.map((player) => player.id)).size !== 5) {
+  throw new Error('Starter roster integrity check failed: expected five unique starters with valid 1.0–10.0 ratings.');
 }
 
 /** Every player that can appear in the game: starters plus the 350-player draw pool. */
