@@ -9,13 +9,13 @@ import { getDunkAnimationFrame } from './dunking';
 import { getDunkBallHandOffset, getShotBallHandOffset, type SpriteView } from './pixel-sprite';
 import { getShotMechanics, getShotProgress, getShotSpriteFrame } from './shooting';
 
-export const STAMINA_TURBO_DRAIN_PER_SECOND = 28;
-export const STAMINA_NORMAL_MOVE_DRAIN_PER_SECOND = 2;
-export const STAMINA_IDLE_RECOVERY_PER_SECOND = 13;
-export const STAMINA_TURBO_MINIMUM = 10;
+export const STAMINA_TURBO_DRAIN_PER_SECOND = 22;
+export const STAMINA_NORMAL_MOVE_DRAIN_PER_SECOND = 1;
+export const STAMINA_IDLE_RECOVERY_PER_SECOND = 12;
+export const STAMINA_TURBO_MINIMUM = 8;
 
 export function getShotStaminaCost(kind: 'jumper' | 'layup' | 'dunk'): number {
-  return kind === 'dunk' ? 18 : kind === 'layup' ? 10 : 7;
+  return kind === 'dunk' ? 14 : kind === 'layup' ? 8 : 5;
 }
 
 export interface BoxScore {
@@ -452,7 +452,7 @@ export function moveActor(actor: Actor, moveX: number, moveY: number, dt: number
   const carryPenalty = actor.hasBall ? 0.93 : 1;
   // Fatigue gradually reduces top speed instead of applying one abrupt low-stamina penalty.
   const staminaRatio = clamp(actor.stamina / 100, 0, 1);
-  const fatigueScale = 0.84 + staminaRatio * 0.16;
+  const fatigueScale = 0.90 + staminaRatio * 0.10;
   const usingTurbo = turbo && actor.stamina >= STAMINA_TURBO_MINIMUM;
   const maxSpeed = (150 + stats.speed * 15) * (onFire ? 1.1 : 1) * (usingTurbo ? 1.36 : 1) * slowFactor * carryPenalty * fatigueScale;
   let dx = moveX;
