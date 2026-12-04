@@ -50,9 +50,9 @@ const PRESETS: Record<ShotStyle, Omit<ShotMechanics, 'style'>> = {
     gatherForward: 3, setPointForward: 5, releaseForward: 7
   },
   'push-release': {
-    releaseAt: 0.405, meterCenter: 0.66, dipEnd: 0.20, setEnd: 0.59,
-    jumpVelocity: 292, gatherHeight: 31, setPointHeight: 46, releaseHeight: 60,
-    gatherForward: 3, setPointForward: 8, releaseForward: 11
+    releaseAt: 0.405, meterCenter: 0.66, dipEnd: 0.16, setEnd: 0.58,
+    jumpVelocity: 242, gatherHeight: 29, setPointHeight: 43, releaseHeight: 57,
+    gatherForward: 3, setPointForward: 9, releaseForward: 12
   },
   'compact-set': {
     releaseAt: 0.425, meterCenter: 0.69, dipEnd: 0.13, setEnd: 0.62,
@@ -86,7 +86,7 @@ const SIGNATURE_STYLES: Record<string, ShotStyle> = {
   'K. Durant': 'high-release',
   'D. Nowitzki': 'fadeaway',
   'T. Haliburton': 'push-release',
-  'J. Harden': 'push-release',
+  'J. Harden': 'two-motion',
   'D. Lillard': 'one-motion',
   'T. Young': 'one-motion',
   'J. Morant': 'one-motion',
@@ -94,9 +94,9 @@ const SIGNATURE_STYLES: Record<string, ShotStyle> = {
   'L. James': 'two-motion',
   'J. Tatum': 'high-release',
   'N. Jokic': 'compact-set',
-  'R. Miller': 'compact-set',
+  'R. Miller': 'one-motion',
   'D. Booker': 'two-motion',
-  'S. Gilgeous-Alexander': 'push-release',
+  'S. Gilgeous-Alexander': 'fadeaway',
   'P. Stojakovic': 'high-release',
   'D. DeRozan': 'fadeaway',
   'C. Anthony': 'two-motion',
