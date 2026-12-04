@@ -12,7 +12,7 @@ import { GameEngine, type GameInput, type MatchResult } from './game';
 import { withSeededRandom, type RandomState } from './random';
 import { renderGame, setControlHintMode } from './renderer';
 import { unlockAudio } from './audio';
-import { ApiError, apiRequest, getProfile, hasStoredToken, isLoggedIn, login, logout, register, restoreSession, serverAvailable } from './account';
+import { ApiError, apiRequest, getProfile, getSessionToken, hasStoredToken, isLoggedIn, login, logout, register, restoreSession, serverAvailable } from './account';
 import { beginMatch, getLeagueCareer, saveLeagueCareer, useAccountSave, type SaveData } from './progress';
 import { AI_LEVELS, NBA_TEAMS, getTeam, getTeamRoster, getCurrentLeagueRound, getLeagueOpponent, startLeagueSeason, startNextLeagueSeason, applyLeagueResult, type LeagueCareer, type Conference } from './league';
 
@@ -1757,7 +1757,7 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
       type: 'ready',
       playerIds: selectedPlayers.map((player) => player.id),
       nickname: currentPvpNickname(),
-      username: getProfile()?.username ?? null
+      authToken: getSessionToken()
     });
     setPvpStatus('방 코드 ' + room + ' · 선수 명단을 전송했어. 친구에게 코드를 알려줘!');
   });

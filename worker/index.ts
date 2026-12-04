@@ -539,12 +539,20 @@ export class Directory extends DurableObject<Env> {
       const matchId = String(body.matchId ?? '').trim().toLowerCase();
       if (!/^[a-f0-9]{32}$/.test(matchId)) return json({ ok: false, error: '잘못된 경기 ID입니다.' }, 400);
       const userIdFor = (value: unknown): number | null => {
-        const username = String(value ?? '').trim().toLowerCase();
-        if (!/^[a-z0-9_]{3,16}$/.test(username)) return null;
-        return this.sql.exec<{ id: number }>('SELECT id FROM users WHERE username = ?', username).toArray()[0]?.id ?? null;
+        const token = String(value ?? '').trim().toLowerCase();
+        if (!/^[a-f0-9]{64}$/.test(token)) return null;
+        const session = this.sql.exec<{ user_id: number; expires: number }>(
+          'SELECT user_id, expires FROM sessions WHERE token = ?', token
+        ).toArray()[0];
+        if (!session || session.expires < Date.now()) return null;
+        this.sql.exec('UPDATE sessions SET last_seen = ? WHERE token = ?', Date.now(), token);
+        return session.user_id;
       };
-      const homeId = userIdFor(body.homeUsername);
-      const awayId = userIdFor(body.awayUsername);
+      const homeId = userIdFor(body.homeToken);
+      const awayId = userIdFor(body.awayToken);
+      if (homeId !== null && homeId === awayId) {
+        return json({ ok: false, error: '같은 계정 두 개로는 순위 기록을 남길 수 없습니다.' }, 409);
+      }
       this.sql.exec(
         'INSERT OR IGNORE INTO pvp_matches (match_id, home_user_id, away_user_id, created) VALUES (?, ?, ?, ?)',
         matchId, homeId, awayId, Date.now()
@@ -654,7 +662,7 @@ interface PvpRoomState {
 interface PvpRoster {
   ids: string[];
   nickname: string;
-  username: string | null;
+  authToken: string | null;
 }
 interface PvpFrameInput {
   moveX: number;
@@ -795,9 +803,9 @@ export class PvpRoom extends DurableObject<Env> {
         return;
       }
       const nickname = String(message.nickname ?? (role === 'host' ? '홈팀' : '원정팀')).trim().replace(/\s+/g, ' ').slice(0, 12);
-      const rawUsername = String(message.username ?? '').trim().toLowerCase();
-      const username = /^[a-z0-9_]{3,16}$/.test(rawUsername) ? rawUsername : null;
-      this.rosters[role] = { ids, nickname: nickname || (role === 'host' ? '홈팀' : '원정팀'), username };
+      const rawToken = String(message.authToken ?? '').trim().toLowerCase();
+      const authToken = /^[a-f0-9]{64}$/.test(rawToken) ? rawToken : null;
+      this.rosters[role] = { ids, nickname: nickname || (role === 'host' ? '홈팀' : '원정팀'), authToken };
       const home = this.rosters.host;
       const away = this.rosters.guest;
       if (home && away) {
@@ -805,7 +813,7 @@ export class PvpRoom extends DurableObject<Env> {
         const registration = await directory.fetch('https://directory.internal/internal/pvp/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ matchId: state.matchId, homeUsername: home.username, awayUsername: away.username })
+          body: JSON.stringify({ matchId: state.matchId, homeToken: home.authToken, awayToken: away.authToken })
         });
         if (!registration.ok) {
           this.broadcast({ type: 'error', message: '대전 기록을 등록하지 못했습니다. 방을 새로 만들어 주세요.' });

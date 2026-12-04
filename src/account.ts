@@ -46,6 +46,11 @@ export function hasStoredToken(): boolean {
   return !!token;
 }
 
+/** Returns the current account session token for the same-origin PVP room handshake. */
+export function getSessionToken(): string | null {
+  return token;
+}
+
 /** POSTs JSON when a body is given, otherwise GETs. Throws ApiError with a Korean message. */
 export async function apiRequest<T = unknown>(path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};
