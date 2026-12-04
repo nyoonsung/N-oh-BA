@@ -107,7 +107,7 @@ app.innerHTML = [
   '          <div id="gm-account-detail" hidden>',
   '            <div class="gm-account-header"><div><div class="gm-kicker">SELECTED PLAYER</div><h2 id="gm-selected-name">플레이어</h2><p id="gm-selected-meta"></p></div><div class="gm-stat-chips"><span><small>골드</small><b id="gm-selected-gold">0 G</b></span><span><small>보유 선수</small><b id="gm-selected-players">0명</b></span></div></div>',
   '            <section class="gm-section"><div class="gm-section-heading"><h3>재화 관리</h3><span>GOLD CONTROL</span></div><p>원하는 수량을 지급하거나 회수하고, 보유량 자체를 설정할 수 있습니다.</p><label class="gm-field-label" for="gm-gold-amount">골드 수량</label><input id="gm-gold-amount" class="gm-number-input" type="number" min="0" step="1" inputmode="numeric" placeholder="예: 100000"><div class="gm-actions"><button id="gm-gold-add" class="gm-primary" type="button">지급 +</button><button id="gm-gold-subtract" class="gm-secondary" type="button">회수 −</button><button id="gm-gold-set" class="gm-secondary" type="button">보유량 설정</button></div></section>',
-  '            <section class="gm-section"><div class="gm-section-heading"><h3>선수 관리</h3><span>PLAYER ROSTER</span></div><p>전체 등록 선수를 검색해서 계정에 지급할 수 있습니다. 보유 선수는 회수할 수 있습니다.</p><label class="gm-field-label" for="gm-player-search">선수 이름 또는 포지션</label><input id="gm-player-search" class="gm-text-input" type="search" placeholder="선수 이름 / PG / SG / SF / PF / C" autocomplete="off"><div id="gm-player-results" class="gm-player-results"><p class="gm-empty">검색어를 입력해 주세요.</p></div><h4 class="gm-owned-heading">현재 보유 선수</h4><div id="gm-owned-list" class="gm-owned-list"></div></section>',
+  '            <section class="gm-section"><div class="gm-section-heading"><h3>선수 관리</h3><span>PLAYER ROSTER</span></div><p>검색창이 비어 있으면 기본 선수 5명이 먼저 표시됩니다. 이름·포지션·선수 ID로 전체 선수를 검색할 수 있습니다.</p><label class="gm-field-label" for="gm-player-search">선수 이름 또는 포지션</label><input id="gm-player-search" class="gm-text-input" type="search" placeholder="기본 선수 자동 표시 · 이름 / PG / 선수 ID" autocomplete="off"><div id="gm-player-results" class="gm-player-results"><p class="gm-empty">기본 선수 목록을 불러오는 중...</p></div><h4 class="gm-owned-heading">현재 보유 선수</h4><div id="gm-owned-list" class="gm-owned-list"></div></section>',
   '            <p id="gm-action-status" class="gm-status" role="status" aria-live="polite"></p>',
   '          </div>',
   '        </section>',
@@ -184,11 +184,12 @@ function renderOwned(): void {
 }
 function renderPlayerResults(): void {
   const query = playerSearch.value.trim().toLocaleLowerCase();
-  if (!query) { playerResults.innerHTML = '<p class="gm-empty">선수 이름 또는 포지션으로 검색하세요.</p>'; return; }
-  const matches = catalog.filter((player) =>
+  const starterOnly = !query || query === '기본' || query === '기본 선수' || query === 'starter' || query === 'starters';
+  const matches = starterOnly ? STARTER_PLAYERS : catalog.filter((player) =>
     player.name.toLocaleLowerCase().includes(query) ||
     localizePlayerName(player.name).toLocaleLowerCase().includes(query) ||
-    player.position.toLocaleLowerCase() === query
+    player.position.toLocaleLowerCase() === query ||
+    player.id.toLocaleLowerCase().includes(query)
   ).slice(0, 24);
   playerResults.innerHTML = matches.length ? matches.map((player) => {
     const owned = !!selected?.owned.includes(player.id);
