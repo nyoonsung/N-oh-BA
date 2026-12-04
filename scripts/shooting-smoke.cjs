@@ -72,12 +72,14 @@ for (const [name, expected] of Object.entries(signatureExpectations)) {
   assert.equal(shooting.getShotMechanics(player).style, expected, name + ': wrong signature shot family');
 }
 
+const shootingSource = fs.readFileSync(path.join(process.cwd(), 'src/shooting.ts'), 'utf8');
 const spriteSource = fs.readFileSync(path.join(process.cwd(), 'src/pixel-sprite.ts'), 'utf8');
 const rendererSource = fs.readFileSync(path.join(process.cwd(), 'src/renderer.ts'), 'utf8');
 const physicsSource = fs.readFileSync(path.join(process.cwd(), 'src/physics.ts'), 'utf8');
-assert.match(spriteSource, /shoot:\s*8/, 'Sprite system must provide eight in-between shot frames');
+assert.match(spriteSource, /shoot:\s*SHOT_SPRITE_FRAMES/, 'Sprite system must use the shared shot frame count');
 assert.match(spriteSource, /frame \/ \(POSE_FRAMES\.shoot - 1\)/, 'Sprite pose must interpolate across shot frames');
-assert.match(rendererSource, /Math\.round\(progress \* 7\)/, 'Renderer must select the matching shot frame');
-assert.match(physicsSource, /getShotHandPosition\(progress, mechanics\)/, 'Ball position must share the interpolated shot path');
+assert.match(shootingSource, /export const SHOT_SPRITE_FRAMES = 8/, 'Shot frame count must be centralized');
+assert.match(rendererSource, /getShotSpriteFrame\(progress\)/, 'Renderer must select the matching shot frame');
+assert.match(physicsSource, /getShotHandPosition\(getShotSpriteProgress\(progress\), mechanics\)/, 'Ball position must use the same quantized shot progress as the sprite');
 
 console.log('Shooting mechanics checks passed: 355 players, seven shot families, release/meter alignment, hand-path endpoints, signature assignments, and sprite/ball integration.');
