@@ -259,7 +259,7 @@ export class Directory extends DurableObject<Env> {
       'INSERT INTO users (username, nickname, salt, hash, created) VALUES (?, ?, ?, ?, ?) RETURNING id',
       username, nickname, salt, hash, Date.now()
     ).one().id;
-    this.sql.exec('INSERT INTO saves (user_id, gold, owned, lineup) VALUES (?, 0, ?, ?)', userId, JSON.stringify(STARTER_IDS), JSON.stringify(STARTER_IDS));
+    this.sql.exec('INSERT INTO saves (user_id, gold, owned, lineup) VALUES (?, 0, ?, ?)', userId, JSON.stringify(STARTER_IDS), JSON.stringify(STARTER_IDS.slice(0, 3)));
     return this.session(userId, this.newSession(userId));
   }
 
