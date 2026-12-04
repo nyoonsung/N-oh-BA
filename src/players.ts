@@ -268,7 +268,7 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'A. Sabonis': { hairStyle: 'long', beardStyle: 'full_beard', hairColor: '#70523c', hairAccentColor: '#a88869', facialHairColor: '#614633', headShape: 'square' }
 };
 
-const POSITION_STAT_INDEX: Record<Position, number> = { PG: 0, SG: 1, SF: 2, PF: 0, C: 1 };
+const POSITION_STAT_INDEX: Record<Position, number> = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 };
 
 /**
  * Refines the original 1–10 ratings to tenths and applies a small,
