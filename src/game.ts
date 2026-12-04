@@ -17,6 +17,7 @@ import {
 } from './defense';
 import { getShotMeterPosition, getShotTiming, timingBonus, type ShotTiming } from './shot-meter';
 import { getShotAutoReleaseTime, getShotMechanics } from './shooting';
+import { chooseDunkStyle } from './dunking';
 
 export interface GameInput {
   moveX: number;
@@ -705,6 +706,9 @@ export class GameEngine {
     if (onFrontSide && dist < dunkRange && dunkRating >= 5 && actor.stamina > 6) kind = 'dunk';
     else if (dist < 100) kind = 'layup';
     const value: 2 | 3 = kind === 'jumper' && isThreePointSpot(actor.x, actor.y, hoop.x) ? 3 : 2;
+    const dunkStyle = kind === 'dunk'
+      ? chooseDunkStyle(actor.profile.stats.dunk, gameRandom, actor.dunkStyle)
+      : null;
     let chanceBase = est.chance;
     const nearestFoe = opponents.reduce((m, o) => Math.min(m, distance2D(actor.x, actor.y, o.x, o.y) + Math.max(0, (o.x - hoop.x) * hoop.facing - (actor.x - hoop.x) * hoop.facing) * 0), 999);
     if (kind === 'dunk') chanceBase = clamp(0.88 + dunkRating * 0.01 - Math.max(0, 45 - nearestFoe) * 0.0035, 0.7, 0.97);
@@ -714,13 +718,14 @@ export class GameEngine {
     if (actor.team === 1 && !this.networkMode) chanceBase -= (1 - this.cpuSkill) * 0.16;
 
     actor.shot = {
-      kind, elapsed: 0, manual: manual && kind === 'jumper',
+      kind, elapsed: 0, dunkStyle, manual: manual && kind === 'jumper',
       releaseAt: kind === 'layup' ? 0.26 : kind === 'jumper' ? mechanics.releaseAt : 0,
       chanceBase, value, hoopX: hoop.x,
       startX: actor.x, startY: actor.y,
       targetX: hoop.x + hoop.facing * 15,
       targetY: 300 + clamp(actor.y - 300, -18, 18)
     };
+    actor.dunkStyle = dunkStyle;
     actor.action = kind === 'dunk' ? 'dunk' : 'shoot';
     actor.actionTimer = 0;
     actor.cooldown = 0.6;
@@ -773,6 +778,7 @@ export class GameEngine {
     const ball = this.ball!;
     const plan = actor.shot!;
     this.recordTrainingShot(actor);
+    actor.dunkStyle = plan.dunkStyle;
     actor.shot = null;
     actor.action = 'dunk';
     actor.actionTimer = 0.35;
