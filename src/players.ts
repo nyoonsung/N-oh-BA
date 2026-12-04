@@ -50,7 +50,27 @@ const DATA: Record<Position, Row[]> = {
     ['A. Iverson',3,'brown',0.90,0.90,'braids','goatee','ha',10,8,7,8],
     ['D. Rose',1,'brown',0.97,1.00,'dreads','stubble','',10,7,10,6],
     ['R. Rondo',9,'dark',0.93,0.95,'bald','goatee','h',8,6,6,9],
-    ['G. Payton',20,'dark',1.00,1.00,'bald','goatee','',8,7,6,10]
+    ['G. Payton',20,'dark',1.00,1.00,'bald','goatee','',8,7,6,10],
+    ["J. Kidd",2,"dark",1.02,1.05,"short","mustache","h",8,8,7,10],
+    ["T. Parker",9,"tan",0.96,0.95,"short","stubble","",9,8,6,7],
+    ["M. Conley",11,"brown",0.92,0.98,"short","goatee","",7,9,5,9],
+    ["J. Wall",2,"brown",0.98,1.00,"fade","goatee","a",10,7,9,7],
+    ["K. Lowry",7,"brown",0.96,1.15,"short","full_beard","a",7,9,6,8],
+    ["D. Williams",8,"light",1.00,1.05,"short","stubble","",8,9,7,7],
+    ["R. Rubio",9,"light",0.98,0.95,"long","stubble","",8,7,5,8],
+    ["B. Simmons",25,"brown",1.08,1.15,"short","goatee","a",9,5,9,10],
+    ["T. Haliburton",0,"brown",1.03,0.95,"short","none","",8,10,6,7],
+    ["J. Brunson",11,"brown",0.95,1.05,"short","full_beard","",8,9,7,7],
+    ["D. Garland",10,"brown",0.96,0.95,"fade","goatee","",8,9,6,6],
+    ["C. Cunningham",2,"brown",1.05,1.10,"short","goatee","a",7,8,8,8],
+    ["L. Ball",1,"brown",1.02,0.95,"afro","goatee","",9,9,9,6],
+    ["J. Murray",27,"brown",1.00,1.05,"short","full_beard","a",8,9,8,6],
+    ["F. VanVleet",5,"brown",0.93,1.05,"fade","full_beard","a",7,9,6,9],
+    ["T. Maxey",0,"brown",0.96,0.95,"short","goatee","a",10,9,8,6],
+    ["D. Schroder",17,"dark",0.96,0.95,"braids","goatee","",9,7,6,7],
+    ["O. Robertson",1,"brown",1.08,1.10,"short","mustache","",9,9,9,9],
+    ["W. Frazier",10,"dark",0.99,1.00,"afro","mustache","",8,8,7,10],
+    ["D. Stoudamire",3,"brown",0.90,1.00,"fade","goatee","a",9,8,6,7]
   ],
   SG: [
     ['D. Booker',1,'tan',1.04,1.00,'fade','full_beard','h',8,9,7,7],
@@ -72,7 +92,27 @@ const DATA: Record<Position, Row[]> = {
     ['T. McGrady',1,'brown',1.10,1.00,'fade','goatee','a',9,9,10,7],
     ['V. Carter',15,'brown',1.06,1.10,'bald','goatee','h',9,8,10,7],
     ['C. Drexler',22,'brown',1.08,1.05,'bald','mustache','',9,7,9,8],
-    ['P. Maravich',7,'light',1.04,0.95,'long','mustache','',8,9,5,6]
+    ['P. Maravich',7,'light',1.04,0.95,'long','mustache','',8,9,5,6],
+    ["J. West",44,"light",1.03,0.98,"short","goatee","",9,10,8,9],
+    ["G. Gervin",44,"brown",1.08,1.00,"afro","mustache","",9,9,8,7],
+    ["M. Richmond",2,"brown",1.05,1.10,"bald","goatee","",8,9,8,6],
+    ["B. Roy",7,"brown",1.03,1.10,"short","goatee","",8,9,9,7],
+    ["D. Sprewell",8,"brown",1.05,1.05,"braids","goatee","a",8,7,9,7],
+    ["M. Redd",22,"brown",1.06,1.00,"fade","stubble","",7,10,7,6],
+    ["J. Stackhouse",42,"brown",1.08,1.10,"braids","goatee","a",8,8,9,6],
+    ["J. Crawford",11,"brown",1.03,0.98,"braids","goatee","",9,9,8,5],
+    ["L. Williams",23,"brown",0.96,0.95,"short","goatee","",8,9,7,5],
+    ["J. Terry",31,"brown",1.00,0.95,"short","goatee","",7,9,7,7],
+    ["M. Finley",4,"brown",1.05,1.05,"bald","goatee","",8,8,8,7],
+    ["B. Hield",24,"dark",1.02,1.00,"short","none","",7,10,6,5],
+    ["J. Poole",3,"brown",0.99,0.95,"short","goatee","a",8,9,8,5],
+    ["A. Simons",1,"brown",1.00,0.98,"short","goatee","",8,9,8,5],
+    ["M. Beasley",5,"brown",1.02,1.02,"braids","goatee","",8,9,8,6],
+    ["R. Hamilton",32,"brown",1.03,0.95,"bald","none","h",8,9,7,9],
+    ["J. Dumars",4,"brown",1.02,1.05,"short","mustache","",8,8,8,9],
+    ["D. Thompson",33,"brown",1.08,1.05,"afro","mustache","",9,9,10,7],
+    ["J. Richardson",23,"brown",1.05,1.10,"short","goatee","a",9,8,10,8],
+    ["J. Clarkson",0,"brown",1.00,1.00,"dreads","goatee","",8,8,8,6]
   ],
   SF: [
     ['L. James',23,'brown',1.15,1.25,'short','full_beard','ha',9,8,10,9],
@@ -94,7 +134,27 @@ const DATA: Record<Position, Row[]> = {
     ['A. English',2,'brown',1.10,0.95,'short','mustache','',8,8,7,7],
     ['B. King',30,'dark',1.09,1.10,'bald','mustache','',8,7,9,7],
     ['J. Havlicek',17,'light',1.06,1.00,'short','none','',9,8,6,9],
-    ['K. Korver',26,'light',1.08,0.95,'short','stubble','',6,10,5,6]
+    ['K. Korver',26,'light',1.08,0.95,'short','stubble','',6,10,5,6],
+    ["J. Erving",6,"brown",1.16,1.05,"afro","goatee","",9,9,10,9],
+    ["S. Marion",31,"brown",1.12,1.05,"short","stubble","a",9,7,9,10],
+    ["R. Artest",15,"brown",1.10,1.15,"short","goatee","a",7,7,8,9],
+    ["A. Iguodala",9,"brown",1.08,1.05,"bald","goatee","",8,8,8,9],
+    ["R. Horry",5,"brown",1.12,1.10,"short","goatee","",7,8,8,8],
+    ["T. Prince",21,"dark",1.10,0.98,"short","none","",7,8,7,9],
+    ["S. Mullin",17,"light",1.09,1.00,"short","mustache","",7,10,7,7],
+    ["A. Kirilenko",47,"light",1.14,1.00,"short","stubble","",8,7,8,10],
+    ["R. Gay",22,"brown",1.14,1.05,"braids","goatee","",8,9,9,9],
+    ["R. Lewis",7,"brown",1.13,1.00,"short","goatee","",7,9,8,7],
+    ["P. Stojakovic",16,"light",1.12,1.00,"long","stubble","",6,10,8,7],
+    ["K. Middleton",22,"brown",1.08,1.05,"short","full_beard","",7,9,7,8],
+    ["J. Grant",9,"brown",1.13,1.02,"short","goatee","a",8,8,9,8],
+    ["D. Hunter",12,"dark",1.12,1.05,"short","goatee","",7,7,8,8],
+    ["F. Wagner",22,"light",1.13,1.05,"short","stubble","",8,9,8,8],
+    ["K. Kuzma",18,"brown",1.12,0.98,"dreads","goatee","",8,8,9,8],
+    ["J. Mashburn",24,"brown",1.11,1.10,"fade","goatee","",7,8,9,7],
+    ["E. Jones",6,"brown",1.09,1.00,"short","goatee","",8,8,8,9],
+    ["D. Granger",33,"brown",1.13,1.05,"short","goatee","",7,9,8,7],
+    ["C. Butler",3,"brown",1.08,1.10,"short","full_beard","",7,8,8,8]
   ],
   PF: [
     ['G. Antetokounmpo',34,'dark',1.20,1.20,'fade','full_beard','a',9,5,10,10],
@@ -116,7 +176,27 @@ const DATA: Record<Position, Row[]> = {
     ['K. McHale',32,'light',1.16,1.05,'short','mustache','',6,6,8,9],
     ['B. McAdoo',11,'brown',1.14,1.05,'afro','mustache','',8,8,8,8],
     ['P. Gasol',16,'light',1.20,1.10,'long','full_beard','',6,7,8,8],
-    ['S. Kemp',40,'brown',1.16,1.15,'fade','goatee','',8,5,10,8]
+    ['S. Kemp',40,'brown',1.16,1.15,'fade','goatee','',8,5,10,8],
+    ["B. Griffin",32,"light",1.14,1.20,"short","stubble","a",9,7,10,7],
+    ["A. Stoudemire",1,"brown",1.13,1.20,"short","goatee","",8,6,10,9],
+    ["C. Webber",4,"brown",1.17,1.20,"short","goatee","",8,8,9,8],
+    ["R. Wallace",30,"brown",1.14,1.15,"afro","goatee","",7,8,8,10],
+    ["L. Aldridge",12,"brown",1.16,1.10,"short","full_beard","",6,8,8,8],
+    ["C. Bosh",1,"brown",1.17,1.05,"bald","goatee","",7,9,8,9],
+    ["A. Horford",42,"dark",1.12,1.15,"short","full_beard","",6,8,7,10],
+    ["K. Love",42,"light",1.12,1.20,"short","full_beard","",6,9,7,7],
+    ["J. Collins",20,"light",1.14,1.10,"short","stubble","",8,8,9,8],
+    ["E. Mobley",4,"brown",1.18,1.10,"short","goatee","",8,7,8,10],
+    ["J. Smith Jr.",10,"brown",1.15,1.05,"short","goatee","",7,8,9,9],
+    ["T. Harris",12,"brown",1.12,1.10,"short","goatee","",7,8,8,7],
+    ["B. Portis",9,"brown",1.13,1.15,"short","goatee","h",7,7,9,8],
+    ["K. Anderson",5,"dark",1.10,1.10,"short","goatee","",6,7,7,9],
+    ["J. O'Neal",7,"brown",1.17,1.15,"fade","goatee","",7,7,9,10],
+    ["A. McDyess",24,"brown",1.16,1.15,"bald","goatee","",8,7,9,9],
+    ["D. Green",23,"brown",1.08,1.15,"short","goatee","a",7,7,7,10],
+    ["A. Jamison",4,"brown",1.13,1.10,"short","goatee","",8,8,9,8],
+    ["P. Millsap",4,"dark",1.10,1.15,"short","full_beard","",7,8,8,10],
+    ["K. Willis",42,"brown",1.16,1.25,"bald","goatee","",6,6,9,8]
   ],
   C: [
     ['N. Jokic',15,'light',1.18,1.25,'short','stubble','a',5,9,7,8],
@@ -138,7 +218,27 @@ const DATA: Record<Position, Row[]> = {
     ['P. Ewing',33,'dark',1.18,1.20,'fade','goatee','',6,6,9,9],
     ['M. Malone',2,'dark',1.15,1.25,'bald','mustache','g',6,4,9,9],
     ['B. Walton',32,'light',1.18,1.10,'long','full_beard','h',6,6,8,9],
-    ['A. Sabonis',11,'light',1.24,1.25,'short','none','',5,8,8,8]
+    ['A. Sabonis',11,'light',1.24,1.25,'short','none','',5,8,8,8],
+    ["Y. Ming",11,"light",1.28,1.25,"short","none","",6,9,10,10],
+    ["M. Gasol",33,"light",1.18,1.25,"short","full_beard","",5,8,8,10],
+    ["T. Chandler",6,"brown",1.22,1.10,"short","none","",7,2,8,10],
+    ["D. Howard",12,"brown",1.20,1.25,"short","goatee","a",9,6,10,10],
+    ["D. Mutombo",55,"dark",1.21,1.15,"short","mustache","",5,2,8,10],
+    ["A. Mourning",33,"brown",1.16,1.20,"short","mustache","",6,4,8,10],
+    ["A. Drummond",0,"brown",1.18,1.25,"short","goatee","",6,3,10,9],
+    ["J. Valanciunas",17,"light",1.20,1.25,"short","full_beard","",5,7,8,8],
+    ["B. Lopez",11,"light",1.22,1.15,"short","full_beard","",5,9,8,9],
+    ["N. Vucevic",9,"light",1.18,1.20,"short","full_beard","",5,8,8,7],
+    ["I. Zubac",40,"light",1.21,1.25,"short","full_beard","",5,4,8,9],
+    ["C. Capela",15,"dark",1.19,1.15,"short","none","",6,2,9,9],
+    ["N. Claxton",33,"brown",1.17,1.08,"short","goatee","",8,3,9,9],
+    ["M. Robinson",23,"brown",1.23,1.15,"fade","goatee","",7,2,9,10],
+    ["J. Nurkic",27,"light",1.20,1.28,"short","full_beard","",5,7,8,8],
+    ["S. Adams",12,"light",1.18,1.25,"long","full_beard","",5,3,8,10],
+    ["R. Parish",0,"brown",1.19,1.18,"short","mustache","",6,5,9,9],
+    ["B. Wallace",3,"dark",1.17,1.20,"bald","goatee","",8,1,8,10],
+    ["A. Bogut",6,"light",1.22,1.20,"short","stubble","",5,6,8,10],
+    ["D. Cousins",15,"brown",1.18,1.25,"short","full_beard","a",7,9,10,10]
   ]
 };
 
@@ -345,13 +445,15 @@ const invalidProfile = PLAYERS.find((player) => {
     !Number.isInteger(player.number) || player.number < 0 || player.number > 99;
 });
 
+const rosterNames = new Set(PLAYERS.map((player) => player.name.trim().toLowerCase()));
 if (
-  PLAYERS.length !== 100 ||
-  rosterIds.size !== 100 ||
-  (['PG', 'SG', 'SF', 'PF', 'C'] as Position[]).some((pos) => PLAYERS_BY_POSITION[pos].length !== 20) ||
+  PLAYERS.length !== 200 ||
+  rosterIds.size !== 200 ||
+  rosterNames.size !== 200 ||
+  (['PG', 'SG', 'SF', 'PF', 'C'] as Position[]).some((pos) => PLAYERS_BY_POSITION[pos].length !== 40) ||
   invalidProfile
 ) {
-  throw new Error('Roster integrity check failed: expected 100 unique players, 20 per position, and valid profile ranges.');
+  throw new Error('Roster integrity check failed: expected 200 uniquely named players, 40 per position, and valid profile ranges.');
 }
 
 // ---------------------------------------------------------------------------
@@ -400,7 +502,7 @@ if (STARTER_PLAYERS.length !== 3 || invalidStarter) {
   throw new Error('Starter roster integrity check failed: expected three starters with valid 1.0–10.0 ratings.');
 }
 
-/** Every player that can appear in the game: starters plus the 100-player draw pool. */
+/** Every player that can appear in the game: starters plus the 200-player draw pool. */
 export const ALL_PLAYERS: PlayerProfile[] = [...STARTER_PLAYERS, ...PLAYERS];
 
 export function findPlayer(id: string): PlayerProfile | undefined {

@@ -34,7 +34,7 @@ const starterSet = new Set(STARTER_IDS);
 const statTotal = (player: PlayerProfile): number =>
   Math.round((player.stats.speed + player.stats.threePoint + player.stats.dunk + player.stats.defense) * 10) / 10;
 
-/** Tier by tuned total rating: 33.1+ legend (12 players), 31.1–33.0 rare (34), the rest common (54). */
+/** Tier by tuned total rating. Each tier's draw pool grows automatically as the roster expands. */
 export function rarityOf(player: PlayerProfile): Rarity {
   if (starterSet.has(player.id)) return 'starter';
   const total = statTotal(player);

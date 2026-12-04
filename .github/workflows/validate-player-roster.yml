@@ -1,0 +1,31 @@
+name: Validate N-OH-BA player roster
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/players.ts"
+      - "src/economy.ts"
+      - "scripts/player-roster-smoke.cjs"
+      - ".github/workflows/validate-player-roster.yml"
+  pull_request:
+    branches: [main]
+
+jobs:
+  roster:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: TypeScript and Cloudflare build
+        run: npm run build:cf
+      - name: Compile player data for roster tests
+        run: npx tsc src/players.ts src/economy.ts --module commonjs --target ES2022 --moduleResolution node --outDir /tmp/n-oh-ba-roster-smoke --strict --skipLibCheck
+      - name: Verify player counts, profiles and draw pools
+        run: node scripts/player-roster-smoke.cjs /tmp/n-oh-ba-roster-smoke/players.js /tmp/n-oh-ba-roster-smoke/economy.js

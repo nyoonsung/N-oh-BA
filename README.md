@@ -70,13 +70,13 @@ All art is generated in code — no image files. Every player is built from roun
 - One draw costs 100 gold. Tier odds: common 70% (54 players), rare 25% (34), legend 5% (12); inside a tier every player is equally likely. Tiers come from the total of the four ratings (32–33 rare, 34+ legend).
 - Drawing a player you already own refunds 30 gold.
 - Gold, owned players and the last lineup are saved in the browser's localStorage, so they are per device / browser.
-- The CPU away team is still picked from the full 100-player pool.
+- The CPU away team is still picked from the full 200-player pool.
 
 Starter profiles live in STARTER_PLAYERS in src/players.ts; the economy and save logic is in src/progress.ts.
 
 ## Roster
 
-src/players.ts contains 100 player profiles: 20 each at PG, SG, SF, PF and C. Each profile stores uniform number, skin tone, height and body width, hair, beard, accessories and speed / three-point / dunk / defense ratings. A runtime integrity assertion checks the roster counts.
+src/players.ts contains 200 player profiles: 40 each at PG, SG, SF, PF and C, including 100 newly added players and a mix of current stars and all-time greats. Each profile stores uniform number, skin tone, height and body width, hair, beard, accessories and speed / three-point / dunk / defense ratings. A runtime integrity assertion checks the roster counts, unique names and profile ranges.
 
 ## GitHub Pages deployment
 
