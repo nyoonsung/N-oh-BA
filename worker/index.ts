@@ -502,8 +502,8 @@ export class Directory extends DurableObject<Env> {
     const rows = this.sql.exec<{
       username: string; nickname: string; owned: string; lineup: string; last_seen: number;
     }>(
-      'SELECT u.username, u.nickname, COALESCE(s.owned, ''[]'') AS owned, ' +
-      'COALESCE(s.lineup, ''[]'') AS lineup, MAX(ss.last_seen) AS last_seen ' +
+      "SELECT u.username, u.nickname, COALESCE(s.owned, '[]') AS owned, " +
+      "COALESCE(s.lineup, '[]') AS lineup, MAX(ss.last_seen) AS last_seen " +
       'FROM users u JOIN saves s ON s.user_id = u.id ' +
       'JOIN sessions ss ON ss.user_id = u.id AND ss.expires > ? ' +
       'WHERE u.id != ? GROUP BY u.id ' +
@@ -568,7 +568,7 @@ export class Directory extends DurableObject<Env> {
     const id = randomHex(12);
     this.sql.exec(
       'INSERT INTO trade_offers (id, from_user_id, to_user_id, offered_player_id, offered_gold, requested_player_id, requested_gold, status, created, expires) ' +
-      'VALUES (?, ?, ?, ?, ?, ?, ?, ''pending'', ?, ?)',
+      "VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)",
       id, fromUserId, target.id, offeredPlayerId, offeredGold, requestedPlayerId, requestedGold, now, now + 24 * 60 * 60_000
     );
     return { id, status: 'pending', expires: now + 24 * 60 * 60_000 };
