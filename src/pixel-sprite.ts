@@ -594,6 +594,78 @@ function poseSpec(view: SpriteView, pose: SpritePose, frame: number, mechanics?:
   return s;
 }
 
+export interface SpriteHandOffset {
+  /** Horizontal sprite pixels from the player anchor; positive is screen-right. */
+  x: number;
+  /** Vertical sprite pixels above the player anchor. */
+  y: number;
+}
+
+/** Calculates the exact hand coordinate used by the rendered shot pose. */
+export function getShotBallHandOffset(player: PlayerProfile, view: SpriteView, frame: number): SpriteHandOffset {
+  const normalizedFrame = Math.max(0, Math.min(POSE_FRAMES.shoot - 1, Math.floor(frame)));
+  const key = player.id + '|' + view + '|' + normalizedFrame;
+  const cached = shotHandOffsetCache.get(key);
+  if (cached) return cached;
+
+  const mechanics = getShotMechanics(player);
+  const spec = poseSpec(view, 'shoot', normalizedFrame, mechanics);
+  const { heightScale, bodyWidth } = player.appearance;
+  const legLen = Math.round(15 + (heightScale - 1) * 22);
+  const torsoLen = Math.round(16 + (heightScale - 1) * 12);
+  const thighLen = legLen * 0.52;
+  const calfLen = legLen * 0.5;
+  const upperLen = 7.2 + (heightScale - 1) * 6;
+  const foreLen = 6.8 + (heightScale - 1) * 5;
+  const upperRadius = 2.3 + (bodyWidth - 1) * 1.8;
+  const sw = 7.6 + (bodyWidth - 1) * 7;
+  const cx = ANCHOR_X;
+  const side = view === 'side';
+
+  const sideAnkleY = (leg: LegPose): number =>
+    Math.cos(rad(leg.thigh)) * thighLen + Math.cos(rad(leg.calf)) * calfLen;
+  const lowest = side
+    ? Math.max(sideAnkleY(spec.legA), sideAnkleY(spec.legB))
+    : Math.max(legLen - spec.frontA.lift * 1.6, legLen - spec.frontB.lift * 1.6);
+  const shift = (ANCHOR_Y - 4) - lowest;
+  const hipY = shift;
+  const waistY = hipY - 3 + spec.torsoDrop * 0.5;
+  const shY = waistY - torsoLen + spec.torsoDrop;
+
+  let shoulder: Vec;
+  let arm: ArmPose;
+  let sign: number;
+  if (side) {
+    shoulder = { x: cx + 0.5 + spec.lean, y: shY + 1.5 };
+    arm = spec.armA;
+    sign = 1;
+  } else if (mechanics.style === 'hook') {
+    shoulder = { x: cx - sw + upperRadius * 0.55, y: shY + 1.6 };
+    arm = spec.armA;
+    sign = -1;
+  } else {
+    shoulder = { x: cx + sw - upperRadius * 0.55, y: shY + 1.6 };
+    arm = spec.armB;
+    sign = 1;
+  }
+
+  const elbow = {
+    x: shoulder.x + sign * Math.sin(rad(arm.upper)) * upperLen,
+    y: shoulder.y + Math.cos(rad(arm.upper)) * upperLen
+  };
+  const hand = {
+    x: elbow.x + sign * Math.sin(rad(arm.fore)) * foreLen,
+    y: elbow.y + Math.cos(rad(arm.fore)) * foreLen
+  };
+  const result = { x: hand.x - ANCHOR_X, y: ANCHOR_Y - hand.y };
+  shotHandOffsetCache.set(key, result);
+  if (shotHandOffsetCache.size > 2048) {
+    const oldest = shotHandOffsetCache.keys().next().value;
+    if (oldest) shotHandOffsetCache.delete(oldest);
+  }
+  return result;
+}
+
 function rad(deg: number): number { return deg * Math.PI / 180; }
 
 // ---------------------------------------------------------------------------
@@ -1238,6 +1310,7 @@ export function buildBallSprite(frame: number): HTMLCanvasElement {
 // Caches
 
 const playerCache = new Map<string, HTMLCanvasElement>();
+const shotHandOffsetCache = new Map<string, SpriteHandOffset>();
 const ballCache: HTMLCanvasElement[] = [];
 
 export function getPlayerSprite(player: PlayerProfile, team: TeamId, view: SpriteView, pose: SpritePose, frame: number, shotStyle?: ShotStyle): HTMLCanvasElement {
