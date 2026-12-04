@@ -185,7 +185,25 @@ export class Directory extends DurableObject<Env> {
     let league: LeagueCareer;
     try { league = normalizeLeagueCareer(JSON.parse(row.league || '{}')); }
     catch { league = normalizeLeagueCareer(null); }
-    return { gold: row.gold, owned: JSON.parse(row.owned), lineup: JSON.parse(row.lineup), draws: row.draws, league };
+    let owned: string[];
+    let lineup: string[];
+    try {
+      const parsedOwned: unknown = JSON.parse(row.owned);
+      owned = Array.isArray(parsedOwned) ? parsedOwned.filter((id): id is string => typeof id === 'string') : [];
+    } catch { owned = []; }
+    try {
+      const parsedLineup: unknown = JSON.parse(row.lineup);
+      lineup = Array.isArray(parsedLineup) ? parsedLineup.filter((id): id is string => typeof id === 'string').slice(0, 3) : [];
+    } catch { lineup = []; }
+    // Existing accounts receive newly added starter players automatically.
+    let startersAdded = false;
+    for (const id of STARTER_IDS) {
+      if (!owned.includes(id)) { owned.push(id); startersAdded = true; }
+    }
+    if (startersAdded) {
+      this.sql.exec('UPDATE saves SET owned = ? WHERE user_id = ?', JSON.stringify(owned), userId);
+    }
+    return { gold: row.gold, owned, lineup, draws: row.draws, league };
   }
 
   private newSession(userId: number): string {
