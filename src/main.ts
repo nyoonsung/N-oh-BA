@@ -317,7 +317,7 @@ app.innerHTML = `
         <div class="trade-layout">
           <aside class="trade-online-panel">
             <div class="trade-section-title"><div><span>LIVE USERS</span><h3>현재 온라인</h3></div><b id="trade-online-count">0명</b></div>
-            <p class="trade-muted">최근 90초 안에 활동한 계정입니다. 이용자를 선택하면 거래 조건을 작성할 수 있어요.</p>
+            <p class="trade-muted">최근 90초 안에 활동한 계정입니다. 내 계정도 표시되며, 다른 이용자만 거래 상대로 선택할 수 있어요.</p>
             <div class="trade-online-list" id="trade-online-list"><p class="trade-empty">온라인 이용자를 확인하는 중...</p></div>
             <button class="hud-btn trade-refresh-btn" id="trade-refresh-btn" type="button">목록 새로고침</button>
           </aside>
@@ -2142,6 +2142,7 @@ interface OnlineTrader {
   nickname: string;
   last_seen: number;
   playerIds: string[];
+  is_self: boolean;
 }
 interface TradeRecord {
   id: string;
@@ -2201,11 +2202,13 @@ function renderTradeOnlineUsers(): void {
   tradeOnlineList.innerHTML = tradeUsers.map((user) => {
     const active = selectedTradeTarget?.username === user.username;
     const count = user.playerIds.length;
-    return '<button class="trade-user-card ' + (active ? 'selected' : '') +
-      '" type="button" data-trade-user="' + escapeText(user.username) + '" aria-pressed="' + active + '">' +
+    const isSelf = user.is_self;
+    return '<button class="trade-user-card ' + (active ? 'selected' : '') + (isSelf ? ' is-self' : '') +
+      '" type="button" data-trade-user="' + escapeText(user.username) + '" aria-pressed="' + active + '"' +
+      (isSelf ? ' disabled aria-label="' + escapeText(user.nickname) + ', 내 계정"' : '') + '>' +
       '<span class="trade-user-dot"></span><span class="trade-user-copy"><strong>' +
       escapeText(user.nickname) + '</strong><small>@' + escapeText(user.username) +
-      ' · 거래 가능 선수 ' + count + '명</small></span><b>' + (active ? '선택됨' : '거래') + '</b></button>';
+      ' · 거래 가능 선수 ' + count + '명</small></span><b>' + (isSelf ? '나' : active ? '선택됨' : '거래') + '</b></button>';
   }).join('');
 }
 
@@ -2325,7 +2328,7 @@ tradeOnlineList.addEventListener('click', (event) => {
   const button = (event.target as Element).closest<HTMLButtonElement>('[data-trade-user]');
   const username = button?.dataset.tradeUser;
   if (!username) return;
-  selectedTradeTarget = tradeUsers.find((user) => user.username === username) ?? null;
+  selectedTradeTarget = tradeUsers.find((user) => user.username === username && !user.is_self) ?? null;
   renderTradeOnlineUsers();
   renderTradeTarget();
   if (selectedTradeTarget) setTradeStatus(selectedTradeTarget.nickname + ' 님에게 보낼 거래 조건을 작성하세요.');
