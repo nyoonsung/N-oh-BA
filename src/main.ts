@@ -173,6 +173,7 @@ app.innerHTML = `
     <div id="account-overlay" class="draw-overlay" hidden>
       <form class="draw-card account-card" id="account-form" novalidate>
         <div class="result-label">ACCOUNT / 계정</div>
+        <h2 class="account-title">N-OH-BA</h2>
         <div class="account-tabs" role="tablist">
           <button class="tab active" type="button" data-account-mode="login">로그인</button>
           <button class="tab" type="button" data-account-mode="register">회원가입</button>
@@ -1170,8 +1171,13 @@ function applySave(save: SaveData | null): void {
   renderLobby();
 }
 
-function openAccount(): void {
+const accountCancel = document.querySelector<HTMLButtonElement>('#account-cancel')!;
+
+/** atStart: the welcome screen shown when the game opens (closing it = play as guest). */
+function openAccount(atStart = false): void {
   setAccountMode('login');
+  accountCancel.textContent = atStart ? '게스트로 시작' : '닫기';
+  accountOverlay.classList.toggle('welcome', atStart);
   accountOverlay.hidden = false;
   accountUsername.focus({ preventScroll: true });
 }
@@ -1183,7 +1189,7 @@ accountButton.addEventListener('click', () => {
 document.querySelectorAll<HTMLButtonElement>('[data-account-mode]').forEach((tab) => {
   tab.addEventListener('click', () => setAccountMode(tab.dataset.accountMode === 'register' ? 'register' : 'login'));
 });
-document.querySelector<HTMLButtonElement>('#account-cancel')!.addEventListener('click', () => { accountOverlay.hidden = true; });
+accountCancel.addEventListener('click', () => { accountOverlay.hidden = true; });
 accountForm.addEventListener('submit', (event) => {
   event.preventDefault();
   accountError.textContent = '';
@@ -1215,6 +1221,8 @@ void serverAvailable().then(async (online) => {
     if (session) applySave(session.save);
     else syncAccountUi();
   }
+  // Not logged in: start with the login screen (guests can skip it).
+  if (!isLoggedIn() && !isGameActive()) openAccount(true);
 });
 
 setTouchMode(detectTouchDevice());
