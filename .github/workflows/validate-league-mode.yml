@@ -20,3 +20,7 @@ jobs:
         run: npm install
       - name: TypeScript and Cloudflare build validation
         run: npm run build:cf
+      - name: Compile league rules for smoke test
+        run: npx tsc src/league.ts --module commonjs --target ES2022 --moduleResolution node --outDir /tmp/n-oh-ba-league-smoke --strict --skipLibCheck
+      - name: Verify all franchises, season format and title progression
+        run: node scripts/league-smoke.cjs /tmp/n-oh-ba-league-smoke/league.js
