@@ -88,6 +88,10 @@ export interface Ball {
   trailTimer: number;
   rimHits: number;
   scoredHoop: number | null;
+  /** Planned flight time of the current pass. */
+  passTime: number;
+  /** How strongly a pass steers toward its receiver (0 = plain arc). */
+  homing: number;
 }
 
 export interface BallEvents {
@@ -116,7 +120,7 @@ export function createBall(owner: Actor): Ball {
     x: owner.x, y: owner.y, z: 26, vx: 0, vy: 0, vz: 0, spin: 0,
     mode: 'held', ownerId: owner.id, shooterId: null, passerId: null, targetId: null,
     targetX: null, targetY: null, shotTeam: null, shotValue: 2, isDunk: false, isAlleyOop: false,
-    age: 0, lastTouchTeam: owner.team, trailTimer: 0, rimHits: 0, scoredHoop: null
+    age: 0, lastTouchTeam: owner.team, trailTimer: 0, rimHits: 0, scoredHoop: null, passTime: 0, homing: 0
   };
 }
 
@@ -203,12 +207,13 @@ export function launchShot(ball: Ball, actor: Actor, aimX: number, aimY: number,
   ball.spin = -8 * Math.sign(v.vx || 1);
 }
 
-export function passBall(ball: Ball, from: Actor, target: Actor, alleyOop = false, lead = 0.0, lob = false): void {
+export function passBall(ball: Ball, from: Actor, target: Actor, alleyOop = false, lead = 0.0, lob = false, homing = 0): void {
   const startZ = alleyOop ? 70 : lob ? 44 : 36;
   const targetZ = alleyOop ? 96 : lob ? 40 : 28;
   const dist = distance2D(from.x, from.y, target.x, target.y);
   const travelTime = lob ? Math.max(0.62, dist / 460) : Math.max(0.2, dist / (alleyOop ? 560 : 820));
-  const leadTime = Math.min(0.35, lead || travelTime);
+  // Homing passes chase the receiver themselves, so they aim at where the receiver is now.
+  const leadTime = homing > 0 ? 0 : Math.min(0.35, lead || travelTime);
   const tx = clamp(target.x + target.vx * leadTime * 0.85, 30, WORLD_WIDTH - 30);
   const ty = clamp(target.y + target.vy * leadTime * 0.85, 40, WORLD_HEIGHT - 40);
   const sx = from.x + from.facing * 10;
@@ -234,6 +239,8 @@ export function passBall(ball: Ball, from: Actor, target: Actor, alleyOop = fals
   ball.rimHits = 0;
   ball.lastTouchTeam = from.team;
   ball.spin = 6;
+  ball.passTime = travelTime;
+  ball.homing = homing;
 }
 
 export function makeLooseBall(ball: Ball, vx: number, vy: number, vz = 180): void {
@@ -344,8 +351,32 @@ export function stepBall(ball: Ball, actors: Actor[], dt: number): BallEvents {
   }
   if (ball.mode === 'shot' && ball.z < 60 && ball.vz < 0 && !events.scored) ball.mode = 'loose';
 
+  if (ball.mode === 'pass' && ball.homing > 0) {
+    const target = actors.find((actor) => actor.id === ball.targetId);
+    if (target) {
+      // Steer the flight toward the receiver's current spot so it arrives on time.
+      const remain = Math.max(0.12, ball.passTime - ball.age);
+      let dvx = (target.x - ball.x) / remain;
+      let dvy = (target.y - ball.y) / remain;
+      const sp = Math.hypot(dvx, dvy);
+      if (sp > 900) { dvx *= 900 / sp; dvy *= 900 / sp; }
+      const k = Math.min(1, ball.homing * dt);
+      ball.vx += (dvx - ball.vx) * k;
+      ball.vy += (dvy - ball.vy) * k;
+      ball.targetX = target.x;
+      ball.targetY = target.y;
+      // Keep the ball catchable instead of letting it hit the floor short of the receiver.
+      if (ball.z < 26 && distance2D(ball.x, ball.y, target.x, target.y) > 24 && ball.age < ball.passTime + 0.5) {
+        ball.z = 26;
+        ball.vz = Math.max(0, ball.vz);
+      }
+    }
+  }
+
   if (ball.mode === 'pass') {
     const target = actors.find((actor) => actor.id === ball.targetId);
+    const catchRadius = ball.homing > 0 ? 36 : 28;
+    const timeout = Math.max(1.6, ball.passTime + (ball.homing > 0 ? 0.7 : 0.25));
     let interceptor: Actor | null = null;
     let best = Infinity;
     for (const actor of actors) {
@@ -357,9 +388,9 @@ export function stepBall(ball: Ball, actors: Actor[], dt: number): BallEvents {
     }
     if (interceptor) {
       events.caught = interceptor;
-    } else if (target && distance2D(ball.x, ball.y, target.x, target.y) < 28 && ball.z < target.z + 84 && ball.age > 0.06) {
+    } else if (target && distance2D(ball.x, ball.y, target.x, target.y) < catchRadius && ball.z < target.z + 84 && ball.age > 0.06) {
       events.caught = target;
-    } else if (ball.age > 1.6 || (ball.z <= BALL_RADIUS + 1 && ball.age > 0.3)) {
+    } else if (ball.age > timeout || (ball.z <= BALL_RADIUS + 1 && ball.age > 0.3)) {
       ball.mode = 'loose';
       ball.targetId = null;
     }

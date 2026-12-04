@@ -31,13 +31,14 @@ The production bundle is generated in the dist/ directory.
 | X / Space (hold → release) | Jump shot: hold to rise, release when the meter reaches the green band at the top |
 | X near the rim | Layup or dunk (dunk range depends on the player's dunk rating) |
 | X on defense | Jump to block or contest |
-| C | Switch to the teammate closest to the ball |
+| C | Switch to the teammate closest to the ball (on defense this also happens automatically) |
 | Touch buttons | On-screen pad, turbo, pass/steal, shoot/block and switch controls on touch displays |
 
 ## Match rules and systems
 
 - 3 on 3, red home kits vs. blue away kits, two 2-minute halves with a side switch and a 1-minute overtime on ties.
-- 24-second shot clock, out-of-bounds and baseline inbounds after every score.
+- 24-second shot clock, out-of-bounds and baseline inbounds after every score. On an inbound the nearest teammate comes back to take a short pass, and the pass tracks the receiver so it isn't turned over. Press Z to throw it in early.
+- On defense, control automatically moves to the teammate closest to the ball (or to where an opponent's pass is headed).
 - Real 3D ball physics: a torus-shaped rim, a backboard you can bank off, ground bounces and rolling. Made shots fall through the net; misses rattle off the rim and turn into live rebounds.
 - Shot timing meter (perfect / green / orange / late), contest penalties from nearby and airborne defenders, two- and three-point zones that match the painted lines.
 - Jump shots release from the top of the jump, so defenders can block them; dunks are a short flight to the rim and can be rejected.

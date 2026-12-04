@@ -3,7 +3,7 @@ import {
   clamp, distance2D, isThreePointSpot, type TeamId
 } from './constants';
 import type { PlayerProfile } from './players';
-import { choosePassTarget, estimateShotChance, getAIIntent, goalXForTeam } from './ai';
+import { choosePassTarget, estimateShotChance, getAIIntent, goalXForTeam, passIsSafe } from './ai';
 import {
   attachBall, createActor, createBall, launchShot, makeLooseBall, moveActor, passBall, releaseOwner,
   separateActors, stepBall, updateHeldBall, type Actor, type Ball, type BoxScore
@@ -102,6 +102,11 @@ export class GameEngine {
   private deadTimer = 0;
   private deadNext: { team: TeamId; hoopX: number | null } | null = null;
   private inboundTimer = 0;
+  /** Extra time spent waiting for the inbound receiver to get open. */
+  private inboundWait = 0;
+  private inboundPlan: { receiverId: string; x: number; y: number } | null = null;
+  /** Prevents the defensive auto-switch from flickering between players. */
+  private autoSwitchCooldown = 0;
   private lastShotTeam: TeamId | null = null;
   private assistLinks: Record<string, { passerId: string; time: number }> = {};
   private pendingQuarterEnd = false;
@@ -135,6 +140,9 @@ export class GameEngine {
     this.result = null;
     this.deadTimer = 0;
     this.deadNext = null;
+    this.inboundPlan = null;
+    this.inboundWait = 0;
+    this.autoSwitchCooldown = 0;
 
     userRoster.forEach((profile, i) => this.actors.push(createActor(profile, 0, i, 320, 300)));
     opponentRoster.forEach((profile, i) => this.actors.push(createActor(profile, 1, i, 830, 300)));
@@ -213,6 +221,9 @@ export class GameEngine {
     // ---------------- user input ----------------
     const me = this.demoMode ? undefined : this.controlledActor;
     if (input.switchPressed && !this.demoMode) this.switchControlledPlayer();
+    if (me && input.passPressed && ball.mode === 'inbound' && me.hasBall && this.inboundTimer <= 0) {
+      this.throwInbound(me);
+    }
     if (me && this.inboundTimer <= 0 && this.deadTimer <= 0) {
       if (input.passPressed) this.handlePassOrSteal(me, input.moveX, input.moveY);
       if (input.shootPressed) {
@@ -225,7 +236,8 @@ export class GameEngine {
     // ---------------- movement & AI ----------------
     const aiContextFor = (team: TeamId) => ({
       actors: this.actors, ball, quarter: this.quarter, shotClock: this.shotClock,
-      onFire: this.onFireTeam === team, skill: team === 1 ? CPU_SKILL : TEAMMATE_SKILL
+      onFire: this.onFireTeam === team, skill: team === 1 ? CPU_SKILL : TEAMMATE_SKILL,
+      inbound: ball.mode === 'inbound' ? this.inboundPlan : null
     });
     for (const actor of this.actors) {
       actor.aiTimer = Math.max(0, actor.aiTimer - dt);
@@ -248,6 +260,7 @@ export class GameEngine {
     }
     separateActors(this.actors);
     for (const actor of this.actors) this.updateView(actor, dt);
+    this.autoSwitchDefender(dt);
 
     // ---------------- shots in progress ----------------
     for (const actor of this.actors) {
@@ -276,7 +289,14 @@ export class GameEngine {
     }
     if (ball.mode === 'inbound' && owner) {
       this.inboundTimer = Math.max(0, this.inboundTimer - dt);
-      if (this.inboundTimer === 0) this.throwInbound(owner);
+      if (this.inboundTimer === 0) {
+        // Wait (briefly) for the receiver to come back so the pass is short and clean.
+        this.inboundWait += dt;
+        const plan = this.inboundPlan;
+        const receiver = plan ? this.actors.find((a) => a.id === plan.receiverId) : undefined;
+        const ready = !plan || !receiver || distance2D(receiver.x, receiver.y, plan.x, plan.y) < 45;
+        if (ready || this.inboundWait > 1.1) this.throwInbound(owner);
+      }
     }
 
     if (ball.mode === 'pass' || ball.mode === 'shot' || ball.mode === 'loose' || ball.mode === 'dead') {
@@ -399,7 +419,38 @@ export class GameEngine {
     }
     if (next) {
       this.controlledId = next.id;
+      this.autoSwitchCooldown = 1.2;
       this.announce('조작: ' + localizePlayerName(next.profile.name), 0.5);
+    }
+  }
+
+  /** On defense, hand the user whichever teammate is closest to the ball. */
+  private autoSwitchDefender(dt: number): void {
+    this.autoSwitchCooldown = Math.max(0, this.autoSwitchCooldown - dt);
+    if (this.demoMode || this.autoSwitchCooldown > 0) return;
+    const ball = this.ball!;
+    const me = this.controlledActor;
+    if (!me || me.hasBall || me.shot) return;
+    // Don't yank control away mid-jump or mid reach-in.
+    if (me.z > 0 || me.action === 'block' || me.action === 'jump' || me.action === 'pass') return;
+    const carrier = this.actors.find((a) => a.hasBall);
+    const defending = (carrier !== undefined && carrier.team === 1 && (ball.mode === 'held' || ball.mode === 'inbound'))
+      || (ball.mode === 'pass' && ball.lastTouchTeam === 1);
+    if (!defending) return;
+    // For a pass in flight, the spot that matters is where it's going.
+    const px = ball.mode === 'pass' && ball.targetX !== null ? ball.targetX : ball.x;
+    const py = ball.mode === 'pass' && ball.targetY !== null ? ball.targetY : ball.y;
+    const mine = this.actors.filter((a) => a.team === 0 && !a.shot);
+    let best = me;
+    let bestD = distance2D(me.x, me.y, px, py);
+    const myD = bestD;
+    for (const a of mine) {
+      const d = distance2D(a.x, a.y, px, py);
+      if (d < bestD) { best = a; bestD = d; }
+    }
+    if (best !== me && bestD + 30 < myD) {
+      this.controlledId = best.id;
+      this.autoSwitchCooldown = 0.45;
     }
   }
 
@@ -716,15 +767,35 @@ export class GameEngine {
   }
 
   private throwInbound(inbounder: Actor): void {
+    const ball = this.ball!;
     const teammates = this.actors.filter((c) => c.team === inbounder.team);
     const opponents = this.actors.filter((c) => c.team !== inbounder.team);
-    const open = teammates.filter((t) => t.id !== inbounder.id)
-      .map((t) => ({ t, open: opponents.reduce((m, o) => Math.min(m, distance2D(t.x, t.y, o.x, o.y)), 999), d: distance2D(t.x, t.y, inbounder.x, inbounder.y) }))
-      .sort((a, b) => (b.open * 1.2 - b.d * 0.5) - (a.open * 1.2 - a.d * 0.5));
-    const target = open[0]?.t ?? choosePassTarget(inbounder, teammates, opponents, goalXForTeam(inbounder.team, this.quarter))!;
-    this.ball!.mode = 'held';
-    passBall(this.ball!, inbounder, target, false, 0, true);
+    const plan = this.inboundPlan;
+    const designated = plan ? teammates.find((t) => t.id === plan.receiverId) : undefined;
+    let target: Actor | undefined;
+    if (designated && passIsSafe(inbounder, designated, opponents)) {
+      target = designated;
+    } else {
+      // Best open teammate, favouring short throws with a clear lane.
+      target = teammates.filter((t) => t.id !== inbounder.id)
+        .map((t) => {
+          const open = opponents.reduce((m, o) => Math.min(m, distance2D(t.x, t.y, o.x, o.y)), 999);
+          const d = distance2D(t.x, t.y, inbounder.x, inbounder.y);
+          const safe = passIsSafe(inbounder, t, opponents) ? 120 : 0;
+          return { t, score: Math.min(open, 200) * 1.2 - d * 0.6 + safe };
+        })
+        .sort((a, b) => b.score - a.score)[0]?.t
+        ?? choosePassTarget(inbounder, teammates, opponents, goalXForTeam(inbounder.team, this.quarter)) ?? undefined;
+    }
+    if (!target) return;
+    const dist = distance2D(inbounder.x, inbounder.y, target.x, target.y);
+    // Short, clear lanes get a crisp chest pass; anything else is lobbed over the defense.
+    const lob = dist > 260 || !passIsSafe(inbounder, target, opponents);
+    ball.mode = 'held';
+    passBall(ball, inbounder, target, false, 0, lob, 9);
     inbounder.cooldown = 0.3;
+    this.inboundPlan = null;
+    this.inboundWait = 0;
     playSfx('pass', 0.6);
     if (inbounder.team === 0) this.controlledId = target.id;
   }
@@ -906,14 +977,23 @@ export class GameEngine {
     const ownHoop = this.hoopFor((1 - team) as TeamId); // the basket this team defends
     const baseHoop = scoredHoopX !== null ? (scoredHoopX < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right) : ownHoop;
     const teamActors = this.actors.filter((a) => a.team === team);
-    const receiver = teamActors.slice().sort((a, b) => distance2D(a.x, a.y, baseHoop.x, 300) - distance2D(b.x, b.y, baseHoop.x, 300))[0];
-    receiver.x = baseHoop.x - baseHoop.facing * 48;
-    receiver.y = 300 + (receiver.index - 1) * 50 + 40;
-    receiver.vx = 0; receiver.vy = 0; receiver.z = 0;
-    receiver.facing = baseHoop.facing as 1 | -1;
-    receiver.view = 'side';
-    receiver.action = 'idle';
-    attachBall(ball, receiver);
+    const inbounder = teamActors.slice().sort((a, b) => distance2D(a.x, a.y, baseHoop.x, 300) - distance2D(b.x, b.y, baseHoop.x, 300))[0];
+    inbounder.x = baseHoop.x - baseHoop.facing * 48;
+    inbounder.y = 300 + (inbounder.index - 1) * 50 + 40;
+    inbounder.vx = 0; inbounder.vy = 0; inbounder.z = 0;
+    inbounder.facing = baseHoop.facing as 1 | -1;
+    inbounder.view = 'side';
+    inbounder.action = 'idle';
+    attachBall(ball, inbounder);
+    // The closest teammate comes back to a spot just inside the floor to take the throw.
+    const helper = teamActors.filter((a) => a.id !== inbounder.id)
+      .sort((a, b) => distance2D(a.x, a.y, inbounder.x, inbounder.y) - distance2D(b.x, b.y, inbounder.x, inbounder.y))[0];
+    this.inboundWait = 0;
+    this.inboundPlan = helper ? {
+      receiverId: helper.id,
+      x: clamp(inbounder.x + baseHoop.facing * 150, 60, WORLD_WIDTH - 60),
+      y: clamp(inbounder.y + (inbounder.y >= 300 ? 80 : -80), 90, WORLD_HEIGHT - 90)
+    } : null;
     ball.mode = 'inbound';
     ball.shotTeam = null;
     ball.isDunk = false;
@@ -921,7 +1001,7 @@ export class GameEngine {
     ball.passerId = null;
     ball.lastTouchTeam = team;
     this.inboundTimer = formation ? 1.1 : 0.75;
-    if (team === 0) this.controlledId = receiver.id;
+    if (team === 0) this.controlledId = inbounder.id;
     else this.pickDefender();
   }
 

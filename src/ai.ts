@@ -16,6 +16,8 @@ export interface AIContext {
   onFire: boolean;
   /** 0 (easy) … 1 (hard) */
   skill: number;
+  /** Designated inbound receiver and the spot they come back to. */
+  inbound?: { receiverId: string; x: number; y: number } | null;
 }
 
 function goalFor(team: number, quarter: number): number {
@@ -172,6 +174,12 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number): AIInten
     const offenseTeam = ball.lastTouchTeam;
     const attackX = goalFor(offenseTeam, ctx.quarter);
     const dir = attackX > WORLD_WIDTH / 2 ? -1 : 1;
+    if (ball.mode === 'inbound' && ctx.inbound && ctx.inbound.receiverId === actor.id) {
+      // Come back to the inbounder for a short, safe pass.
+      const d = set(ctx.inbound.x, ctx.inbound.y, 6);
+      intent.turbo = d > 40;
+      return intent;
+    }
     if (actor.team === offenseTeam) set(attackX + dir * (320 + actor.index * 40), 160 + actor.index * 140, 20);
     else set(attackX + dir * (180 + actor.index * 30), 180 + actor.index * 120, 20);
     return intent;
