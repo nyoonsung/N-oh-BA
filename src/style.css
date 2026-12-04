@@ -1576,3 +1576,87 @@ html.immersive body {
 .leaderboard-footer span:last-child{color:#e4cb8f;font-weight:900}
 .pvp-ranking-status{margin:9px auto 0;color:#a4daba;font-size:10px;font-weight:800;text-align:center}
 @media(max-width:580px){.leaderboard-overlay{padding:8px}.leaderboard-modal{max-height:88vh}.leaderboard-header{padding:14px}.leaderboard-tabs{padding:10px 12px 0}.leaderboard-status{margin:10px 14px}.leaderboard-table-wrap{margin:0 10px}.leaderboard-table th,.leaderboard-table td{padding:8px 6px;font-size:10px}.leaderboard-footer{padding:10px 14px;flex-direction:column}}
+
+
+/* ------------------------------------------------------------------
+   Online player / gold trading
+------------------------------------------------------------------ */
+.trade-overlay{position:fixed;inset:0;z-index:135;display:grid;place-items:center;padding:14px}
+.trade-overlay[hidden]{display:none!important}
+.trade-backdrop{position:absolute;inset:0;background:rgba(3,7,14,.86);backdrop-filter:blur(8px)}
+.trade-modal{position:relative;width:min(1120px,100%);max-height:min(92vh,900px);overflow:auto;background:linear-gradient(145deg,#1b2d45,#101b2c);border:1px solid #8b7953;box-shadow:0 24px 90px #000c;color:#f2ead8}
+.trade-header{position:sticky;top:0;z-index:2;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:19px 22px;background:linear-gradient(145deg,#20344f,#17263c);border-bottom:1px solid #435873}
+.trade-header>div>span,.trade-section-title>div>span{display:block;color:#e2c57f;font:800 9px monospace;letter-spacing:.16em}
+.trade-header h2{margin:5px 0 5px;font:900 clamp(20px,3vw,26px) monospace;letter-spacing:-.04em}
+.trade-header p{margin:0;color:#9aacc2;font:11px/1.5 "Malgun Gothic",sans-serif}
+.trade-close{flex:0 0 36px;width:36px;height:36px;border:1px solid #61738d;background:#22334b;color:#f5e6c3;font-size:25px;cursor:pointer}
+.trade-layout{display:grid;grid-template-columns:minmax(230px,.72fr) minmax(0,1.7fr);gap:14px;padding:15px}
+.trade-online-panel,.trade-compose-panel,.trade-history-panel{min-width:0;padding:14px;background:rgba(9,18,31,.52);border:1px solid #344a64}
+.trade-section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px}
+.trade-section-title h3{margin:4px 0 0;color:#f4ead3;font:900 15px "Malgun Gothic",sans-serif}
+.trade-section-title>b{color:#e7cf94;font:900 11px monospace;white-space:nowrap}
+.trade-muted,.trade-form-note,.trade-footnote{color:#879bb4;font:10px/1.55 "Malgun Gothic",sans-serif}
+.trade-muted{margin:0 0 12px}
+.trade-online-list{display:grid;gap:7px;max-height:490px;overflow:auto;padding:2px}
+.trade-user-card{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:9px;width:100%;padding:10px;text-align:left;background:#192940;border:1px solid #374c66;color:#eae4d5;cursor:pointer}
+.trade-user-card.selected{border-color:#e7c879;background:linear-gradient(135deg,#414034,#1b2b42);box-shadow:inset 3px 0 #e7c879}
+.trade-user-dot{width:8px;height:8px;border-radius:50%;background:#65d7a0;box-shadow:0 0 10px #65d7a077}
+.trade-user-copy{min-width:0}
+.trade-user-copy strong,.trade-user-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trade-user-copy strong{font-size:12px;font-weight:900}
+.trade-user-copy small{margin-top:4px;color:#92a5bd;font:9px monospace}
+.trade-user-card>b{color:#e7c879;font:900 9px monospace}
+.trade-refresh-btn{width:100%;margin-top:12px}
+.trade-main-panel{display:grid;align-content:start;gap:12px;min-width:0}
+.trade-exchange-grid{display:grid;grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr);align-items:center;gap:10px}
+.trade-side{display:grid;gap:10px;min-width:0;padding:12px;background:#182840;border:1px solid #38506d}
+.trade-side.requested{background:#1d293e;border-color:#52617a}
+.trade-side-kicker{color:#e5ca8a;font:900 10px monospace;letter-spacing:.04em}
+.trade-side label{display:grid;gap:5px;color:#aebdd0;font:800 10px "Malgun Gothic",sans-serif}
+.trade-side select,.trade-gold-input input{width:100%;min-width:0;min-height:38px;padding:8px 9px;background:#0e1a2b;border:1px solid #415775;color:#f1eadb;font:11px "Malgun Gothic",sans-serif;border-radius:0}
+.trade-side select:disabled,.trade-gold-input input:disabled{opacity:.45}
+.trade-gold-input{display:flex;align-items:center;gap:7px}
+.trade-gold-input span{color:#e7c879;font:900 12px monospace}
+.trade-exchange-mark{display:grid;place-items:center;width:34px;height:34px;border:1px solid #6d654e;background:#322f28;color:#eed58d;font-size:22px}
+.trade-form-note{margin:10px 0}
+.trade-submit{width:100%;min-height:42px}
+.trade-status{margin:0;padding:10px 12px;background:#1b3443;border-left:3px solid #6fcea2;color:#b8e5cf;font:800 10px/1.5 "Malgun Gothic",sans-serif}
+.trade-status.is-error{background:#3a252b;border-left-color:#f08c88;color:#ffc0b8}
+.trade-history-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:0}
+.trade-card-list{display:grid;gap:8px;max-height:360px;overflow:auto}
+.trade-card{padding:10px;background:#192940;border:1px solid #394d67;min-width:0}
+.trade-card>header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.trade-card>header strong{font-size:11px}
+.trade-state{padding:4px 6px;background:#293950;color:#b2c1d3;font:800 9px monospace;white-space:nowrap}
+.trade-state.pending{background:#493d24;color:#f2d68f}
+.trade-state.accepted{background:#1d4538;color:#91e0b7}
+.trade-state.declined,.trade-state.cancelled,.trade-state.expired{background:#3a2b35;color:#d7a9ae}
+.trade-card>p{display:grid;grid-template-columns:92px minmax(0,1fr);gap:7px;align-items:start;margin:6px 0;font-size:10px}
+.trade-card>p b{color:#8fa4be;font-size:9px}
+.trade-card>p span{color:#f1e5ca;font-weight:800;overflow-wrap:anywhere}
+.trade-card-arrow{text-align:center;color:#e7c879;font-size:15px;line-height:1}
+.trade-card>small{display:block;margin-top:8px;color:#8599b2;font:9px monospace}
+.trade-card-actions{display:flex;gap:7px;margin-top:10px}
+.trade-card-actions .arcade-btn,.trade-card-actions .hud-btn{flex:1;min-height:32px;padding:6px;font-size:9px;box-shadow:none}
+.trade-empty{margin:0;padding:18px 8px;text-align:center;color:#8297b1;font:10px/1.5 "Malgun Gothic",sans-serif}
+.trade-footnote{margin:0}
+@media(max-width:760px){
+  .trade-overlay{padding:7px}
+  .trade-modal{max-height:95vh}
+  .trade-header{padding:14px}
+  .trade-layout{grid-template-columns:1fr;padding:9px}
+  .trade-online-list{grid-template-columns:repeat(2,minmax(0,1fr));max-height:230px}
+  .trade-history-grid{grid-template-columns:1fr}
+  .trade-card-list{max-height:250px}
+}
+@media(max-width:480px){
+  .trade-header h2{font-size:19px}
+  .trade-header p{max-width:270px}
+  .trade-online-list{grid-template-columns:1fr}
+  .trade-exchange-grid{grid-template-columns:1fr;gap:7px}
+  .trade-exchange-mark{margin:auto;transform:rotate(90deg);width:30px;height:30px}
+  .trade-side{padding:10px}
+  .trade-section-title h3{font-size:13px}
+  .trade-card>p{grid-template-columns:75px minmax(0,1fr)}
+  .trade-layout{gap:9px}
+}
