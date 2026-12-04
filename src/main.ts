@@ -704,6 +704,7 @@ function renderRoster(): void {
   syncRoster();
 }
 function syncRoster(): void {
+  if (activeRosterView !== 'select') return;
   rosterGrid.querySelectorAll<HTMLButtonElement>('.player-card').forEach((card) => {
     const id = card.dataset.playerId;
     const selected = selectedPlayers.some((entry) => entry.id === id);
