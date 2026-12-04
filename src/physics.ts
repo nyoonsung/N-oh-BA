@@ -9,9 +9,14 @@ import { getDunkAnimationFrame } from './dunking';
 import { getDunkBallHandOffset, getShotBallHandOffset, type SpriteView } from './pixel-sprite';
 import { getShotMechanics, getShotProgress, getShotSpriteFrame } from './shooting';
 
-export const STAMINA_TURBO_DRAIN_PER_SECOND = 20;
-export const STAMINA_MOVING_RECOVERY_PER_SECOND = 8;
-export const STAMINA_IDLE_RECOVERY_PER_SECOND = 18;
+export const STAMINA_TURBO_DRAIN_PER_SECOND = 28;
+export const STAMINA_NORMAL_MOVE_DRAIN_PER_SECOND = 2;
+export const STAMINA_IDLE_RECOVERY_PER_SECOND = 13;
+export const STAMINA_TURBO_MINIMUM = 10;
+
+export function getShotStaminaCost(kind: 'jumper' | 'layup' | 'dunk'): number {
+  return kind === 'dunk' ? 18 : kind === 'layup' ? 10 : 7;
+}
 
 export interface BoxScore {
   points: number;
@@ -445,8 +450,11 @@ export function moveActor(actor: Actor, moveX: number, moveY: number, dt: number
   const stats = actor.profile.stats;
   const slowFactor = clamp(movementMultiplier, 0, 1);
   const carryPenalty = actor.hasBall ? 0.93 : 1;
-  const tired = actor.stamina < 20 ? 0.9 : 1;
-  const maxSpeed = (150 + stats.speed * 15) * (onFire ? 1.1 : 1) * (turbo && actor.stamina > 4 ? 1.36 : 1) * slowFactor * carryPenalty * tired;
+  // Fatigue gradually reduces top speed instead of applying one abrupt low-stamina penalty.
+  const staminaRatio = clamp(actor.stamina / 100, 0, 1);
+  const fatigueScale = 0.84 + staminaRatio * 0.16;
+  const usingTurbo = turbo && actor.stamina >= STAMINA_TURBO_MINIMUM;
+  const maxSpeed = (150 + stats.speed * 15) * (onFire ? 1.1 : 1) * (usingTurbo ? 1.36 : 1) * slowFactor * carryPenalty * fatigueScale;
   let dx = moveX;
   let dy = moveY;
   const magnitude = Math.hypot(dx, dy);
@@ -498,8 +506,13 @@ export function moveActor(actor: Actor, moveX: number, moveY: number, dt: number
     actor.action = moving ? 'run' : 'idle';
     if (completedDunk) actor.dunkStyle = null;
   }
-  const drain = turbo && moving ? -STAMINA_TURBO_DRAIN_PER_SECOND
-    : moving ? STAMINA_MOVING_RECOVERY_PER_SECOND : STAMINA_IDLE_RECOVERY_PER_SECOND;
+  // Sprinting is expensive, ordinary running still costs a little, and only a grounded
+  // player outside a shot/action animation can recover stamina.
+  const canRecover = !actor.shot && actor.z <= 0
+    && !['shoot', 'dunk', 'pass', 'block', 'jump'].includes(actor.action);
+  const drain = usingTurbo && moving ? -STAMINA_TURBO_DRAIN_PER_SECOND
+    : moving ? -STAMINA_NORMAL_MOVE_DRAIN_PER_SECOND
+    : canRecover ? STAMINA_IDLE_RECOVERY_PER_SECOND : 0;
   actor.stamina = clamp(actor.stamina + drain * dt, 0, 100);
 }
 
