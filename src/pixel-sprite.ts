@@ -4,7 +4,7 @@ import {
   BALL_RAMP, SKIN_RAMPS, SOLE_RAMP, WHITE_RAMP, hairRamp, hexToRgb, makeRamp, mix,
   type RGB, type Ramp
 } from './pixel-color';
-import type { ShotStyle } from './shooting';
+import type { ShotMechanics, ShotStyle } from './shooting';
 import { getShotMechanics } from './shooting';
 
 /**
@@ -21,7 +21,7 @@ import { getShotMechanics } from './shooting';
 export type SpriteView = 'front' | 'back' | 'side';
 export type SpritePose =
   | 'idle' | 'run' | 'dribble' | 'dribbleIdle' | 'hold' | 'shoot' | 'shootRelease'
-  | 'shootDip' | 'dunk' | 'jump' | 'block' | 'pass' | 'defend';
+  | 'dunk' | 'jump' | 'block' | 'pass' | 'defend';
 
 export const SPRITE_W = 48;
 export const SPRITE_H = 80;
@@ -29,7 +29,7 @@ export const ANCHOR_X = 24;
 export const ANCHOR_Y = 77;
 
 export const POSE_FRAMES: Record<SpritePose, number> = {
-  idle: 2, run: 4, dribble: 4, dribbleIdle: 2, hold: 1, shootDip: 1, shoot: 1, shootRelease: 1,
+  idle: 2, run: 4, dribble: 4, dribbleIdle: 2, hold: 1, shoot: 8, shootRelease: 1,
   dunk: 1, jump: 1, block: 1, pass: 1, defend: 2
 };
 
@@ -312,7 +312,125 @@ const rest = (): PoseSpec => ({
   torsoDrop: 0, lean: 0
 });
 
-function poseSpec(view: SpriteView, pose: SpritePose, frame: number, shotStyle: ShotStyle = 'one-motion'): PoseSpec {
+interface ShotArmPair { a: ArmPose; b: ArmPose }
+interface ShotForm {
+  side: [ShotArmPair, ShotArmPair, ShotArmPair];
+  front: [ShotArmPair, ShotArmPair, ShotArmPair];
+  raiseDelay: number;
+}
+const SHOT_FORMS: Record<ShotStyle, ShotForm> = {
+  'one-motion': {
+    side: [
+      { a: { upper: 24, fore: 112 }, b: { upper: 20, fore: 106 } },
+      { a: { upper: 52, fore: 154 }, b: { upper: 42, fore: 146 } },
+      { a: { upper: 168, fore: 178 }, b: { upper: 150, fore: 174 } }
+    ],
+    front: [
+      { a: { upper: 22, fore: -98 }, b: { upper: 22, fore: -98 } },
+      { a: { upper: 42, fore: -124 }, b: { upper: 42, fore: -124 } },
+      { a: { upper: 162, fore: 178 }, b: { upper: 174, fore: 184 } }
+    ],
+    raiseDelay: 0.04
+  },
+  'high-release': {
+    side: [
+      { a: { upper: 24, fore: 112 }, b: { upper: 20, fore: 106 } },
+      { a: { upper: 72, fore: 158 }, b: { upper: 58, fore: 150 } },
+      { a: { upper: 178, fore: 184 }, b: { upper: 164, fore: 178 } }
+    ],
+    front: [
+      { a: { upper: 22, fore: -98 }, b: { upper: 22, fore: -98 } },
+      { a: { upper: 48, fore: -136 }, b: { upper: 48, fore: -136 } },
+      { a: { upper: 174, fore: 186 }, b: { upper: 180, fore: 186 } }
+    ],
+    raiseDelay: 0.34
+  },
+  'two-motion': {
+    side: [
+      { a: { upper: 24, fore: 112 }, b: { upper: 20, fore: 106 } },
+      { a: { upper: 88, fore: 154 }, b: { upper: 74, fore: 146 } },
+      { a: { upper: 172, fore: 180 }, b: { upper: 162, fore: 178 } }
+    ],
+    front: [
+      { a: { upper: 22, fore: -98 }, b: { upper: 22, fore: -98 } },
+      { a: { upper: 70, fore: -138 }, b: { upper: 70, fore: -138 } },
+      { a: { upper: 172, fore: 184 }, b: { upper: 178, fore: 184 } }
+    ],
+    raiseDelay: 0.78
+  },
+  'push-release': {
+    side: [
+      { a: { upper: 42, fore: 118 }, b: { upper: 34, fore: 114 } },
+      { a: { upper: 48, fore: 128 }, b: { upper: 40, fore: 122 } },
+      { a: { upper: 132, fore: 160 }, b: { upper: 118, fore: 148 } }
+    ],
+    front: [
+      { a: { upper: 38, fore: -92 }, b: { upper: 38, fore: -92 } },
+      { a: { upper: 55, fore: -100 }, b: { upper: 55, fore: -100 } },
+      { a: { upper: 116, fore: 158 }, b: { upper: 132, fore: 164 } }
+    ],
+    raiseDelay: 0.12
+  },
+  'compact-set': {
+    side: [
+      { a: { upper: 24, fore: 112 }, b: { upper: 20, fore: 106 } },
+      { a: { upper: 62, fore: 148 }, b: { upper: 50, fore: 140 } },
+      { a: { upper: 158, fore: 172 }, b: { upper: 146, fore: 166 } }
+    ],
+    front: [
+      { a: { upper: 22, fore: -98 }, b: { upper: 22, fore: -98 } },
+      { a: { upper: 58, fore: -126 }, b: { upper: 58, fore: -126 } },
+      { a: { upper: 154, fore: 174 }, b: { upper: 168, fore: 178 } }
+    ],
+    raiseDelay: 0.68
+  },
+  fadeaway: {
+    side: [
+      { a: { upper: 24, fore: 112 }, b: { upper: 20, fore: 106 } },
+      { a: { upper: 78, fore: 158 }, b: { upper: 68, fore: 150 } },
+      { a: { upper: 178, fore: 184 }, b: { upper: 166, fore: 180 } }
+    ],
+    front: [
+      { a: { upper: 22, fore: -98 }, b: { upper: 22, fore: -98 } },
+      { a: { upper: 84, fore: -140 }, b: { upper: 84, fore: -140 } },
+      { a: { upper: 176, fore: 184 }, b: { upper: 180, fore: 184 } }
+    ],
+    raiseDelay: 0.42
+  },
+  hook: {
+    side: [
+      { a: { upper: 52, fore: 124 }, b: { upper: 28, fore: 112 } },
+      { a: { upper: 104, fore: 166 }, b: { upper: 42, fore: 126 } },
+      { a: { upper: 178, fore: 188 }, b: { upper: 72, fore: 128 } }
+    ],
+    front: [
+      { a: { upper: 42, fore: -98 }, b: { upper: 18, fore: -112 } },
+      { a: { upper: 98, fore: -148 }, b: { upper: 34, fore: -110 } },
+      { a: { upper: 180, fore: 188 }, b: { upper: 74, fore: 118 } }
+    ],
+    raiseDelay: 0.74
+  }
+};
+
+function smoothStep(t: number): number {
+  const v = Math.max(0, Math.min(1, t));
+  return v * v * (3 - 2 * v);
+}
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+function lerpAngle(a: number, b: number, t: number): number {
+  const delta = ((b - a + 540) % 360) - 180;
+  return a + delta * t;
+}
+function lerpArm(a: ArmPose, b: ArmPose, t: number): ArmPose {
+  return { upper: lerpAngle(a.upper, b.upper, t), fore: lerpAngle(a.fore, b.fore, t) };
+}
+
+function poseSpec(view: SpriteView, pose: SpritePose, frame: number, mechanics?: ShotMechanics): PoseSpec {
+  const s = rest();
+  const side = view === 'side';
+  const shotStyle = mechanics?.style ?? 'one-motion';
   const s = rest();
   const side = view === 'side';
   const runLegs = (k: number): void => {
@@ -371,63 +489,45 @@ function poseSpec(view: SpriteView, pose: SpritePose, frame: number, shotStyle: 
       if (side) { s.armA = { upper: 24, fore: 70 }; }
       else { s.armB = { upper: 26, fore: 12 }; }
       break;
-    case 'shootDip':
-      s.torsoDrop = shotStyle === 'fadeaway' ? 2 : 4;
-      s.legA = { thigh: 22, calf: -8 }; s.legB = { thigh: -16, calf: -15 };
-      s.frontA = { lift: 1, spread: 1.1 }; s.frontB = { lift: 1, spread: 1.1 };
-      if (side) {
-        s.armA = { upper: 24, fore: 112 };
-        s.armB = { upper: 20, fore: 106 };
-      } else {
-        s.armA = { upper: 22, fore: -98 };
-        s.armB = { upper: 22, fore: -98 };
-      }
-      if (shotStyle === 'push-release') {
-        if (side) { s.armA = { upper: 42, fore: 118 }; s.armB = { upper: 34, fore: 114 }; }
-        else { s.armA = { upper: 38, fore: -92 }; s.armB = { upper: 38, fore: -92 }; }
-      } else if (shotStyle === 'hook') {
-        if (side) { s.armA = { upper: 52, fore: 124 }; s.armB = { upper: 28, fore: 112 }; }
-        else { s.armA = { upper: 42, fore: -98 }; s.armB = { upper: 18, fore: -112 }; }
-      }
+    case 'shoot': {
+      const form = SHOT_FORMS[shotStyle];
+      const arms = side ? form.side : form.front;
+      const dipEnd = mechanics?.dipEnd ?? 0.16;
+      const setEnd = mechanics?.setEnd ?? 0.57;
+      const meterCenter = mechanics?.meterCenter ?? 0.64;
+      const raiseStart = lerp(dipEnd, setEnd, form.raiseDelay);
+      const times = [0, dipEnd, raiseStart, setEnd, meterCenter];
+      const keys = [arms[0], arms[0], arms[1], arms[1], arms[2]];
+      const progress = Math.max(0, Math.min(1, frame / (POSE_FRAMES.shoot - 1)));
+      let segment = 0;
+      while (segment < times.length - 2 && progress > times[segment + 1]) segment += 1;
+      const span = Math.max(0.0001, times[segment + 1] - times[segment]);
+      const t = smoothStep((progress - times[segment]) / span);
+      s.armA = lerpArm(keys[segment].a, keys[segment + 1].a, t);
+      s.armB = lerpArm(keys[segment].b, keys[segment + 1].b, t);
+
+      const gatherTorso = shotStyle === 'fadeaway' ? 2 : 4;
+      const setTorso = shotStyle === 'fadeaway' ? 0 : 1;
+      const bodyValues = [gatherTorso, gatherTorso, setTorso, setTorso, 0];
+      const sampleBody = (): number => lerp(bodyValues[segment], bodyValues[segment + 1], t);
+      s.torsoDrop = sampleBody();
+      const leanValues = shotStyle === 'fadeaway' ? [0, 0, -2, -2, -3] : shotStyle === 'hook' ? [0, 0, -1, -1, -1] : [0, 0, 0, 0, 0];
+      s.lean = lerp(leanValues[segment], leanValues[segment + 1], t);
+
+      const gatherLegA = { thigh: 22, calf: -8 }, setLegA = { thigh: 16, calf: -6 }, releaseLegA = shotStyle === 'fadeaway' ? { thigh: 30, calf: -20 } : { thigh: 8, calf: 2 };
+      const gatherLegB = { thigh: -16, calf: -15 }, setLegB = { thigh: -8, calf: -14 }, releaseLegB = shotStyle === 'fadeaway' ? { thigh: -7, calf: -30 } : { thigh: -4, calf: -10 };
+      const gatherFrontA = { lift: 1, spread: 1.1 }, setFrontA = { lift: 1, spread: 0.8 }, releaseFrontA = shotStyle === 'fadeaway' ? { lift: 3, spread: 1.4 } : { lift: 0, spread: 0.4 };
+      const gatherFrontB = { lift: 1, spread: 1.1 }, setFrontB = { lift: 1, spread: 0.8 }, releaseFrontB = shotStyle === 'fadeaway' ? { lift: 1, spread: 1.0 } : { lift: 0, spread: 0.4 };
+      const legAKeys = [gatherLegA, gatherLegA, setLegA, setLegA, releaseLegA];
+      const legBKeys = [gatherLegB, gatherLegB, setLegB, setLegB, releaseLegB];
+      const frontAKeys = [gatherFrontA, gatherFrontA, setFrontA, setFrontA, releaseFrontA];
+      const frontBKeys = [gatherFrontB, gatherFrontB, setFrontB, setFrontB, releaseFrontB];
+      s.legA = { thigh: lerp(legAKeys[segment].thigh, legAKeys[segment + 1].thigh, t), calf: lerp(legAKeys[segment].calf, legAKeys[segment + 1].calf, t) };
+      s.legB = { thigh: lerp(legBKeys[segment].thigh, legBKeys[segment + 1].thigh, t), calf: lerp(legBKeys[segment].calf, legBKeys[segment + 1].calf, t) };
+      s.frontA = { lift: lerp(frontAKeys[segment].lift, frontAKeys[segment + 1].lift, t), spread: lerp(frontAKeys[segment].spread, frontAKeys[segment + 1].spread, t) };
+      s.frontB = { lift: lerp(frontBKeys[segment].lift, frontBKeys[segment + 1].lift, t), spread: lerp(frontBKeys[segment].spread, frontBKeys[segment + 1].spread, t) };
       break;
-    case 'shoot':
-      s.torsoDrop = shotStyle === 'fadeaway' ? 0 : 1;
-      s.legA = { thigh: 16, calf: -6 }; s.legB = { thigh: -8, calf: -14 };
-      s.frontA = { lift: 1, spread: 0.8 }; s.frontB = { lift: 1, spread: 0.8 };
-      if (side) { s.armA = { upper: 44, fore: 150 }; s.armB = { upper: 36, fore: 140 }; }
-      else { s.armA = { upper: 26, fore: -118 }; s.armB = { upper: 26, fore: -118 }; }
-      switch (shotStyle) {
-        case 'one-motion':
-          if (side) { s.armA = { upper: 52, fore: 154 }; s.armB = { upper: 42, fore: 146 }; }
-          else { s.armA = { upper: 42, fore: -124 }; s.armB = { upper: 42, fore: -124 }; }
-          break;
-        case 'high-release':
-          if (side) { s.armA = { upper: 72, fore: 158 }; s.armB = { upper: 58, fore: 150 }; }
-          else { s.armA = { upper: 48, fore: -136 }; s.armB = { upper: 48, fore: -136 }; }
-          break;
-        case 'two-motion':
-          if (side) { s.armA = { upper: 88, fore: 154 }; s.armB = { upper: 74, fore: 146 }; }
-          else { s.armA = { upper: 70, fore: -138 }; s.armB = { upper: 70, fore: -138 }; }
-          break;
-        case 'push-release':
-          if (side) { s.armA = { upper: 48, fore: 128 }; s.armB = { upper: 40, fore: 122 }; }
-          else { s.armA = { upper: 55, fore: -100 }; s.armB = { upper: 55, fore: -100 }; }
-          break;
-        case 'compact-set':
-          if (side) { s.armA = { upper: 62, fore: 148 }; s.armB = { upper: 50, fore: 140 }; }
-          else { s.armA = { upper: 58, fore: -126 }; s.armB = { upper: 58, fore: -126 }; }
-          break;
-        case 'fadeaway':
-          s.lean = -2;
-          if (side) { s.armA = { upper: 78, fore: 158 }; s.armB = { upper: 68, fore: 150 }; }
-          else { s.armA = { upper: 84, fore: -140 }; s.armB = { upper: 84, fore: -140 }; }
-          break;
-        case 'hook':
-          if (side) { s.armA = { upper: 104, fore: 166 }; s.armB = { upper: 42, fore: 126 }; }
-          else { s.armA = { upper: 98, fore: -148 }; s.armB = { upper: 34, fore: -110 }; }
-          break;
-      }
-      break;
+    }
     case 'shootRelease':
       s.legA = { thigh: 8, calf: 2 }; s.legB = { thigh: -4, calf: -10 };
       if (side) { s.armA = { upper: 160, fore: 174 }; s.armB = { upper: 142, fore: 168 }; }
@@ -521,7 +621,8 @@ export function buildPlayerSprite(
   const team = TEAM_COLORS[teamIndex];
   const side = view === 'side';
   const back = view === 'back';
-  const spec = poseSpec(view, pose, frame, shotStyle);
+  const mechanics = pose === 'shoot' || pose === 'shootRelease' ? getShotMechanics(player) : undefined;
+  const spec = poseSpec(view, pose, frame, mechanics);
 
   const skin = SKIN_RAMPS[app.skinTone];
   const hair = hairRamp(app.hairColor, app.hairAccentColor);
@@ -1144,7 +1245,7 @@ const ballCache: HTMLCanvasElement[] = [];
 export function getPlayerSprite(player: PlayerProfile, team: TeamId, view: SpriteView, pose: SpritePose, frame: number, shotStyle?: ShotStyle): HTMLCanvasElement {
   const frames = POSE_FRAMES[pose];
   const f = ((Math.floor(frame) % frames) + frames) % frames;
-  const styleKey = pose === 'shootDip' || pose === 'shoot' || pose === 'shootRelease' ? (shotStyle ?? 'one-motion') : '';
+  const styleKey = pose === 'shoot' || pose === 'shootRelease' ? (shotStyle ?? 'one-motion') : '';
   const key = player.id + '|' + team + '|' + view + '|' + pose + '|' + f + '|' + styleKey;
   let sprite = playerCache.get(key);
   if (!sprite) {
@@ -1192,7 +1293,7 @@ export function prewarmPlayerSprites(player: PlayerProfile, team: TeamId): void 
   const shotStyle = getShotMechanics(player).style;
   for (const view of ['front', 'back', 'side'] as SpriteView[]) {
     for (const pose of Object.keys(POSE_FRAMES) as SpritePose[]) {
-      const style = pose === 'shootDip' || pose === 'shoot' || pose === 'shootRelease' ? shotStyle : undefined;
+      const style = pose === 'shoot' || pose === 'shootRelease' ? shotStyle : undefined;
       for (let f = 0; f < POSE_FRAMES[pose]; f += 1) getPlayerSprite(player, team, view, pose, f, style);
     }
   }
