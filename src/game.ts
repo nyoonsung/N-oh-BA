@@ -707,7 +707,7 @@ export class GameEngine {
     if (kind === 'layup') chanceBase = clamp(est.chance + 0.06, 0.3, 0.9);
     chanceBase += (actor.stamina - 60) * 0.0012 + (fire ? 0.08 : 0);
     // CPU finishing is less reliable at lower skill levels in practice and league alike.
-    if (actor.team === 1) chanceBase -= (1 - this.cpuSkill) * 0.16;
+    if (actor.team === 1 && !this.networkMode) chanceBase -= (1 - this.cpuSkill) * 0.16;
 
     actor.shot = {
       kind, elapsed: 0, manual: manual && kind === 'jumper',
@@ -829,7 +829,7 @@ export class GameEngine {
     } else if (plan.kind === 'layup') {
       timing = 'green';
     } else {
-      const skill = actor.team === 1 ? this.cpuSkill : TEAMMATE_SKILL;
+      const skill = this.networkMode ? TEAMMATE_SKILL : actor.team === 1 ? this.cpuSkill : TEAMMATE_SKILL;
       const r = gameRandom();
       timing = r < 0.04 ? 'perfect' : r < 0.3 + skill * 0.15 ? 'green' : r < 0.88 ? 'orange' : 'gray';
     }
@@ -883,7 +883,7 @@ export class GameEngine {
     actor.action = 'shoot';
     actor.actionTimer = 0.32;
     actor.cooldown = 0.5;
-    if (actor.team === 0 && plan.manual) {
+    if ((actor.team === 0 || (this.networkMode && actor.team === 1)) && plan.manual) {
       const label = timing === 'perfect' ? '퍼펙트!' : timing === 'green' ? '굿 릴리스' : timing === 'orange' ? '살짝 아쉬움' : '타이밍 실패';
       this.popText(actor, label, timing === 'perfect' ? '#7dffa0' : timing === 'green' ? '#b6f29b' : timing === 'orange' ? '#ffbe6a' : '#c8ccd2');
     }
@@ -982,7 +982,7 @@ export class GameEngine {
     // Steal attempt (reach-in). Only spend the action when an opponent actually has the ball.
     const carrier = this.actors.find((c) => c.hasBall && c.team !== actor.team && !c.shot);
     if (!carrier) return;
-    const userControlled = !this.demoMode && actor.team === 0 && actor.id === this.controlledId;
+    const userControlled = !this.demoMode && (actor.id === this.controlledId || (this.networkMode && actor.id === this.remoteControlledId));
     if (this.trainingMode === 'steal' && userControlled) this.trainingStats.stealAttempts += 1;
     const d = distance2D(actor.x, actor.y, carrier.x, carrier.y);
     const reach = stealAttemptReach(userControlled);
@@ -1064,6 +1064,7 @@ export class GameEngine {
     this.inboundWait = 0;
     playSfx('pass', 0.6);
     if (inbounder.team === 0) this.controlledId = target.id;
+    else if (this.networkMode) this.remoteControlledId = target.id;
   }
 
   private executeAIAction(actor: Actor, action: 'shoot' | 'pass' | 'steal' | 'block' | 'rebound'): void {
@@ -1141,7 +1142,8 @@ export class GameEngine {
     this.possession = actor.team;
     ball.lastTouchTeam = actor.team;
     if (actor.team === 0) this.controlledId = actor.id;
-    else if (changed) this.pickDefender();
+    else if (this.networkMode) this.remoteControlledId = actor.id;
+    if (changed) this.pickDefender((1 - actor.team) as TeamId);
     if (wasAlleyOop && actor.z <= 40) {
       actor.cooldown = 0;
       this.beginShot(actor, false);
@@ -1154,12 +1156,16 @@ export class GameEngine {
     }
   }
 
-  /** On a turnover, hand the user the defender nearest to the ball. */
-  private pickDefender(): void {
+  /** On a turnover, select the nearest defender for the newly defending team. */
+  private pickDefender(teamId: TeamId = 0): void {
     const ball = this.ball!;
-    const mine = this.actors.filter((a) => a.team === 0);
-    const best = mine.sort((a, b) => distance2D(a.x, a.y, ball.x, ball.y) - distance2D(b.x, b.y, ball.x, ball.y))[0];
-    if (best) this.controlledId = best.id;
+    const mine = this.actors.filter((actor) => actor.team === teamId);
+    const best = mine.sort((a, b) =>
+      distance2D(a.x, a.y, ball.x, ball.y) - distance2D(b.x, b.y, ball.x, ball.y)
+    )[0];
+    if (!best) return;
+    if (teamId === 0) this.controlledId = best.id;
+    else if (this.networkMode) this.remoteControlledId = best.id;
   }
 
   private breakFire(team: TeamId): void {
@@ -1293,7 +1299,8 @@ export class GameEngine {
     ball.lastTouchTeam = team;
     this.inboundTimer = formation ? 1.1 : 0.75;
     if (team === 0) this.controlledId = inbounder.id;
-    else this.pickDefender();
+    else if (this.networkMode) this.remoteControlledId = inbounder.id;
+    this.pickDefender((1 - team) as TeamId);
   }
 
   private finishQuarter(): void {
