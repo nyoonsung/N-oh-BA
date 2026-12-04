@@ -822,6 +822,9 @@ export class GameEngine {
     const ball = this.ball!;
     const plan = actor.shot;
     if (!plan || !actor.hasBall) { actor.shot = null; return; }
+    // Advance the ball to the exact current pose before detaching it. This
+    // keeps manual and automatic releases aligned with the rendered hand frame.
+    updateHeldBall(ball, actor);
     actor.shot = null;
     const hoop = plan.hoopX < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
     let timing: ShotTiming;
