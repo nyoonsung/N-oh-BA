@@ -25,20 +25,31 @@ export const STARTER_IDS = STARTER_PLAYERS.map((player) => player.id);
 const starterSet = new Set(STARTER_IDS);
 
 /**
- * Curated career tiers, intentionally independent of gameplay attributes.
- * Legend: NBA 75 selection or equivalent multiple-MVP / historic award résumé.
- * Epic: MVP/DPOY/Finals-MVP level seasons, repeated All-NBA/All-Star selections,
- * Hall-of-Fame careers, or major championship contributions.
- * Rare: established NBA starters, rotation players, and notable one-time honors.
- * Common: limited NBA résumé / early-career players in this roster.
+ * Hybrid rarity rating:
+ * - Position-weighted in-game attributes are the primary rating.
+ * - Recognized all-time careers add only a small score bonus and a Rare floor.
+ * - Star-level career recognition adds a very small score bonus; it never fixes a tier.
  *
- * Use roster IDs rather than stat totals, so tuning game balance never alters rarity.
+ * This prevents a career-only table from overriding the actual game ratings,
+ * while keeping historically exceptional players from being undervalued by
+ * the four attributes available in this game.
  */
+type StatWeights = { speed: number; threePoint: number; dunk: number; defense: number };
+const POSITION_RATING_WEIGHTS: Record<Position, StatWeights> = {
+  PG: { speed: 0.25, threePoint: 0.50, dunk: 0.05, defense: 0.20 },
+  SG: { speed: 0.24, threePoint: 0.36, dunk: 0.20, defense: 0.20 },
+  SF: { speed: 0.22, threePoint: 0.25, dunk: 0.25, defense: 0.28 },
+  PF: { speed: 0.16, threePoint: 0.14, dunk: 0.34, defense: 0.36 },
+  C:  { speed: 0.12, threePoint: 0.10, dunk: 0.38, defense: 0.40 }
+};
+
 function ids(position: Position, numbers: number[]): string[] {
   return numbers.map((number) => position + '-' + String(number).padStart(2, '0'));
 }
 
-const LEGEND_IDS = new Set<string>([
+// Previous top-career group: a +0.25 score adjustment and a Rare minimum,
+// not an automatic Legend assignment.
+const CAREER_ELITE_IDS = new Set<string>([
   ...ids('PG', [1,3,5,6,12,13,14,15,16,17,20,21,38,39]),
   ...ids('SG', [11,12,13,14,15,16,19,20,21,22,52]),
   ...ids('SF', [1,2,4,10,11,12,13,14,15,16,19,21,67]),
@@ -46,7 +57,8 @@ const LEGEND_IDS = new Set<string>([
   ...ids('C', [1,11,12,13,14,15,16,17,18,19,24,25,37,38])
 ]);
 
-const EPIC_IDS = new Set<string>([
+// Previous star-career group: a +0.05 score adjustment only.
+const CAREER_STAR_IDS = new Set<string>([
   ...ids('PG', [2,7,8,9,10,18,19,22,25,26,28,29,30,32,33,34,35,36,42,43,49,51,62,65,66,69]),
   ...ids('SG', [1,2,3,4,6,7,8,9,17,18,23,28,36,37,38,39,64,66,68,69]),
   ...ids('SF', [3,5,17,18,22,23,24,25,27,28,31,32,35,38,39,40,41,42,64,68,69,70]),
@@ -54,33 +66,42 @@ const EPIC_IDS = new Set<string>([
   ...ids('C', [2,3,4,5,9,10,20,21,22,23,26,40,57,59,61,63,65,69,70])
 ]);
 
-const COMMON_IDS = new Set<string>([
-  ...ids('PG', [52,53,54,56,57,58,59]),
-  ...ids('SG', [33,34,35,41,42,44,45,50,53,54,56,57,61]),
-  ...ids('SF', [34,36,43,44,45,47,48,49,50,51,52,53,56,57,58,59,60]),
-  ...ids('PF', [29,31,32,33,34,49,50,51,52,53,54,55,56,58,60]),
-  ...ids('C', [31,32,33,34,35,36,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,58,60])
-]);
-
 const rosterIds = new Set(PLAYERS.map((player) => player.id));
-for (const [tier, tierIds] of [['전설', LEGEND_IDS], ['에픽', EPIC_IDS], ['일반', COMMON_IDS]] as const) {
-  for (const id of tierIds) {
-    if (!rosterIds.has(id)) throw new Error('등급표에 존재하지 않는 선수가 있습니다: ' + tier + ' / ' + id);
+for (const [label, group] of [['커리어 엘리트', CAREER_ELITE_IDS], ['커리어 스타', CAREER_STAR_IDS]] as const) {
+  for (const id of group) {
+    if (!rosterIds.has(id)) throw new Error('커리어 보정표에 존재하지 않는 선수가 있습니다: ' + label + ' / ' + id);
   }
 }
-for (const id of LEGEND_IDS) {
-  if (EPIC_IDS.has(id) || COMMON_IDS.has(id)) throw new Error('중복 등급 배정: ' + id);
+for (const id of CAREER_ELITE_IDS) {
+  if (CAREER_STAR_IDS.has(id)) throw new Error('커리어 보정 등급 중복: ' + id);
 }
-for (const id of EPIC_IDS) {
-  if (COMMON_IDS.has(id)) throw new Error('중복 등급 배정: ' + id);
+
+/** Position-weighted game ability score, before any career adjustment. */
+export function playerOverallRating(player: PlayerProfile): number {
+  const weights = POSITION_RATING_WEIGHTS[player.position];
+  const stats = player.stats;
+  return Number((
+    stats.speed * weights.speed +
+    stats.threePoint * weights.threePoint +
+    stats.dunk * weights.dunk +
+    stats.defense * weights.defense
+  ).toFixed(2));
+}
+
+/** Final score used for rarity; ability remains dominant over career recognition. */
+export function rarityScore(player: PlayerProfile): number {
+  const careerBonus = CAREER_ELITE_IDS.has(player.id) ? 0.25 :
+    CAREER_STAR_IDS.has(player.id) ? 0.05 : 0;
+  return Number((playerOverallRating(player) + careerBonus).toFixed(2));
 }
 
 export function rarityOf(player: PlayerProfile): Rarity {
   if (starterSet.has(player.id)) return 'starter';
-  if (LEGEND_IDS.has(player.id)) return 'legend';
-  if (EPIC_IDS.has(player.id)) return 'epic';
-  if (COMMON_IDS.has(player.id)) return 'common';
-  return 'rare';
+  const score = rarityScore(player);
+  if (score >= 8.65) return 'legend';
+  if (score >= 8.05) return 'epic';
+  if (score >= 7.40 || CAREER_ELITE_IDS.has(player.id)) return 'rare';
+  return 'common';
 }
 
 const POOL: Record<DrawRarity, PlayerProfile[]> = {

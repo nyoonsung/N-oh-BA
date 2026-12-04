@@ -4,7 +4,7 @@ const [playersPath, economyPath] = process.argv.slice(2);
 if (!playersPath || !economyPath) throw new Error('Compiled players.js and economy.js paths are required.');
 
 const { PLAYERS, PLAYERS_BY_POSITION, ALL_PLAYERS, STARTER_PLAYERS } = require(playersPath);
-const { poolSize, rarityOf, RARITY_ODDS } = require(economyPath);
+const { poolSize, rarityOf, rarityScore, playerOverallRating, RARITY_ODDS } = require(economyPath);
 const positions = ['PG', 'SG', 'SF', 'PF', 'C'];
 
 assert.equal(PLAYERS.length, 350, 'The draw pool must contain exactly 350 players.');
@@ -56,15 +56,18 @@ const tierFor = (name) => {
   assert.ok(player, 'Missing rarity test player: ' + name);
   return rarityOf(player);
 };
-assert.equal(tierFor('S. Curry'), 'legend', 'Stephen Curry must be legend.');
+assert.equal(tierFor('S. Curry'), 'legend', 'Stephen Curry must remain legend through elite game ratings plus career recognition.');
+assert.equal(tierFor('T. Haliburton'), 'epic', 'Tyrese Haliburton must be graded highly by his current in-game ratings, not pushed down by career length.');
+assert.ok(playerOverallRating(PLAYERS.find((player) => player.name === 'S. Curry')) >= 8.4, 'Stephen Curry must retain a top game-ability rating.');
+assert.ok(rarityScore(PLAYERS.find((player) => player.name === 'S. Curry')) > playerOverallRating(PLAYERS.find((player) => player.name === 'S. Curry')), 'Career recognition must be a small additive correction, not a replacement rating.');
 assert.equal(tierFor('D. Curry'), 'rare', 'Dell Curry must be rare.');
 assert.equal(tierFor('B. James'), 'common', 'Bronny James must be common based on his current career résumé.');
 assert.equal(tierFor('A. Ginobili'), 'legend', 'Manu Ginobili must be legend.');
 assert.equal(tierFor('M. Ginobili'), 'legend', 'Duplicate Manu Ginobili roster entry must share legend rarity.');
 
-assert.equal(poolSize('common'), 76, 'Common player pool count changed; review the tier table.');
-assert.equal(poolSize('rare'), 89, 'Rare player pool count changed; review the tier table.');
-assert.equal(poolSize('epic'), 119, 'Epic player pool count changed; review the tier table.');
-assert.equal(poolSize('legend'), 66, 'Legend player pool count changed; review the tier table.');
+assert.equal(poolSize('common'), 53, 'Common player pool count changed; review the stat thresholds and career adjustments.');
+assert.equal(poolSize('rare'), 174, 'Rare player pool count changed; review the stat thresholds and career adjustments.');
+assert.equal(poolSize('epic'), 101, 'Epic player pool count changed; review the stat thresholds and career adjustments.');
+assert.equal(poolSize('legend'), 22, 'Legend player pool count changed; review the stat thresholds and career adjustments.');
 
-console.log('Player roster and rarity tests passed: 350 players, 70 per position, four career tiers, unique names, stable IDs, valid profiles, and reviewed headline players.');
+console.log('Player roster and rarity tests passed: 350 players, 70 per position, stat-led hybrid rarity, reviewed star players, unique names, stable IDs, and valid profiles.');
