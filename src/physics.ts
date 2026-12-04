@@ -9,7 +9,7 @@ import { getDunkAnimationFrame } from './dunking';
 import { getDunkBallHandOffset, getShotBallHandOffset, type SpriteView } from './pixel-sprite';
 import { getShotMechanics, getShotProgress, getShotSpriteFrame } from './shooting';
 
-export const STAMINA_TURBO_DRAIN_PER_SECOND = 22;
+export const STAMINA_TURBO_DRAIN_PER_SECOND = 28;
 export const STAMINA_NORMAL_MOVE_DRAIN_PER_SECOND = 1;
 export const STAMINA_IDLE_RECOVERY_PER_SECOND = 12;
 export const STAMINA_TURBO_MINIMUM = 8;
