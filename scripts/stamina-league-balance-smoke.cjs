@@ -26,16 +26,16 @@ physics.moveActor(sprinting, 1, 0, 1, true);
 assert.equal(sprinting.stamina, 30, 'Turbo movement should drain 20 stamina per second.');
 
 const skills = league.AI_LEVELS.map((level) => level.skill);
-assert.deepEqual(skills, [0.18, 0.25, 0.32, 0.42, 0.52, 0.62, 0.72, 0.82, 0.92, 1]);
+assert.deepEqual(skills, [0.08, 0.14, 0.22, 0.32, 0.42, 0.54, 0.66, 0.78, 0.90, 1]);
 assert.ok(skills.every((skill, index) => index === 0 || skill > skills[index - 1]), 'League difficulty must increase at every level.');
 
 const gameSource = fs.readFileSync(path.resolve('src/game.ts'), 'utf8');
 const mainSource = fs.readFileSync(path.resolve('src/main.ts'), 'utf8');
-assert.match(gameSource, /Math\.max\(0\.15, Math\.min\(1/);
-assert.match(gameSource, /this\.leagueDifficultyMode = leagueDifficultyMode/);
-assert.match(gameSource, /chanceBase -= \(1 - this\.cpuSkill\) \* 0\.13/);
+assert.match(gameSource, /Math\.max\(0\.08, Math\.min\(1/);
+assert.match(gameSource, /chanceBase -= \(1 - this\.cpuSkill\) \* 0\.16/);
 assert.match(gameSource, /actor\.team === 1 \? this\.cpuSkill : TEAMMATE_SKILL/);
-assert.match(gameSource, /0\.88 \+ this\.cpuSkill \* 0\.12/);
-assert.match(mainSource, /game\.start\(userRoster, opponentRoster, cpuSkill, mode === 'league'\)/);
+assert.match(gameSource, /0\.80 \+ this\.cpuSkill \* 0\.20/);
+assert.match(mainSource, /game\.start\(userRoster, opponentRoster, cpuSkill\)/);
+assert.match(mainSource, /launchMatch\(selectedPlayers, cpuPlayers, 0\.38, 'practice'\)/);
 
 console.log('Stamina and league difficulty balance tests passed.');
