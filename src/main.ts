@@ -44,6 +44,7 @@ app.innerHTML = `
           <button class="mode-switch-btn" id="training-mode-btn" type="button"><b>연습장</b><small>슛 · 블록 · 스틸 기술 훈련</small></button>
           <button class="mode-switch-btn" id="pvp-mode-btn" type="button"><b>온라인 PVP</b><small>친구와 실시간 3대3 대전</small></button>
           <button class="mode-switch-btn leaderboard-launch-btn" id="leaderboard-btn" type="button"><b>순위표</b><small>PVP 승리 · 리그 성적</small></button>
+          <button class="mode-switch-btn" id="trade-btn" type="button" hidden><b>선수 거래</b><small>온라인 이용자 · 선수 / 골드</small></button>
         </div>
       </div>
       <div class="player-select-window">
@@ -304,6 +305,66 @@ app.innerHTML = `
           <button class="arcade-btn secondary" id="draw-close-btn" type="button">확인</button>
         </div>
       </div>
+    <div id="trade-overlay" class="trade-overlay" hidden>
+      <div class="trade-backdrop" data-trade-close></div>
+      <section class="trade-modal" role="dialog" aria-modal="true" aria-labelledby="trade-title">
+        <header class="trade-header">
+          <div><span>PLAYER EXCHANGE / ONLINE</span><h2 id="trade-title">선수 · 골드 거래</h2>
+            <p>접속 중인 이용자를 선택해 거래를 신청하세요. 거래 요청은 24시간 후 만료됩니다.</p></div>
+          <button class="trade-close" id="trade-close-btn" type="button" aria-label="거래 창 닫기">×</button>
+        </header>
+        <div class="trade-layout">
+          <aside class="trade-online-panel">
+            <div class="trade-section-title"><div><span>LIVE USERS</span><h3>현재 온라인</h3></div><b id="trade-online-count">0명</b></div>
+            <p class="trade-muted">최근 90초 안에 활동한 계정입니다. 이용자를 선택하면 거래 조건을 작성할 수 있어요.</p>
+            <div class="trade-online-list" id="trade-online-list"><p class="trade-empty">온라인 이용자를 확인하는 중...</p></div>
+            <button class="hud-btn trade-refresh-btn" id="trade-refresh-btn" type="button">목록 새로고침</button>
+          </aside>
+          <main class="trade-main-panel">
+            <section class="trade-compose-panel">
+              <div class="trade-section-title"><div><span>CREATE OFFER</span><h3>거래 신청</h3></div>
+                <b id="trade-target-label">상대 미선택</b></div>
+              <form id="trade-form">
+                <div class="trade-exchange-grid">
+                  <section class="trade-side">
+                    <span class="trade-side-kicker">내가 제시할 내용</span>
+                    <label>선수
+                      <select id="trade-offer-player" aria-label="제시할 선수"><option value="">선수 선택 안 함</option></select>
+                    </label>
+                    <label>골드
+                      <div class="trade-gold-input"><input id="trade-offer-gold" type="number" min="0" step="1" value="0" inputmode="numeric"><span>G</span></div>
+                    </label>
+                  </section>
+                  <div class="trade-exchange-mark" aria-hidden="true">⇄</div>
+                  <section class="trade-side requested">
+                    <span class="trade-side-kicker">상대에게 요청할 내용</span>
+                    <label>선수
+                      <select id="trade-request-player" aria-label="요청할 선수"><option value="">선수 선택 안 함</option></select>
+                    </label>
+                    <label>골드
+                      <div class="trade-gold-input"><input id="trade-request-gold" type="number" min="0" step="1" value="0" inputmode="numeric"><span>G</span></div>
+                    </label>
+                  </section>
+                </div>
+                <p class="trade-form-note">선수와 골드를 함께 제시하거나, 한 종류만 선택할 수도 있습니다. 기본 지급 선수와 현재 선발 선수는 거래할 수 없습니다.</p>
+                <button class="arcade-btn trade-submit" id="trade-submit-btn" type="submit" disabled>거래 요청 보내기</button>
+              </form>
+            </section>
+            <p class="trade-status" id="trade-status" role="status" aria-live="polite">먼저 왼쪽에서 거래 상대를 선택하세요.</p>
+            <div class="trade-history-grid">
+              <section class="trade-history-panel">
+                <div class="trade-section-title"><div><span>INBOX</span><h3>받은 거래</h3></div></div>
+                <div id="trade-incoming-list" class="trade-card-list"><p class="trade-empty">받은 거래가 없습니다.</p></div>
+              </section>
+              <section class="trade-history-panel">
+                <div class="trade-section-title"><div><span>OUTBOX</span><h3>보낸 거래</h3></div></div>
+                <div id="trade-outgoing-list" class="trade-card-list"><p class="trade-empty">보낸 거래가 없습니다.</p></div>
+              </section>
+            </div>
+            <p class="trade-footnote">거래 요청 중에는 자산이 잠기지 않습니다. 수락하는 순간 양쪽의 보유 선수와 골드를 다시 확인합니다.</p>
+          </main>
+        </div>
+      </section>
     </div>
 
   </div>
@@ -317,6 +378,7 @@ const leagueModeButton = document.querySelector<HTMLButtonElement>('#league-mode
 const trainingModeButton = document.querySelector<HTMLButtonElement>('#training-mode-btn')!;
 const pvpModeButton = document.querySelector<HTMLButtonElement>('#pvp-mode-btn')!;
 const leaderboardButton = document.querySelector<HTMLButtonElement>('#leaderboard-btn')!;
+const tradeButton = document.querySelector<HTMLButtonElement>('#trade-btn')!;
 const pvpRoomPanel = document.querySelector<HTMLElement>('#pvp-room-panel')!;
 const pvpCreateButton = document.querySelector<HTMLButtonElement>('#pvp-create-btn')!;
 const pvpJoinForm = document.querySelector<HTMLFormElement>('#pvp-join-form')!;
@@ -409,6 +471,21 @@ const drawStatus = document.querySelector<HTMLElement>('#draw-status')!;
 const drawOdds = document.querySelector<HTMLParagraphElement>('#draw-odds')!;
 const drawAgainButton = document.querySelector<HTMLButtonElement>('#draw-again-btn')!;
 const drawCloseButton = document.querySelector<HTMLButtonElement>('#draw-close-btn')!;
+const tradeOverlay = document.querySelector<HTMLDivElement>('#trade-overlay')!;
+const tradeCloseButton = document.querySelector<HTMLButtonElement>('#trade-close-btn')!;
+const tradeOnlineList = document.querySelector<HTMLDivElement>('#trade-online-list')!;
+const tradeOnlineCount = document.querySelector<HTMLElement>('#trade-online-count')!;
+const tradeRefreshButton = document.querySelector<HTMLButtonElement>('#trade-refresh-btn')!;
+const tradeTargetLabel = document.querySelector<HTMLElement>('#trade-target-label')!;
+const tradeForm = document.querySelector<HTMLFormElement>('#trade-form')!;
+const tradeOfferPlayer = document.querySelector<HTMLSelectElement>('#trade-offer-player')!;
+const tradeRequestPlayer = document.querySelector<HTMLSelectElement>('#trade-request-player')!;
+const tradeOfferGold = document.querySelector<HTMLInputElement>('#trade-offer-gold')!;
+const tradeRequestGold = document.querySelector<HTMLInputElement>('#trade-request-gold')!;
+const tradeSubmitButton = document.querySelector<HTMLButtonElement>('#trade-submit-btn')!;
+const tradeStatus = document.querySelector<HTMLParagraphElement>('#trade-status')!;
+const tradeIncomingList = document.querySelector<HTMLDivElement>('#trade-incoming-list')!;
+const tradeOutgoingList = document.querySelector<HTMLDivElement>('#trade-outgoing-list')!;
 const focusPlayerCanvas = document.querySelector<HTMLCanvasElement>('#focus-player-canvas')!;
 const focusPlayerName = document.querySelector<HTMLElement>('#focus-player-name')!;
 const focusPositionTag = document.querySelector<HTMLElement>('#focus-position-tag')!;
@@ -2055,6 +2132,283 @@ function frame(timestamp: number): void {
   if (game.state === 'result' && game.result) renderResult(game.result);
 }
 
+
+// ---------------------------------------------------------------------------
+// Player and gold trading
+
+interface OnlineTrader {
+  username: string;
+  nickname: string;
+  last_seen: number;
+  playerIds: string[];
+}
+interface TradeRecord {
+  id: string;
+  from_user_id: number;
+  to_user_id: number;
+  offered_player_id: string | null;
+  offered_gold: number;
+  requested_player_id: string | null;
+  requested_gold: number;
+  status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'expired';
+  created: number;
+  expires: number;
+  from_username: string;
+  from_nickname: string;
+  to_username: string;
+  to_nickname: string;
+}
+let tradeUsers: OnlineTrader[] = [];
+let selectedTradeTarget: OnlineTrader | null = null;
+let tradePollTimer = 0;
+let tradeRefreshing = false;
+
+function setTradeStatus(message: string, isError = false): void {
+  tradeStatus.textContent = message;
+  tradeStatus.classList.toggle('is-error', isError);
+}
+
+function tradePlayerName(id: string | null): string {
+  if (!id) return '';
+  const player = findPlayer(id);
+  return player ? localizePlayerName(player.name) : id;
+}
+
+function tradeAssetSummary(playerId: string | null, gold: number): string {
+  const parts: string[] = [];
+  if (playerId) parts.push(tradePlayerName(playerId));
+  if (gold > 0) parts.push(gold.toLocaleString('ko-KR') + 'G');
+  return parts.join(' + ') || '없음';
+}
+
+function tradeStatusLabel(status: TradeRecord['status']): string {
+  return ({
+    pending: '응답 대기',
+    accepted: '거래 완료',
+    declined: '거절됨',
+    cancelled: '취소됨',
+    expired: '만료됨'
+  } as const)[status] ?? '상태 확인';
+}
+
+function renderTradeOnlineUsers(): void {
+  tradeOnlineCount.textContent = tradeUsers.length + '명';
+  if (!tradeUsers.length) {
+    tradeOnlineList.innerHTML = '<p class="trade-empty">현재 온라인인 이용자가 없습니다. 잠시 후 다시 확인해 주세요.</p>';
+    return;
+  }
+  tradeOnlineList.innerHTML = tradeUsers.map((user) => {
+    const active = selectedTradeTarget?.username === user.username;
+    const count = user.playerIds.length;
+    return '<button class="trade-user-card ' + (active ? 'selected' : '') +
+      '" type="button" data-trade-user="' + escapeText(user.username) + '" aria-pressed="' + active + '">' +
+      '<span class="trade-user-dot"></span><span class="trade-user-copy"><strong>' +
+      escapeText(user.nickname) + '</strong><small>@' + escapeText(user.username) +
+      ' · 거래 가능 선수 ' + count + '명</small></span><b>' + (active ? '선택됨' : '거래') + '</b></button>';
+  }).join('');
+}
+
+function renderTradeSelect(select: HTMLSelectElement, playerIds: string[], emptyLabel: string): void {
+  const options = playerIds.map((id) => {
+    const player = findPlayer(id);
+    if (!player) return '';
+    return '<option value="' + escapeText(id) + '">' + escapeText(localizePlayerName(player.name)) +
+      ' · ' + player.position + ' · #' + player.number + '</option>';
+  }).join('');
+  select.innerHTML = '<option value="">' + emptyLabel + '</option>' + options;
+}
+
+function renderTradeTarget(): void {
+  const target = selectedTradeTarget;
+  tradeTargetLabel.textContent = target ? target.nickname + ' (@' + target.username + ')' : '상대 미선택';
+  const excluded = new Set([...selectedPlayers, ...getSavedLineup()].map((player) => player.id));
+  const ownPlayers = getOwnedPlayers()
+    .filter((player) => !STARTER_PLAYERS.some((starter) => starter.id === player.id) && !excluded.has(player.id))
+    .map((player) => player.id);
+  renderTradeSelect(tradeOfferPlayer, ownPlayers, ownPlayers.length ? '선수 선택 안 함' : '거래 가능 선수 없음');
+  renderTradeSelect(tradeRequestPlayer, target?.playerIds ?? [], target?.playerIds.length ? '선수 선택 안 함' : '상대가 거래 가능한 선수 없음');
+  const enabled = !!target;
+  tradeOfferPlayer.disabled = !enabled || ownPlayers.length === 0;
+  tradeRequestPlayer.disabled = !enabled || (target?.playerIds.length ?? 0) === 0;
+  tradeOfferGold.disabled = !enabled;
+  tradeRequestGold.disabled = !enabled;
+  tradeSubmitButton.disabled = !enabled;
+  if (!target) setTradeStatus('먼저 왼쪽에서 거래 상대를 선택하세요.');
+}
+
+function renderTradeCards(container: HTMLDivElement, trades: TradeRecord[], direction: 'incoming' | 'outgoing'): void {
+  if (!trades.length) {
+    container.innerHTML = '<p class="trade-empty">' + (direction === 'incoming' ? '받은 거래가 없습니다.' : '보낸 거래가 없습니다.') + '</p>';
+    return;
+  }
+  container.innerHTML = trades.map((trade) => {
+    const counterparty = direction === 'incoming' ? trade.from_nickname : trade.to_nickname;
+    const date = new Date(trade.created).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    let actions = '';
+    if (trade.status === 'pending' && direction === 'incoming') {
+      actions = '<div class="trade-card-actions">' +
+        '<button class="arcade-btn" type="button" data-trade-respond="accept" data-trade-id="' + trade.id + '">수락</button>' +
+        '<button class="arcade-btn secondary" type="button" data-trade-respond="decline" data-trade-id="' + trade.id + '">거절</button></div>';
+    } else if (trade.status === 'pending') {
+      actions = '<div class="trade-card-actions"><button class="hud-btn" type="button" data-trade-cancel="' + trade.id + '">요청 취소</button></div>';
+    }
+    return '<article class="trade-card"><header><strong>' + escapeText(counterparty) +
+      '</strong><span class="trade-state ' + trade.status + '">' + tradeStatusLabel(trade.status) + '</span></header>' +
+      '<p><b>' + (direction === 'incoming' ? '상대가 제시' : '내가 제시') + '</b><span>' +
+      escapeText(tradeAssetSummary(trade.offered_player_id, trade.offered_gold)) + '</span></p>' +
+      '<div class="trade-card-arrow">⇄</div><p><b>' +
+      (direction === 'incoming' ? '내가 받을 내용' : '상대에게 요청') + '</b><span>' +
+      escapeText(tradeAssetSummary(trade.requested_player_id, trade.requested_gold)) +
+      '</span></p><small>' + date + ' · ' + (trade.status === 'pending' ? '24시간 내 응답' : '처리 기록') +
+      '</small>' + actions + '</article>';
+  }).join('');
+}
+
+function renderTradeHistory(incoming: TradeRecord[], outgoing: TradeRecord[]): void {
+  renderTradeCards(tradeIncomingList, incoming, 'incoming');
+  renderTradeCards(tradeOutgoingList, outgoing, 'outgoing');
+}
+
+async function refreshTradeData(): Promise<void> {
+  if (!isLoggedIn() || tradeRefreshing) return;
+  tradeRefreshing = true;
+  try {
+    const [online, history, session] = await Promise.all([
+      apiRequest<{ users: OnlineTrader[] }>('/api/online/users'),
+      apiRequest<{ incoming: TradeRecord[]; outgoing: TradeRecord[] }>('/api/trades/list'),
+      apiRequest<{ save: SaveData }>('/api/me')
+    ]);
+    if (!isGameActive()) {
+      const localIds = getOwnedPlayers().map((player) => player.id).sort().join('|');
+      const serverIds = [...session.save.owned].sort().join('|');
+      if (session.save.gold !== getGold() || localIds !== serverIds) applySave(session.save);
+    }
+    const previousTarget = selectedTradeTarget?.username ?? '';
+    tradeUsers = online.users ?? [];
+    selectedTradeTarget = tradeUsers.find((user) => user.username === previousTarget) ?? null;
+    renderTradeOnlineUsers();
+    if (previousTarget !== (selectedTradeTarget?.username ?? '')) renderTradeTarget();
+    renderTradeHistory(history.incoming ?? [], history.outgoing ?? []);
+  } catch (error) {
+    setTradeStatus(error instanceof Error ? error.message : '거래 정보를 불러오지 못했습니다.', true);
+  } finally {
+    tradeRefreshing = false;
+  }
+}
+
+async function openTradeOverlay(): Promise<void> {
+  if (!isLoggedIn()) {
+    openAccount();
+    return;
+  }
+  tradeOverlay.hidden = false;
+  setTradeStatus('온라인 이용자와 거래 내역을 불러오는 중...');
+  await refreshTradeData();
+  window.clearInterval(tradePollTimer);
+  tradePollTimer = window.setInterval(() => { void refreshTradeData(); }, 12_000);
+  tradeRefreshButton.focus({ preventScroll: true });
+}
+
+function closeTradeOverlay(): void {
+  tradeOverlay.hidden = true;
+  window.clearInterval(tradePollTimer);
+  tradePollTimer = 0;
+}
+
+tradeButton.addEventListener('click', () => { void openTradeOverlay(); });
+tradeCloseButton.addEventListener('click', closeTradeOverlay);
+tradeOverlay.querySelectorAll<HTMLElement>('[data-trade-close]').forEach((element) => element.addEventListener('click', closeTradeOverlay));
+tradeRefreshButton.addEventListener('click', () => { void refreshTradeData(); });
+
+tradeOnlineList.addEventListener('click', (event) => {
+  const button = (event.target as Element).closest<HTMLButtonElement>('[data-trade-user]');
+  const username = button?.dataset.tradeUser;
+  if (!username) return;
+  selectedTradeTarget = tradeUsers.find((user) => user.username === username) ?? null;
+  renderTradeOnlineUsers();
+  renderTradeTarget();
+  if (selectedTradeTarget) setTradeStatus(selectedTradeTarget.nickname + ' 님에게 보낼 거래 조건을 작성하세요.');
+});
+
+tradeForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!selectedTradeTarget) {
+    setTradeStatus('먼저 거래 상대를 선택하세요.', true);
+    return;
+  }
+  const offeredGold = Number(tradeOfferGold.value || 0);
+  const requestedGold = Number(tradeRequestGold.value || 0);
+  if (!Number.isSafeInteger(offeredGold) || offeredGold < 0 || offeredGold > getGold()) {
+    setTradeStatus('제시할 골드는 현재 보유량 안에서 입력해 주세요.', true);
+    return;
+  }
+  if (!Number.isSafeInteger(requestedGold) || requestedGold < 0) {
+    setTradeStatus('요청할 골드는 0 이상의 정수로 입력해 주세요.', true);
+    return;
+  }
+  if (!tradeOfferPlayer.value && offeredGold === 0) {
+    setTradeStatus('제시할 선수나 골드를 하나 이상 입력하세요.', true);
+    return;
+  }
+  if (!tradeRequestPlayer.value && requestedGold === 0) {
+    setTradeStatus('요청할 선수나 골드를 하나 이상 입력하세요.', true);
+    return;
+  }
+  const targetUsername = selectedTradeTarget.username;
+  tradeSubmitButton.disabled = true;
+  apiRequest('/api/trades/create', {
+    targetUsername,
+    offeredPlayerId: tradeOfferPlayer.value || null,
+    offeredGold,
+    requestedPlayerId: tradeRequestPlayer.value || null,
+    requestedGold
+  }).then(() => {
+    tradeForm.reset();
+    setTradeStatus(targetUsername + ' 님에게 거래 요청을 보냈습니다. 수락되기 전까지 선수와 골드는 이동하지 않습니다.');
+    renderTradeTarget();
+    return refreshTradeData();
+  }).catch((error: unknown) => {
+    setTradeStatus(error instanceof Error ? error.message : '거래 요청을 보내지 못했습니다.', true);
+  }).finally(() => {
+    tradeSubmitButton.disabled = !selectedTradeTarget;
+  });
+});
+
+tradeIncomingList.addEventListener('click', (event) => {
+  const button = (event.target as Element).closest<HTMLButtonElement>('[data-trade-respond]');
+  const id = button?.dataset.tradeId;
+  const decision = button?.dataset.tradeRespond;
+  if (!id || (decision !== 'accept' && decision !== 'decline')) return;
+  button.disabled = true;
+  apiRequest<{ save?: SaveData }>('/api/trades/respond', { id, decision }).then((data) => {
+    if (decision === 'accept' && data.save) applySave(data.save);
+    setTradeStatus(decision === 'accept' ? '거래가 성사되었습니다. 선수와 골드가 교환되었습니다.' : '거래 요청을 거절했습니다.');
+    return refreshTradeData();
+  }).catch((error: unknown) => {
+    setTradeStatus(error instanceof Error ? error.message : '거래 요청을 처리하지 못했습니다.', true);
+    return refreshTradeData();
+  });
+});
+
+tradeOutgoingList.addEventListener('click', (event) => {
+  const button = (event.target as Element).closest<HTMLButtonElement>('[data-trade-cancel]');
+  const id = button?.dataset.tradeCancel;
+  if (!id) return;
+  button.disabled = true;
+  apiRequest('/api/trades/cancel', { id }).then(() => {
+    setTradeStatus('보낸 거래 요청을 취소했습니다.');
+    return refreshTradeData();
+  }).catch((error: unknown) => {
+    setTradeStatus(error instanceof Error ? error.message : '거래 요청을 취소하지 못했습니다.', true);
+    return refreshTradeData();
+  });
+});
+
+window.addEventListener('keydown', (event) => {
+  if (tradeOverlay.hidden) return;
+  if (event.key === 'Escape') closeTradeOverlay();
+});
+
 // ---------------------------------------------------------------------------
 // Accounts
 
@@ -2154,6 +2508,7 @@ window.setInterval(() => { void sendPresenceHeartbeat(); }, 30_000);
 void serverAvailable().then(async (online) => {
   if (!online) return;
   accountBox.hidden = false;
+  tradeButton.hidden = false;
   syncAccountUi();
   if (hasStoredToken()) {
     const session = await restoreSession<SaveData>();
