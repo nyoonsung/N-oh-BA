@@ -513,7 +513,7 @@ export class GameEngine {
     if (manual && kind === 'jumper') {
       this.shotMeter = {
         actorId: actor.id, position: 0, distance: dist,
-        skill: value === 3 ? actor.profile.stats.threePoint : Math.round((actor.profile.stats.threePoint + actor.profile.stats.dunk) / 2 + 1),
+        skill: value === 3 ? actor.profile.stats.threePoint : (actor.profile.stats.threePoint + actor.profile.stats.dunk) / 2 + 1,
         threePoint: value === 3,
         result: null, resultTimer: 0
       };
