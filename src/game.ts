@@ -703,7 +703,7 @@ export class GameEngine {
     const dunkRange = 38 + dunkRating * 6.5;
     const onFrontSide = (actor.x - hoop.x) * hoop.facing > -6;
     let kind: 'jumper' | 'layup' | 'dunk' = 'jumper';
-    if (onFrontSide && dist < dunkRange && dunkRating >= 5 && actor.stamina >= 18) kind = 'dunk';
+    if (onFrontSide && dist < dunkRange && dunkRating >= 5 && actor.stamina >= 22) kind = 'dunk';
     else if (dist < 100) kind = 'layup';
     const value: 2 | 3 = kind === 'jumper' && isThreePointSpot(actor.x, actor.y, hoop.x) ? 3 : 2;
     const dunkStyle = kind === 'dunk'
