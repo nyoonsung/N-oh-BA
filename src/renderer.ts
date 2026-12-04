@@ -636,11 +636,22 @@ function drawAnnouncement(ctx: CanvasRenderingContext2D, game: GameEngine): void
   ctx.globalAlpha = 1;
 }
 
+let controlHintMode: 'keyboard' | 'touch' = 'keyboard';
+
+/** Switches the in-canvas control hints between keyboard keys and touch buttons. */
+export function setControlHintMode(mode: 'keyboard' | 'touch'): void {
+  controlHintMode = mode;
+}
+
 function drawBottomBar(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   const offense = game.possession === 0;
-  const hints = offense
-    ? 'Z 패스 · X 누르고 게이지 초록칸에서 떼기 = 슛 · 골밑에서 X = 덩크 · SHIFT 질주'
-    : 'Z 스틸 · X 점프 블록 · C 공에 가까운 선수로 교체 · SHIFT 질주';
+  const hints = controlHintMode === 'touch'
+    ? offense
+      ? '패스: 조이스틱 방향의 동료 · 슛 버튼 누르고 초록칸에서 떼기 · 골밑에서 슛 = 덩크'
+      : '스틸 · 블록 · 교체 · 조이스틱을 끝까지 밀면 질주'
+    : offense
+      ? 'Z 패스 · X 누르고 게이지 초록칸에서 떼기 = 슛 · 골밑에서 X = 덩크 · SHIFT 질주'
+      : 'Z 스틸 · X 점프 블록 · C 공에 가까운 선수로 교체 · SHIFT 질주';
   hangulText(ctx, hints, VIEW_WIDTH / 2, VIEW_HEIGHT - 6, '#aebbd6', 8);
 }
 

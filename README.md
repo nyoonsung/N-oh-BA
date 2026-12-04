@@ -32,7 +32,19 @@ The production bundle is generated in the dist/ directory.
 | X near the rim | Layup or dunk (dunk range depends on the player's dunk rating) |
 | X on defense | Jump to block or contest |
 | C | Switch to the teammate closest to the ball (on defense this also happens automatically) |
-| Touch buttons | On-screen pad, turbo, pass/steal, shoot/block and switch controls on touch displays |
+| Esc / P | Pause / resume |
+
+## iPad and touch screens
+
+Touch devices (iPad, Android tablets, phones) are detected automatically and get a dedicated layout:
+
+- A match fills the whole screen. In portrait the court sits on top and the pad below it; in landscape the pad floats over the court's bottom corners so the court stays as large as possible.
+- Left thumb: an analog joystick that moves in any direction. Push it past the outer ring to sprint.
+- Right thumb: Shoot (hold, release on the green band), Pass (towards the joystick direction), Sprint and Switch. On defense the buttons turn into Block and Steal.
+- The Pause button (or Esc / P on a keyboard) pauses the match; switching apps or locking the iPad pauses it automatically.
+- With a Magic Keyboard or any hardware keyboard, the on-screen pad hides as soon as you press a game key and comes back on the next touch.
+- "Full screen" hides the Safari bars on iPad. For the best result, use Safari's Share → Add to Home Screen: the game then launches full screen like an app.
+- Pinch zoom, double-tap zoom, page bounce and long-press menus are disabled while a match is on screen.
 
 ## Match rules and systems
 
