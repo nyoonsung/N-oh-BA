@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test:shooting": "node scripts/shooting-smoke.cjs",
+    "test:dunks": "node scripts/dunk-smoke.cjs",
     "build:cf": "tsc --noEmit && tsc --noEmit -p worker/tsconfig.json && vite build --base /",
     "deploy": "npm run build:cf && wrangler deploy",
     "dev:cf": "npm run build:cf && wrangler dev"
