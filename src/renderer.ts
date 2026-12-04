@@ -8,6 +8,7 @@ import type { GameEngine } from './game';
 import type { Actor } from './physics';
 import { localizePlayerName } from './localization';
 import { getShotMeterZones } from './shot-meter';
+import { getShotMechanics, getShotPhase } from './shooting';
 import { ANCHOR_X, ANCHOR_Y, BALL_ANCHOR, getBallSprite, getPlayerSprite, type SpritePose } from './pixel-sprite';
 
 // ---------------------------------------------------------------------------
@@ -399,8 +400,10 @@ function choosePose(actor: Actor, game: GameEngine): { pose: SpritePose; frame: 
   const t = actor.animTime;
   if (actor.shot) {
     if (actor.shot.kind === 'dunk') return { pose: 'dunk', frame: 0 };
-    const rising = actor.shot.elapsed > actor.shot.releaseAt * 0.45 || actor.z > 20;
-    return { pose: rising ? 'shootRelease' : 'shoot', frame: 0 };
+    const mechanics = getShotMechanics(actor.profile);
+    const phase = getShotPhase(actor.shot.elapsed, actor.shot.releaseAt, mechanics);
+    const pose: SpritePose = phase === 'dip' ? 'shootDip' : phase === 'set' ? 'shoot' : 'shootRelease';
+    return { pose, frame: 0 };
   }
   switch (actor.action) {
     case 'shoot': return { pose: 'shootRelease', frame: 0 };
@@ -442,7 +445,8 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   const sx = Math.round(worldX(actor.x, actor.y));
   const sy = Math.round(worldY(actor.y, actor.z));
   const { pose, frame } = choosePose(actor, game);
-  const sprite = getPlayerSprite(actor.profile, actor.team, actor.view, pose, frame);
+  const shotStyle = pose === 'shootDip' || pose === 'shoot' || pose === 'shootRelease' ? getShotMechanics(actor.profile).style : undefined;
+  const sprite = getPlayerSprite(actor.profile, actor.team, actor.view, pose, frame, shotStyle);
   const flip = actor.view === 'side' && actor.facing < 0;
   ctx.save();
   if (flip) {
@@ -591,7 +595,7 @@ function drawShotMeter(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   if (!meter) return;
   const shooter = game.actors.find((a) => a.id === meter.actorId);
   if (!shooter) return;
-  const zones = getShotMeterZones(meter.distance, meter.skill, meter.threePoint);
+  const zones = getShotMeterZones(meter.distance, meter.skill, meter.threePoint, meter.center);
   const h = 38, w = 5;
   const sx = Math.round(worldX(shooter.x, shooter.y)) + 16;
   const sy = Math.round(worldY(shooter.y, shooter.z)) - 66;
