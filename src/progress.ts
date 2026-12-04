@@ -4,6 +4,7 @@ import {
   type DrawRarity, type MatchOutcome
 } from './economy';
 import { apiRequest, isLoggedIn } from './account';
+import { createLeagueCareer, normalizeLeagueCareer, type LeagueCareer } from './league';
 
 export {
   DRAW_COST, DUPLICATE_REFUND, MATCH_REWARD, RARITY_LABEL, RARITY_ODDS, poolSize, rarityOf, type Rarity
@@ -19,12 +20,13 @@ export interface SaveData {
   owned: string[];
   draws: number;
   lineup: string[];
+  league: LeagueCareer;
 }
 
 const STORAGE_KEY = 'nohba-progress-v1';
 
 function defaultSave(): SaveData {
-  return { gold: 0, owned: [...STARTER_IDS], draws: 0, lineup: [...STARTER_IDS] };
+  return { gold: 0, owned: [...STARTER_IDS], draws: 0, lineup: [...STARTER_IDS], league: createLeagueCareer() };
 }
 
 /** Cleans up data coming from storage or the network. */
@@ -41,7 +43,8 @@ export function normalizeSave(parsed: Partial<SaveData> | null | undefined): Sav
     gold: Number.isFinite(parsed.gold) ? Math.max(0, Math.floor(parsed.gold as number)) : 0,
     owned: [...new Set(owned)],
     draws: Number.isFinite(parsed.draws) ? Math.max(0, Math.floor(parsed.draws as number)) : 0,
-    lineup
+    lineup,
+    league: normalizeLeagueCareer(parsed.league)
   };
 }
 
@@ -68,6 +71,21 @@ function writeSave(): void {
 /** Switches to an account's save (after login) or back to the guest save (null). */
 export function useAccountSave(accountSave: SaveData | null): void {
   save = accountSave ? normalizeSave(accountSave) : readLocalSave();
+}
+
+export function getLeagueCareer(): LeagueCareer {
+  return normalizeLeagueCareer(save.league);
+}
+
+/** Persists the league career to the account database or this browser's guest save. */
+export async function saveLeagueCareer(career: LeagueCareer): Promise<void> {
+  save.league = normalizeLeagueCareer(career);
+  if (isLoggedIn()) {
+    const data = await apiRequest<{ save: SaveData }>('/api/league', { league: save.league });
+    save = normalizeSave(data.save);
+  } else {
+    writeSave();
+  }
 }
 
 export function getGold(): number {
