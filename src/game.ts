@@ -85,6 +85,7 @@ export class GameEngine {
   controlledId = '';
   remoteControlledId = '';
   networkMode = false;
+  networkLocalTeam: TeamId = 0;
   possession: TeamId = 0;
   onFireTeam: TeamId | null = null;
   private onFireTimer = 0;
@@ -231,15 +232,20 @@ export class GameEngine {
     this.announcementTimer = 2.4;
   }
 
-  enableNetworkControls(): void {
+  enableNetworkControls(localTeam: TeamId = 0): void {
     this.networkMode = true;
+    this.networkLocalTeam = localTeam;
     this.remoteControlledId = this.actors.find((actor) => actor.team === 1)?.id ?? '';
     this.autoSwitchCooldown = 0;
     this.remoteAutoSwitchCooldown = 0;
   }
 
+  get localControlledId(): string {
+    return this.networkMode && this.networkLocalTeam === 1 ? this.remoteControlledId : this.controlledId;
+  }
+
   get controlledActor(): Actor | undefined {
-    return this.actors.find((actor) => actor.id === this.controlledId);
+    return this.actors.find((actor) => actor.id === this.localControlledId);
   }
 
   get teamActors(): [Actor[], Actor[]] {
@@ -308,7 +314,7 @@ export class GameEngine {
     // ---------------- user input ----------------
     if (input.switchPressed && !this.demoMode) this.switchControlledPlayer(0);
     if (this.networkMode && remoteInput.switchPressed) this.switchControlledPlayer(1);
-    const me = this.demoMode ? undefined : this.controlledActor;
+    const me = this.demoMode ? undefined : this.actors.find((actor) => actor.id === this.controlledId);
     const remote = this.networkMode ? this.actors.find((actor) => actor.id === this.remoteControlledId) : undefined;
     if (me) this.applyHumanInput(me, input, ball);
     if (remote) this.applyHumanInput(remote, remoteInput, ball);

@@ -430,7 +430,7 @@ function drawActorShadow(ctx: CanvasRenderingContext2D, actor: Actor, game: Game
   ctx.ellipse(Math.round(x), Math.round(y), w, 4.2 * (1 - lift * 0.3), 0, 0, Math.PI * 2);
   ctx.fill();
   // Team ring and the user's selection ring.
-  const controlled = actor.id === game.controlledId;
+  const controlled = actor.id === game.localControlledId;
   ctx.lineWidth = controlled ? 2 : 1;
   ctx.strokeStyle = controlled ? '#ffe45c' : actor.team === 0 ? 'rgba(255,110,110,0.55)' : 'rgba(120,170,255,0.55)';
   ctx.beginPath();
@@ -465,7 +465,7 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
 }
 
 function drawActorOverlay(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine): void {
-  if (actor.id !== game.controlledId) return;
+  if (actor.id !== game.localControlledId) return;
   const sx = Math.round(worldX(actor.x, actor.y));
   const sy = Math.round(worldY(actor.y, actor.z));
   const headTop = sy - 66 - (actor.profile.appearance.heightScale - 1) * 30;
