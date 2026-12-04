@@ -4,8 +4,8 @@ import {
   PLAYER_RADIUS, RIM_RADIUS, RIM_TUBE, WORLD_HEIGHT, WORLD_WIDTH, clamp, distance2D, type TeamId
 } from './constants';
 import type { PlayerProfile } from './players';
-import type { SpriteView } from './pixel-sprite';
-import { getShotHandPosition, getShotMechanics, getShotProgress, getShotSpriteProgress } from './shooting';
+import { getShotBallHandOffset, type SpriteView } from './pixel-sprite';
+import { getShotMechanics, getShotProgress, getShotSpriteFrame } from './shooting';
 
 export const STAMINA_TURBO_DRAIN_PER_SECOND = 20;
 export const STAMINA_MOVING_RECOVERY_PER_SECOND = 8;
@@ -168,10 +168,12 @@ export function updateHeldBall(ball: Ball, owner: Actor): void {
     } else {
       const mechanics = getShotMechanics(owner.profile);
       const progress = getShotProgress(owner.shot.elapsed, owner.shot.releaseAt, mechanics.meterCenter);
-      const hand = getShotHandPosition(getShotSpriteProgress(progress), mechanics);
-      ball.x = owner.x + dir * hand.forward * X_PER_PX * (side ? 1 : 0.2);
+      const frame = getShotSpriteFrame(progress);
+      const hand = getShotBallHandOffset(owner.profile, owner.view, frame);
+      const handX = side ? hand.x * dir : hand.x;
+      ball.x = owner.x + handX * X_PER_PX;
       ball.y = owner.y + (owner.view === 'back' ? -2 : 2);
-      ball.z = owner.z + hand.height * Z_PER_PX;
+      ball.z = owner.z + hand.y * Z_PER_PX;
     }
   } else {
     const handX = (side ? 10 : 13) * X_PER_PX;
