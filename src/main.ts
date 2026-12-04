@@ -373,7 +373,7 @@ function renderFocusedPlayer(): void {
     <div class="focus-stat-row">
       <span>${label}</span>
       <div class="focus-stat-track ${kind}"><i style="width:${value * 10}%"></i></div>
-      <b>${value}<small>/10</small></b>
+      <b>${value.toFixed(1)}<small>/10</small></b>
     </div>
   `).join('');
 
@@ -689,7 +689,7 @@ function showDraw(result: DrawResult): void {
   drawMeta.textContent = '#' + player.number + ' · ' + player.position;
   drawStats.innerHTML = ([
     ['민첩', player.stats.speed], ['3점', player.stats.threePoint], ['덩크', player.stats.dunk], ['수비', player.stats.defense]
-  ] as Array<[string, number]>).map(([label, value]) => `<span><i>${label}</i><b>${value}</b></span>`).join('');
+  ] as Array<[string, number]>).map(([label, value]) => `<span><i>${label}</i><b>${value.toFixed(1)}</b></span>`).join('');
   drawStatus.textContent = isNew ? 'NEW! 명단에 추가됨' : '이미 보유 · +' + refund + 'G 환급';
   drawStatus.classList.toggle('duplicate', !isNew);
   drawOverlay.hidden = false;
