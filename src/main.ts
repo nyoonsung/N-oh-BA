@@ -9,9 +9,10 @@ import { localizePlayerName } from './localization';
 import { drawPlayerPortrait } from './player-sprite';
 import { prewarmPlayerSprites, trimPlayerSpriteCache } from './pixel-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
+import { withSeededRandom, type RandomState } from './random';
 import { renderGame, setControlHintMode } from './renderer';
 import { unlockAudio } from './audio';
-import { ApiError, getProfile, hasStoredToken, isLoggedIn, login, logout, register, restoreSession, serverAvailable } from './account';
+import { ApiError, apiRequest, getProfile, hasStoredToken, isLoggedIn, login, logout, register, restoreSession, serverAvailable } from './account';
 import { beginMatch, getLeagueCareer, saveLeagueCareer, useAccountSave, type SaveData } from './progress';
 import { AI_LEVELS, NBA_TEAMS, getTeam, getTeamRoster, getCurrentLeagueRound, getLeagueOpponent, startLeagueSeason, startNextLeagueSeason, applyLeagueResult, type LeagueCareer, type Conference } from './league';
 
@@ -41,6 +42,7 @@ app.innerHTML = `
           <button class="mode-switch-btn active" id="practice-mode-btn" type="button"><b>연습 경기</b><small>AI와 자유롭게 플레이</small></button>
           <button class="mode-switch-btn" id="league-mode-btn" type="button"><b>리그 모드</b><small>NBA 30개 구단 · 시즌 도전</small></button>
           <button class="mode-switch-btn" id="training-mode-btn" type="button"><b>연습장</b><small>슛 · 블록 · 스틸 기술 훈련</small></button>
+          <button class="mode-switch-btn" id="pvp-mode-btn" type="button"><b>온라인 PVP</b><small>친구와 실시간 3대3 대전</small></button>
         </div>
       </div>
       <div class="player-select-window">
@@ -59,6 +61,15 @@ app.innerHTML = `
           </div>
         </header>
 
+        <section class="pvp-room-panel" id="pvp-room-panel" hidden>
+          <div class="pvp-room-copy"><span>ONLINE MATCHMAKING</span><strong>친구와 실시간 대전</strong><small>선수 3명을 선택한 뒤 방을 만들거나 친구의 6자리 방 코드로 참가하세요.</small></div>
+          <div class="pvp-room-actions">
+            <button class="arcade-btn" id="pvp-create-btn" type="button">대전 방 만들기</button>
+            <form id="pvp-join-form"><input id="pvp-room-code" type="text" maxlength="6" inputmode="text" autocomplete="off" placeholder="6자리 방 코드" aria-label="PVP 방 코드"><button class="arcade-btn secondary" type="submit">방 참가</button></form>
+            <button class="hud-btn" id="pvp-copy-btn" type="button" hidden>코드 복사</button>
+          </div>
+          <p class="pvp-room-status" id="pvp-room-status" role="status" aria-live="polite">방을 만들거나 초대 코드를 입력하세요.</p>
+        </section>
         <div class="player-select-layout">
           <aside class="player-focus-panel">
             <div class="focus-panel-heading"><span>선수 미리보기</span><span>PLAYER PROFILE</span></div>
@@ -303,6 +314,13 @@ const leagueScreen = document.querySelector<HTMLElement>('#league-screen')!;
 const practiceModeButton = document.querySelector<HTMLButtonElement>('#practice-mode-btn')!;
 const leagueModeButton = document.querySelector<HTMLButtonElement>('#league-mode-btn')!;
 const trainingModeButton = document.querySelector<HTMLButtonElement>('#training-mode-btn')!;
+const pvpModeButton = document.querySelector<HTMLButtonElement>('#pvp-mode-btn')!;
+const pvpRoomPanel = document.querySelector<HTMLElement>('#pvp-room-panel')!;
+const pvpCreateButton = document.querySelector<HTMLButtonElement>('#pvp-create-btn')!;
+const pvpJoinForm = document.querySelector<HTMLFormElement>('#pvp-join-form')!;
+const pvpRoomCodeInput = document.querySelector<HTMLInputElement>('#pvp-room-code')!;
+const pvpCopyButton = document.querySelector<HTMLButtonElement>('#pvp-copy-btn')!;
+const pvpRoomStatus = document.querySelector<HTMLElement>('#pvp-room-status')!;
 const trainingScreen = document.querySelector<HTMLElement>('#training-screen')!;
 const trainingBackButton = document.querySelector<HTMLButtonElement>('#training-back-btn')!;
 const trainingPlayerGrid = document.querySelector<HTMLDivElement>('#training-player-grid')!;
@@ -323,10 +341,31 @@ const leagueActionNote = document.querySelector<HTMLParagraphElement>('#league-a
 const leagueActionButton = document.querySelector<HTMLButtonElement>('#league-action-btn')!;
 let leagueCareer: LeagueCareer = getLeagueCareer();
 let leagueConferenceFilter: Conference = 'Eastern';
-let matchMode: 'practice' | 'league' | 'training' = 'practice';
+let matchMode: 'practice' | 'league' | 'training' | 'pvp' = 'practice';
+let lobbyMode: 'practice' | 'pvp' = 'practice';
 let currentTrainingMode: 'shoot' | 'block' | 'steal' = 'shoot';
 let trainingPlayer: PlayerProfile = getSavedLineup()[0] ?? STARTER_PLAYERS[0];
 let currentLeagueOpponentId: string | null = null;
+type PvpRole = 'host' | 'guest';
+interface PvpFramePair { frame: number; home: GameInput; away: GameInput; }
+interface PvpMatchReady {
+  home: { nickname: string; players: PlayerProfile[] };
+  away: { nickname: string; players: PlayerProfile[] };
+  seed: number;
+}
+let pvpSocket: WebSocket | null = null;
+let pvpRole: PvpRole | null = null;
+let pvpRoomCode = '';
+let pvpStarted = false;
+let pvpIntentionalClose = false;
+let pvpRandomState: RandomState | null = null;
+let pvpHomeNickname = '홈팀';
+let pvpAwayNickname = '원정팀';
+let pvpNextOutgoingFrame = 0;
+let pvpNextIncomingFrame = 0;
+let pvpSendAccumulator = 0;
+let pvpSimulationAccumulator = 0;
+const pvpFrameQueue = new Map<number, PvpFramePair>();
 const gameScreen = document.querySelector<HTMLElement>('#game-screen')!;
 const rosterGrid = document.querySelector<HTMLDivElement>('#roster-grid')!;
 const lineupList = document.querySelector<HTMLDivElement>('#lineup-list')!;
@@ -605,6 +644,9 @@ function renderLobby(): void {
   syncRoster();
   renderLineup();
   startButton.disabled = selectedPlayers.length !== 3;
+  startButton.hidden = lobbyMode === 'pvp';
+  pvpCreateButton.disabled = selectedPlayers.length !== 3 || !!pvpSocket;
+  pvpJoinForm.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled = selectedPlayers.length !== 3 || !!pvpSocket;
   hint.textContent = selectedPlayers.length === 3
     ? '선발 구성 완료! 경기 시작 준비 끝!'
     : '선수를 ' + (3 - selectedPlayers.length) + '명 더 선택해 주세요.';
@@ -649,8 +691,9 @@ function launchMatch(
   userRoster: PlayerProfile[],
   opponentRoster: PlayerProfile[],
   cpuSkill = 0.62,
-  mode: 'practice' | 'league' = 'practice',
-  opponentId: string | null = null
+  mode: 'practice' | 'league' | 'pvp' = 'practice',
+  opponentId: string | null = null,
+  pvpSeed?: number
 ): void {
   if (userRoster.length !== 3 || opponentRoster.length !== 3) return;
   void unlockAudio();
@@ -666,8 +709,21 @@ function launchMatch(
   for (const player of userRoster) prewarmPlayerSprites(player, 0);
   for (const player of opponentRoster) prewarmPlayerSprites(player, 1);
   game = new GameEngine();
-  game.start(userRoster, opponentRoster, cpuSkill);
-  if (!new URLSearchParams(location.search).has('demo')) beginMatch();
+  if (mode === 'pvp') {
+    pvpRandomState = { value: (pvpSeed ?? 1) >>> 0 || 1 };
+    withSeededRandom(pvpRandomState, () => game!.start(userRoster, opponentRoster, 0.7));
+    game.enableNetworkControls(pvpRole === 'guest' ? 1 : 0);
+    pvpStarted = true;
+    pvpNextOutgoingFrame = 0;
+    pvpNextIncomingFrame = 0;
+    pvpSendAccumulator = 0;
+    pvpSimulationAccumulator = 0;
+    pvpFrameQueue.clear();
+  } else {
+    game.start(userRoster, opponentRoster, cpuSkill);
+    pvpStarted = false;
+  }
+  if (!new URLSearchParams(location.search).has('demo') && mode !== 'pvp') beginMatch();
   if (new URLSearchParams(location.search).has('demo')) game.demoMode = true;
   (window as unknown as { __nohba?: GameEngine }).__nohba = game;
   lobbyScreen.classList.remove('active');
@@ -689,6 +745,9 @@ function launchMatch(
     const away = getTeam(opponentId);
     if (title) title.textContent = (home?.name ?? '우리 팀') + ' vs ' + (away?.name ?? '상대 팀');
     if (subtitle) subtitle.textContent = getCurrentLeagueRound(leagueCareer) + ' · ' + (AI_LEVELS[leagueCareer.aiLevel - 1]?.name ?? '초급 1') + ' AI';
+  } else if (mode === 'pvp') {
+    if (title) title.textContent = pvpHomeNickname + ' vs ' + pvpAwayNickname;
+    if (subtitle) subtitle.textContent = '온라인 PVP · 실시간 3대3 · C키로 조작 선수 교체';
   } else {
     if (title) title.textContent = '연습 경기 / 네온 체육관';
     if (subtitle) subtitle.textContent = '쿼터당 2분 · 공격 제한 시간 24초 · 자유롭게 연습';
@@ -715,17 +774,30 @@ function startLeagueMatch(): void {
   launchMatch(getTeamRoster(home.id), getTeamRoster(away.id), level.skill, 'league', away.id);
 }
 
-function showLobby(): void {
+function showLobby(mode: 'practice' | 'pvp' = 'practice'): void {
+  disconnectPvp();
+  lobbyMode = mode;
   setPaused(false);
   resultOverlay.hidden = true;
   gameScreen.classList.remove('active', 'overlay-open');
   leagueScreen.classList.remove('active');
   lobbyScreen.classList.add('active');
-  practiceModeButton.classList.add('active');
+  practiceModeButton.classList.toggle('active', mode === 'practice');
+  pvpModeButton.classList.toggle('active', mode === 'pvp');
   leagueModeButton.classList.remove('active');
   trainingModeButton.classList.remove('active');
   trainingScreen.classList.remove('active');
   trainingExitButton.hidden = true;
+  pvpRoomPanel.hidden = mode !== 'pvp';
+  pvpRoomCodeInput.value = '';
+  pvpCopyButton.hidden = true;
+  pvpRoomStatus.textContent = mode === 'pvp' ? '선수 3명을 선택한 뒤 방을 만들거나 초대 코드를 입력하세요.' : '';
+  const cpuCard = document.querySelector<HTMLElement>('.cpu-card');
+  if (cpuCard) {
+    cpuCard.querySelector<HTMLElement>('.cpu-emblem')!.textContent = mode === 'pvp' ? 'PVP' : 'CPU';
+    cpuCard.querySelector('strong')!.textContent = mode === 'pvp' ? '온라인 상대 팀' : '원정팀 도전자';
+    cpuCard.querySelector('small')!.textContent = mode === 'pvp' ? '다른 플레이어가 직접 조작 · 파란 유니폼' : '선수 3명 · 파란 유니폼 · 인공지능 조작';
+  }
   document.body.classList.remove('in-game');
   showResult = false;
   matchMode = 'practice';
@@ -1029,7 +1101,8 @@ function startOrContinueLeague(): void {
   renderLeagueScreen();
 }
 
-practiceModeButton.addEventListener('click', showLobby);
+practiceModeButton.addEventListener('click', () => showLobby('practice'));
+pvpModeButton.addEventListener('click', () => showLobby('pvp'));
 leagueModeButton.addEventListener('click', showLeagueScreen);
 trainingModeButton.addEventListener('click', showTrainingScreen);
 trainingBackButton.addEventListener('click', showLobby);
@@ -1081,6 +1154,7 @@ function renderResult(result: MatchResult): void {
   setPaused(false);
   releaseTouchInputs();
   const demo = game?.demoMode ?? false;
+  const rewardEligible = !demo && matchMode !== 'pvp';
   let leagueMessage = '';
   let leagueSavePromise: Promise<void> = Promise.resolve();
   if (!demo && matchMode === 'league') {
@@ -1093,13 +1167,16 @@ function renderResult(result: MatchResult): void {
       });
     }
   }
-  const winnerText = result.winner === 'draw' ? '무승부' : result.winner === 0 ? '승리했습니다!' : '원정팀이 승리했습니다!';
-  const rewardHtml = demo ? '' : `
+  const pvpWon = result.winner !== 'draw' && result.winner === (pvpRole === 'guest' ? 1 : 0);
+  const winnerText = matchMode === 'pvp'
+    ? result.winner === 'draw' ? '무승부' : pvpWon ? 'PVP 승리!' : 'PVP 패배'
+    : result.winner === 'draw' ? '무승부' : result.winner === 0 ? '승리했습니다!' : '원정팀이 승리했습니다!';
+  const rewardHtml = !rewardEligible ? '' : `
       <div class="reward-box" id="reward-box">
         <b class="coin" aria-hidden="true"></b>
         <strong>골드 지급 중…</strong>
       </div>`;
-  if (!demo) {
+  if (rewardEligible) {
     const outcome = result.winner === 'draw' ? 'draw' : result.winner === 0 ? 'win' : 'loss';
     void leagueSavePromise.then(() => awardMatchGold(outcome)).then((reward) => {
       const box = document.querySelector<HTMLDivElement>('#reward-box');
@@ -1136,7 +1213,7 @@ function renderResult(result: MatchResult): void {
         </table>
       </div>
       <div class="result-actions">
-        <button class="arcade-btn" id="rematch-btn" type="button">${leagueSeasonDone ? "리그 일정 / 다음 시즌" : matchMode === "league" ? "다음 경기" : "다시 경기"}</button>
+        <button class="arcade-btn" id="rematch-btn" type="button">${matchMode === 'pvp' ? 'PVP 로비로' : leagueSeasonDone ? "리그 일정 / 다음 시즌" : matchMode === "league" ? "다음 경기" : "다시 경기"}</button>
         <button class="arcade-btn secondary" id="roster-btn" type="button">${matchMode === "league" ? "리그 일정" : "선수 다시 선택"}</button>
       </div>
     </div>`;
@@ -1144,11 +1221,12 @@ function renderResult(result: MatchResult): void {
   gameScreen.classList.add('overlay-open');
   pauseButton.disabled = true;
   document.querySelector<HTMLButtonElement>('#rematch-btn')?.addEventListener('click', () => {
+    if (matchMode === 'pvp') { showLobby('pvp'); return; }
     if (matchMode !== 'league') { startMatch(); return; }
     if (leagueSeasonDone) { showLeagueScreen(); return; }
     startLeagueMatch();
   });
-  document.querySelector<HTMLButtonElement>('#roster-btn')?.addEventListener('click', () => matchMode === 'league' ? showLeagueScreen() : showLobby());
+  document.querySelector<HTMLButtonElement>('#roster-btn')?.addEventListener('click', () => matchMode === 'league' ? showLeagueScreen() : matchMode === 'pvp' ? showLobby('pvp') : showLobby());
 }
 
 document.querySelectorAll<HTMLButtonElement>('[data-position]').forEach((button) => {
@@ -1267,7 +1345,7 @@ window.addEventListener('keydown', (event) => {
 // Pause
 
 function canPause(): boolean {
-  return !!game && isGameActive() && game.state === 'playing' && !showResult;
+  return !!game && isGameActive() && game.state === 'playing' && !showResult && matchMode !== 'pvp';
 }
 
 function setPaused(value: boolean): void {
@@ -1288,10 +1366,10 @@ function setPaused(value: boolean): void {
 pauseButton.addEventListener('click', () => setPaused(!paused));
 document.querySelector<HTMLButtonElement>('#resume-btn')!.addEventListener('click', () => setPaused(false));
 document.querySelector<HTMLButtonElement>('#restart-btn')!.addEventListener('click', () =>
-  matchMode === 'league' ? startLeagueMatch() : matchMode === 'training' ? startTrainingMatch(currentTrainingMode) : startMatch()
+  matchMode === 'league' ? startLeagueMatch() : matchMode === 'training' ? startTrainingMatch(currentTrainingMode) : matchMode === 'pvp' ? showLobby('pvp') : startMatch()
 );
 document.querySelector<HTMLButtonElement>('#quit-btn')!.addEventListener('click', () =>
-  matchMode === 'league' ? showLeagueScreen() : matchMode === 'training' ? showTrainingScreen() : showLobby()
+  matchMode === 'league' ? showLeagueScreen() : matchMode === 'training' ? showTrainingScreen() : matchMode === 'pvp' ? showLobby('pvp') : showLobby()
 );
 
 document.addEventListener('visibilitychange', () => {
@@ -1589,6 +1667,149 @@ window.visualViewport?.addEventListener('resize', scheduleLayout);
 if ('ResizeObserver' in window) new ResizeObserver(scheduleLayout).observe(gameScreen);
 
 // ---------------------------------------------------------------------------
+// Online PvP room + WebSocket input lockstep
+
+function setPvpStatus(message: string, error = false): void {
+  pvpRoomStatus.textContent = message;
+  pvpRoomStatus.classList.toggle('is-error', error);
+}
+function pvpSend(message: Record<string, unknown>): void {
+  if (pvpSocket?.readyState === WebSocket.OPEN) pvpSocket.send(JSON.stringify(message));
+}
+function disconnectPvp(): void {
+  pvpIntentionalClose = true;
+  if (pvpSocket?.readyState === WebSocket.OPEN) pvpSend({ type: 'leave' });
+  try { pvpSocket?.close(1000, 'left room'); } catch { /* already closed */ }
+  pvpSocket = null;
+  pvpRole = null;
+  pvpRoomCode = '';
+  pvpStarted = false;
+  pvpRandomState = null;
+  pvpFrameQueue.clear();
+  pvpNextOutgoingFrame = 0;
+  pvpNextIncomingFrame = 0;
+  pvpSendAccumulator = 0;
+  pvpSimulationAccumulator = 0;
+  renderLobby();
+}
+function currentPvpNickname(): string {
+  return getProfile()?.nickname ?? (pvpRole === 'host' ? '홈팀 플레이어' : '원정팀 플레이어');
+}
+function connectPvpRoom(room: string, token: string, role: PvpRole): void {
+  pvpRole = role;
+  pvpRoomCode = room;
+  pvpIntentionalClose = false;
+  pvpRoomCodeInput.value = room;
+  pvpCopyButton.hidden = role !== 'host';
+  pvpCreateButton.disabled = true;
+  pvpJoinForm.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled = true;
+  const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const socket = new WebSocket(scheme + '//' + location.host + '/api/pvp/connect?room=' + encodeURIComponent(room) + '&token=' + encodeURIComponent(token));
+  pvpSocket = socket;
+  setPvpStatus('방 코드 ' + room + ' · 상대방이 접속하기를 기다리는 중...');
+  socket.addEventListener('open', () => {
+    if (pvpSocket !== socket) return;
+    pvpSend({
+      type: 'ready',
+      playerIds: selectedPlayers.map((player) => player.id),
+      nickname: currentPvpNickname()
+    });
+    setPvpStatus('방 코드 ' + room + ' · 선수 명단을 전송했어. 친구에게 코드를 알려줘!');
+  });
+  socket.addEventListener('message', (event) => {
+    if (pvpSocket !== socket) return;
+    let message: Record<string, unknown>;
+    try { message = JSON.parse(String(event.data)) as Record<string, unknown>; }
+    catch { return; }
+    if (message.type === 'connected') {
+      setPvpStatus('서버 연결 완료 · 친구가 참가하면 경기가 자동으로 시작돼.');
+    } else if (message.type === 'peer-joined') {
+      setPvpStatus('상대가 방에 들어왔어. 양쪽 선수 명단을 확인하고 있어...');
+    } else if (message.type === 'match-ready') {
+      const ready = message as unknown as PvpMatchReady;
+      if (!ready.home?.players || !ready.away?.players || ready.home.players.length !== 3 || ready.away.players.length !== 3) {
+        setPvpStatus('상대 선수 정보를 확인하지 못했어. 방을 다시 만들어 줘.', true);
+        return;
+      }
+      pvpHomeNickname = ready.home.nickname;
+      pvpAwayNickname = ready.away.nickname;
+      pvpRoomPanel.hidden = true;
+      pvpCreateButton.disabled = false;
+      pvpJoinForm.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled = false;
+      launchMatch(ready.home.players, ready.away.players, 0.7, 'pvp', null, ready.seed);
+    } else if (message.type === 'frame') {
+      const frame = Number(message.frame);
+      const home = message.home as GameInput;
+      const away = message.away as GameInput;
+      if (Number.isSafeInteger(frame) && frame >= pvpNextIncomingFrame && frame < pvpNextIncomingFrame + 600 && home && away) {
+        pvpFrameQueue.set(frame, { frame, home, away });
+      }
+    } else if (message.type === 'peer-left') {
+      setPvpStatus('상대의 연결이 끊어졌어. PVP 로비로 돌아가 새 방을 만들 수 있어.', true);
+      if (game && game.state === 'playing') game.announce('상대 연결이 끊겼습니다.', 4);
+    } else if (message.type === 'error') {
+      setPvpStatus(String(message.message ?? 'PVP 요청을 처리하지 못했어.'), true);
+    }
+  });
+  socket.addEventListener('close', () => {
+    if (pvpSocket !== socket || pvpIntentionalClose) return;
+    pvpSocket = null;
+    pvpStarted = false;
+    setPvpStatus('서버 연결이 종료됐어. 새 방을 만들어 다시 참가해 줘.', true);
+  });
+  socket.addEventListener('error', () => {
+    if (pvpSocket === socket) setPvpStatus('PVP 서버에 연결하지 못했어. Cloudflare 게임 주소에서 다시 시도해 줘.', true);
+  });
+  renderLobby();
+}
+async function createPvpRoom(): Promise<void> {
+  if (selectedPlayers.length !== 3) {
+    setPvpStatus('먼저 선수를 정확히 3명 선택해 줘.', true);
+    return;
+  }
+  pvpCreateButton.disabled = true;
+  try {
+    const result = await apiRequest<{ room: string; token: string }>('/api/pvp/create', {});
+    connectPvpRoom(result.room, result.token, 'host');
+  } catch (error) {
+    pvpCreateButton.disabled = false;
+    setPvpStatus(error instanceof Error ? error.message : '방을 만들지 못했어.', true);
+  }
+}
+async function joinPvpRoom(roomRaw: string): Promise<void> {
+  const room = roomRaw.trim().toUpperCase();
+  if (selectedPlayers.length !== 3) {
+    setPvpStatus('먼저 선수를 정확히 3명 선택해 줘.', true);
+    return;
+  }
+  if (!/^[A-F0-9]{6}$/.test(room)) {
+    setPvpStatus('방 코드는 영문 A~F와 숫자 0~9로 된 6자리야.', true);
+    return;
+  }
+  const submit = pvpJoinForm.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  submit.disabled = true;
+  try {
+    const result = await apiRequest<{ room: string; token: string }>('/api/pvp/join', { room });
+    connectPvpRoom(result.room, result.token, 'guest');
+  } catch (error) {
+    submit.disabled = false;
+    setPvpStatus(error instanceof Error ? error.message : '방에 참가하지 못했어.', true);
+  }
+}
+pvpCreateButton.addEventListener('click', () => void createPvpRoom());
+pvpJoinForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  void joinPvpRoom(pvpRoomCodeInput.value);
+});
+pvpRoomCodeInput.addEventListener('input', () => {
+  pvpRoomCodeInput.value = pvpRoomCodeInput.value.toUpperCase().replace(/[^A-F0-9]/g, '').slice(0, 6);
+});
+pvpCopyButton.addEventListener('click', () => {
+  if (!pvpRoomCode) return;
+  void navigator.clipboard?.writeText(pvpRoomCode).then(() => setPvpStatus('방 코드 ' + pvpRoomCode + ' 복사 완료!')).catch(() => setPvpStatus('방 코드: ' + pvpRoomCode));
+});
+
+// ---------------------------------------------------------------------------
 // Main loop
 
 function getInput(): GameInput {
@@ -1617,6 +1838,49 @@ function frame(timestamp: number): void {
   if (paused) {
     pressed.clear();
     released.clear();
+    return;
+  }
+  if (matchMode === 'pvp') {
+    if (pvpStarted && pvpSocket?.readyState === WebSocket.OPEN && game.state === 'playing') {
+      pvpSendAccumulator += elapsed;
+      let sent = 0;
+      while (pvpSendAccumulator >= FIXED_DT && sent < 6) {
+        const rawInput = getInput();
+        const input = sent === 0 ? rawInput : {
+          ...rawInput, passPressed: false, shootPressed: false, shootReleased: false, switchPressed: false
+        };
+        try {
+          pvpSend({ type: 'input', frame: pvpNextOutgoingFrame, input });
+          pvpNextOutgoingFrame += 1;
+          pvpSendAccumulator -= FIXED_DT;
+          sent += 1;
+        } catch { break; }
+      }
+      if (sent > 0) {
+        pressed.clear();
+        released.clear();
+      }
+      pvpSimulationAccumulator += elapsed;
+      let steps = 0;
+      while (pvpSimulationAccumulator >= FIXED_DT && steps < 8) {
+        const pair = pvpFrameQueue.get(pvpNextIncomingFrame);
+        if (!pair) break;
+        if (pvpRandomState) {
+          withSeededRandom(pvpRandomState, () => game!.update(FIXED_DT, pair.home, pair.away));
+        }
+        pvpFrameQueue.delete(pvpNextIncomingFrame);
+        pvpNextIncomingFrame += 1;
+        pvpSimulationAccumulator -= FIXED_DT;
+        steps += 1;
+        if (game.state !== 'playing') break;
+      }
+    } else {
+      pvpSendAccumulator = 0;
+    }
+    syncTouchLabels();
+    syncTrainingHud();
+    renderGame(context!, game);
+    if (game.state === 'result' && game.result) renderResult(game.result);
     return;
   }
   accumulator += elapsed;

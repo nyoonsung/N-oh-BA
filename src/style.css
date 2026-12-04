@@ -1527,3 +1527,18 @@ html.immersive body {
   .training-drill-card small { margin:7px 0 10px; }
   .training-panel-heading { align-items:flex-start; flex-direction:column; gap:6px; }
 }
+
+/* Online player-versus-player lobby */
+.pvp-room-panel{display:grid;grid-template-columns:minmax(200px,1fr) auto;gap:10px 18px;align-items:center;margin:0 20px 18px;padding:16px 18px;background:linear-gradient(110deg,#122b3b,#15243a);border:1px solid #3a7890}
+.pvp-room-copy{display:grid;gap:5px}
+.pvp-room-copy>span{color:#71d4db;font:800 9px monospace;letter-spacing:.16em}
+.pvp-room-copy strong{color:#f4e4c4;font-size:16px}
+.pvp-room-copy small{color:#9cb4c6;font-size:10px;line-height:1.5}
+.pvp-room-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.pvp-room-actions form{display:flex;gap:6px}
+.pvp-room-actions input{width:126px;min-height:40px;padding:8px 10px;color:#fff1d5;background:#081626;border:1px solid #49627a;font:800 12px monospace;letter-spacing:.12em;text-transform:uppercase}
+.pvp-room-actions button{min-height:40px;white-space:nowrap}
+.pvp-room-status{grid-column:1/-1;margin:0;color:#9ce2c2;font-size:10px;font-weight:800}
+.pvp-room-status.is-error{color:#ff9d96}
+@media(max-width:720px){.pvp-room-panel{grid-template-columns:1fr;margin:0 10px 14px;padding:12px}.pvp-room-actions{justify-content:flex-start}.pvp-room-actions form{flex:1}.pvp-room-actions input{width:100%;min-width:0}.pvp-room-actions form button{flex:0 0 auto}}
+@media(max-width:520px){.mode-switch-buttons{grid-template-columns:repeat(2,minmax(0,1fr))!important}.pvp-room-actions{display:grid;grid-template-columns:1fr}.pvp-room-actions form{width:100%}}
