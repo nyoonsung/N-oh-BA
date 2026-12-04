@@ -691,14 +691,7 @@ export interface SpriteHandOffset {
 }
 
 /** Calculates the exact hand coordinate used by the rendered shot pose. */
-export function getShotBallHandOffset(player: PlayerProfile, view: SpriteView, frame: number): SpriteHandOffset {
-  const normalizedFrame = Math.max(0, Math.min(POSE_FRAMES.shoot - 1, Math.floor(frame)));
-  const key = player.id + '|' + view + '|' + normalizedFrame;
-  const cached = shotHandOffsetCache.get(key);
-  if (cached) return cached;
-
-  const mechanics = getShotMechanics(player);
-  const spec = poseSpec(view, 'shoot', normalizedFrame, mechanics);
+function calculateBallHandOffset(player: PlayerProfile, view: SpriteView, spec: PoseSpec, ballArm: 'A' | 'B'): SpriteHandOffset {
   const { heightScale, bodyWidth } = player.appearance;
   const legLen = Math.round(15 + (heightScale - 1) * 22);
   const torsoLen = Math.round(16 + (heightScale - 1) * 12);
@@ -726,9 +719,9 @@ export function getShotBallHandOffset(player: PlayerProfile, view: SpriteView, f
   let sign: number;
   if (side) {
     shoulder = { x: cx + 0.5 + spec.lean, y: shY + 1.5 };
-    arm = spec.armA;
+    arm = ballArm === 'A' ? spec.armA : spec.armB;
     sign = 1;
-  } else if (mechanics.style === 'hook') {
+  } else if (ballArm === 'A') {
     shoulder = { x: cx - sw + upperRadius * 0.55, y: shY + 1.6 };
     arm = spec.armA;
     sign = -1;
@@ -746,11 +739,47 @@ export function getShotBallHandOffset(player: PlayerProfile, view: SpriteView, f
     x: elbow.x + sign * Math.sin(rad(arm.fore)) * foreLen,
     y: elbow.y + Math.cos(rad(arm.fore)) * foreLen
   };
-  const result = { x: hand.x - ANCHOR_X, y: ANCHOR_Y - hand.y };
+  return { x: hand.x - ANCHOR_X, y: ANCHOR_Y - hand.y };
+}
+
+/** Calculates the exact ball hand coordinate used by the rendered shot pose. */
+export function getShotBallHandOffset(player: PlayerProfile, view: SpriteView, frame: number): SpriteHandOffset {
+  const normalizedFrame = Math.max(0, Math.min(POSE_FRAMES.shoot - 1, Math.floor(frame)));
+  const key = player.id + '|' + view + '|' + normalizedFrame;
+  const cached = shotHandOffsetCache.get(key);
+  if (cached) return cached;
+
+  const mechanics = getShotMechanics(player);
+  const spec = poseSpec(view, 'shoot', normalizedFrame, mechanics);
+  const ballArm = view === 'side' || mechanics.style === 'hook' ? 'A' : 'B';
+  const result = calculateBallHandOffset(player, view, spec, ballArm);
   shotHandOffsetCache.set(key, result);
   if (shotHandOffsetCache.size > 2048) {
     const oldest = shotHandOffsetCache.keys().next().value;
     if (oldest) shotHandOffsetCache.delete(oldest);
+  }
+  return result;
+}
+
+/** Calculates the exact hand coordinate for each animated dunk finish. */
+export function getDunkBallHandOffset(
+  player: PlayerProfile,
+  view: SpriteView,
+  frame: number,
+  dunkStyle: DunkStyle | null
+): SpriteHandOffset {
+  const normalizedFrame = Math.max(0, Math.min(POSE_FRAMES.dunk - 1, Math.floor(frame)));
+  const styleKey = dunkStyle ?? 'classic';
+  const key = player.id + '|' + view + '|' + normalizedFrame + '|' + styleKey;
+  const cached = dunkHandOffsetCache.get(key);
+  if (cached) return cached;
+
+  const spec = poseSpec(view, 'dunk', normalizedFrame, undefined, dunkStyle);
+  const result = calculateBallHandOffset(player, view, spec, view === 'side' ? 'A' : 'B');
+  dunkHandOffsetCache.set(key, result);
+  if (dunkHandOffsetCache.size > 2048) {
+    const oldest = dunkHandOffsetCache.keys().next().value;
+    if (oldest) dunkHandOffsetCache.delete(oldest);
   }
   return result;
 }
