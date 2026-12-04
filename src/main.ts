@@ -12,7 +12,8 @@ import { GameEngine, type GameInput, type MatchResult } from './game';
 import { renderGame, setControlHintMode } from './renderer';
 import { unlockAudio } from './audio';
 import { ApiError, getProfile, hasStoredToken, isLoggedIn, login, logout, register, restoreSession, serverAvailable } from './account';
-import { beginMatch, useAccountSave, type SaveData } from './progress';
+import { beginMatch, getLeagueCareer, saveLeagueCareer, useAccountSave, type SaveData } from './progress';
+import { AI_LEVELS, NBA_TEAMS, getTeam, getTeamRoster, getCurrentLeagueRound, getLeagueOpponent, startLeagueSeason, startNextLeagueSeason, applyLeagueResult, type LeagueCareer, type Conference } from './league';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('앱을 표시할 #app 요소를 찾을 수 없습니다.');
@@ -34,11 +35,18 @@ app.innerHTML = `
     </header>
 
     <section id="lobby-screen" class="screen active">
+      <div class="mode-switch">
+        <div class="mode-switch-copy"><span>GAME MODES</span><strong>경기 모드 선택</strong></div>
+        <div class="mode-switch-buttons">
+          <button class="mode-switch-btn active" id="practice-mode-btn" type="button"><b>연습 경기</b><small>AI와 자유롭게 플레이</small></button>
+          <button class="mode-switch-btn" id="league-mode-btn" type="button"><b>리그 모드</b><small>NBA 30개 구단 · 시즌 도전</small></button>
+        </div>
+      </div>
       <div class="player-select-window">
         <header class="player-select-header">
           <div>
-            <p>ROSTER SELECTION / 01</p>
-            <h2>선수 선택</h2>
+            <p>PRACTICE MATCH / 자유 경기</p>
+            <h2>연습 경기</h2>
           </div>
           <div class="player-select-header-right">
             <span>홈팀 <b class="red-dot"></b></span>
@@ -113,6 +121,44 @@ app.innerHTML = `
             </div>
           </div>
         </footer>
+      </div>
+    </section>
+
+
+    <section id="league-screen" class="screen league-screen">
+      <div class="league-shell">
+        <header class="league-heading">
+          <div><p>NBA FRANCHISE MODE / 2026-27</p><h2>NBA 리그 모드</h2><span>30개 구단 · 동부 / 서부 콘퍼런스 · 14경기 정규시즌</span></div>
+          <button class="hud-btn" id="league-back-btn" type="button">연습 경기로</button>
+        </header>
+        <div id="league-team-select" class="league-team-select">
+          <div class="league-section-heading"><div><p>CHOOSE YOUR FRANCHISE</p><h3>응원하는 구단을 선택하세요</h3><span>선택한 구단의 콘퍼런스에서 한 시즌을 치릅니다.</span></div></div>
+          <div class="league-conference-tabs"><button class="tab active" id="league-east-btn" type="button">동부 콘퍼런스</button><button class="tab" id="league-west-btn" type="button">서부 콘퍼런스</button></div>
+          <div id="league-team-grid" class="league-team-grid"></div>
+        </div>
+        <div id="league-dashboard" class="league-dashboard" hidden>
+          <div id="league-team-banner" class="league-team-banner"></div>
+          <div id="league-metrics" class="league-metrics"></div>
+          <div class="league-main-grid">
+            <section class="league-panel league-standings-panel">
+              <div class="league-panel-heading"><div><p>CONFERENCE STANDINGS</p><h3>콘퍼런스 순위</h3></div><span>상위 6팀 직행 · 7~10위 플레이인</span></div>
+              <div class="league-table-wrap"><table class="league-table"><thead><tr><th>순위</th><th>구단</th><th>승</th><th>패</th><th>득실</th></tr></thead><tbody id="league-standings-body"></tbody></table></div>
+            </section>
+            <section class="league-panel league-roster-panel">
+              <div class="league-panel-heading"><div><p>ACTIVE FRANCHISE LINEUP</p><h3>우리 팀 현역 라인업</h3></div></div>
+              <div id="league-roster-list" class="league-roster-list"></div>
+              <p class="league-roster-note">현역 선수 구성은 2026-27 NBA 구단 로스터를 기준으로 반영합니다.</p>
+            </section>
+          </div>
+          <section class="league-panel league-schedule-panel">
+            <div class="league-panel-heading"><div><p>SEASON / POSTSEASON</p><h3 id="league-schedule-title">시즌 일정</h3></div><span id="league-schedule-count"></span></div>
+            <div id="league-schedule-list" class="league-schedule-list"></div>
+          </section>
+          <div class="league-action-bar">
+            <p id="league-action-note">다음 상대가 준비되어 있습니다.</p>
+            <button class="arcade-btn" id="league-action-btn" type="button">다음 경기 시작</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -223,6 +269,25 @@ app.innerHTML = `
 
 const root = document.documentElement;
 const lobbyScreen = document.querySelector<HTMLElement>('#lobby-screen')!;
+const leagueScreen = document.querySelector<HTMLElement>('#league-screen')!;
+const practiceModeButton = document.querySelector<HTMLButtonElement>('#practice-mode-btn')!;
+const leagueModeButton = document.querySelector<HTMLButtonElement>('#league-mode-btn')!;
+const leagueTeamSelect = document.querySelector<HTMLDivElement>('#league-team-select')!;
+const leagueTeamGrid = document.querySelector<HTMLDivElement>('#league-team-grid')!;
+const leagueDashboard = document.querySelector<HTMLDivElement>('#league-dashboard')!;
+const leagueTeamBanner = document.querySelector<HTMLDivElement>('#league-team-banner')!;
+const leagueMetrics = document.querySelector<HTMLDivElement>('#league-metrics')!;
+const leagueStandingsBody = document.querySelector<HTMLTableSectionElement>('#league-standings-body')!;
+const leagueRosterList = document.querySelector<HTMLDivElement>('#league-roster-list')!;
+const leagueScheduleTitle = document.querySelector<HTMLHeadingElement>('#league-schedule-title')!;
+const leagueScheduleCount = document.querySelector<HTMLElement>('#league-schedule-count')!;
+const leagueScheduleList = document.querySelector<HTMLDivElement>('#league-schedule-list')!;
+const leagueActionNote = document.querySelector<HTMLParagraphElement>('#league-action-note')!;
+const leagueActionButton = document.querySelector<HTMLButtonElement>('#league-action-btn')!;
+let leagueCareer: LeagueCareer = getLeagueCareer();
+let leagueConferenceFilter: Conference = 'Eastern';
+let matchMode: 'practice' | 'league' = 'practice';
+let currentLeagueOpponentId: string | null = null;
 const gameScreen = document.querySelector<HTMLElement>('#game-screen')!;
 const rosterGrid = document.querySelector<HTMLDivElement>('#roster-grid')!;
 const lineupList = document.querySelector<HTMLDivElement>('#lineup-list')!;
