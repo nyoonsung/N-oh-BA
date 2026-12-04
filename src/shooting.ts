@@ -138,11 +138,7 @@ export function getShotMechanics(player: Pick<PlayerProfile, 'name' | 'position'
     ...base,
     releaseAt: Math.max(0.30, Math.min(0.58, base.releaseAt + timeOffset)),
     jumpVelocity: base.jumpVelocity + ((hash >>> 8) % 17) - 8,
-    gatherHeight: base.gatherHeight + heightOffset,
-    setPointHeight: base.setPointHeight + heightOffset,
-    releaseHeight: base.releaseHeight + heightOffset,
-    gatherForward: base.gatherForward + ((hash >>> 12) % 3) - 1,
-    setPointForward: base.setPointForward + ((hash >>> 14) % 3) - 1,
+
   };
   mechanicsCache.set(player.name, mechanics);
   return mechanics;
@@ -155,10 +151,6 @@ export function getShotProgress(elapsed: number, releaseAt: number, center: numb
 
 export function getShotSpriteFrame(progress: number): number {
   return Math.round(Math.max(0, Math.min(1, progress)) * (SHOT_SPRITE_FRAMES - 1));
-}
-
-export function getShotSpriteProgress(progress: number): number {
-  return getShotSpriteFrame(progress) / (SHOT_SPRITE_FRAMES - 1);
 }
 
 export function getShotAutoReleaseTime(releaseAt: number, center: number): number {
