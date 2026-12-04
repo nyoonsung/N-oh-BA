@@ -1,0 +1,102 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const ts = require('typescript');
+const moduleCache = new Map();
+
+function loadTypeScript(relativePath) {
+  const filename = path.resolve(process.cwd(), relativePath);
+  if (moduleCache.has(filename)) return moduleCache.get(filename).exports;
+  const source = fs.readFileSync(filename, 'utf8');
+  const javascript = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      strict: true
+    }
+  }).outputText;
+  const module = { exports: {} };
+  moduleCache.set(filename, module);
+  const localRequire = (request) => {
+    if (!request.startsWith('.')) return require(request);
+    const dependency = path.resolve(path.dirname(filename), request + '.ts');
+    return loadTypeScript(path.relative(process.cwd(), dependency));
+  };
+  new Function('module', 'exports', 'require', javascript)(module, module.exports, localRequire);
+  return module.exports;
+}
+
+const playersModule = loadTypeScript('src/players.ts');
+const dunking = loadTypeScript('src/dunking.ts');
+const sprites = loadTypeScript('src/pixel-sprite.ts');
+const roster = [...playersModule.STARTER_PLAYERS, ...playersModule.PLAYERS];
+const styles = ['one-hand', 'two-hand', 'tomahawk', 'windmill', 'cradle', 'reverse', 'double-clutch'];
+const views = ['side', 'front', 'back'];
+
+assert.equal(roster.length, 355, 'Expected all 350 roster players and five starters');
+assert.equal(dunking.DUNK_SPRITE_FRAMES, 8, 'Dunk finish should use eight animation frames');
+assert.equal(sprites.POSE_FRAMES.dunk, dunking.DUNK_SPRITE_FRAMES, 'Sprite and dunk timing frame counts must agree');
+
+assert.equal(dunking.chooseDunkStyle(7.5, () => 0), null, 'A 7.5 dunk rating must keep the classic dunk');
+assert.equal(dunking.chooseDunkStyle(7.49, () => 0), null, 'Ratings below 7.5 must keep the classic dunk');
+assert.ok(dunking.chooseDunkStyle(7.50001, () => 0), 'Ratings strictly above 7.5 should unlock variants');
+
+const selectable = new Set();
+for (let i = 0; i < 10000; i += 1) {
+  selectable.add(dunking.chooseDunkStyle(8, () => (i + 0.5) / 10000));
+}
+assert.deepEqual([...selectable].sort(), [...styles].sort(), 'All seven dunk styles must be selectable');
+
+for (const rating of [8, 9, 10]) {
+  for (const style of styles) {
+    const next = dunking.chooseDunkStyle(rating, () => 0.5, style);
+    assert.ok(next && next !== style, 'Consecutive dunks should not repeat the previous style');
+  }
+}
+
+assert.equal(dunking.getDunkAnimationFrame(0, 0.5), 0, 'Dunk animation should start on frame zero');
+assert.equal(dunking.getDunkAnimationFrame(0.5, 0.5), 7, 'Dunk animation should end on frame seven');
+
+const eligible = roster.filter((player) => player.stats.dunk > 7.5);
+assert.ok(eligible.length > 0, 'The current roster should contain eligible dunkers');
+
+let coordinateCount = 0;
+for (const player of eligible) {
+  for (const style of styles) {
+    for (const view of views) {
+      for (let frame = 0; frame < dunking.DUNK_SPRITE_FRAMES; frame += 1) {
+        const hand = sprites.getDunkBallHandOffset(player, view, frame, style);
+        assert.ok(Number.isFinite(hand.x) && Number.isFinite(hand.y), player.name + ': ' + style + ' hand coordinate must be finite');
+        assert.ok(Math.abs(hand.x) < 32, player.name + ': ' + style + ' hand x-coordinate is outside the sprite body');
+        assert.ok(hand.y > 0 && hand.y < 100, player.name + ': ' + style + ' hand y-coordinate is outside the sprite height');
+        coordinateCount += 1;
+      }
+    }
+  }
+}
+
+const showcase = eligible[0];
+const trajectories = styles.map((style) => views.flatMap((view) =>
+  Array.from({ length: dunking.DUNK_SPRITE_FRAMES }, (_, frame) => {
+    const hand = sprites.getDunkBallHandOffset(showcase, view, frame, style);
+    return hand.x.toFixed(2) + ',' + hand.y.toFixed(2);
+  })
+).join('|'));
+assert.ok(new Set(trajectories).size >= 6, 'Different dunk styles should produce visibly distinct hand paths');
+
+const gameSource = fs.readFileSync(path.join(process.cwd(), 'src/game.ts'), 'utf8');
+const physicsSource = fs.readFileSync(path.join(process.cwd(), 'src/physics.ts'), 'utf8');
+const rendererSource = fs.readFileSync(path.join(process.cwd(), 'src/renderer.ts'), 'utf8');
+const spriteSource = fs.readFileSync(path.join(process.cwd(), 'src/pixel-sprite.ts'), 'utf8');
+assert.match(gameSource, /chooseDunkStyle\(actor\.profile\.stats\.dunk, gameRandom, actor\.lastDunkStyle\)/,
+  'Variant selection must use the player's raw dunk rating and seeded game RNG');
+assert.match(gameSource, /actor\.lastDunkStyle = plan\.dunkStyle/,
+  'The previous style should be retained to avoid consecutive repeats');
+assert.match(physicsSource, /getDunkBallHandOffset\(owner\.profile, owner\.view, frame, owner\.shot\.dunkStyle\)/,
+  'The ball must follow the chosen dunk hand path');
+assert.match(rendererSource, /getDunkAnimationFrame\(actor\.shot\.elapsed, actor\.shot\.releaseAt\)/,
+  'Dunk sprite frames must be synchronized with the flight');
+assert.match(spriteSource, /pose === 'dunk' \? \(dunkStyle \?\? 'classic'\)/,
+  'Each dunk style must be isolated in the sprite cache');
+
+console.log('Dunk animation checks passed: 7.5 strict threshold, all seven styles selectable, no immediate repeats, 8-frame timing, and ' + coordinateCount + ' valid hand positions across eligible players.');
