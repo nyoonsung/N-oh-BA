@@ -11,6 +11,8 @@ export type ShotStyle =
 
 export type ShotPhase = 'dip' | 'set' | 'release';
 
+export const SHOT_SPRITE_FRAMES = 8;
+
 export interface ShotMechanics {
   style: ShotStyle;
   /** Seconds from gather to the intended green-window center. */
@@ -36,7 +38,7 @@ export interface ShotMechanics {
 const PRESETS: Record<ShotStyle, Omit<ShotMechanics, 'style'>> = {
   'one-motion': {
     releaseAt: 0.355, meterCenter: 0.64, dipEnd: 0.16, setEnd: 0.57,
-    jumpVelocity: 295, gatherHeight: 34, setPointHeight: 51, releaseHeight: 65,
+    jumpVelocity: 350, gatherHeight: 34, setPointHeight: 51, releaseHeight: 65,
     gatherForward: 4, setPointForward: 5, releaseForward: 7
   },
   'high-release': {
@@ -168,6 +170,14 @@ export function getShotMechanics(player: Pick<PlayerProfile, 'name' | 'position'
 export function getShotProgress(elapsed: number, releaseAt: number, center: number): number {
   const fullWindow = Math.max(0.12, releaseAt / Math.max(0.5, Math.min(0.9, center)));
   return Math.max(0, Math.min(1, elapsed / fullWindow));
+}
+
+export function getShotSpriteFrame(progress: number): number {
+  return Math.round(Math.max(0, Math.min(1, progress)) * (SHOT_SPRITE_FRAMES - 1));
+}
+
+export function getShotSpriteProgress(progress: number): number {
+  return getShotSpriteFrame(progress) / (SHOT_SPRITE_FRAMES - 1);
 }
 
 export function getShotPhase(elapsed: number, releaseAt: number, mechanics: ShotMechanics): ShotPhase {
