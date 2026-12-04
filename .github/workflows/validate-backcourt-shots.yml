@@ -1,0 +1,32 @@
+name: Validate N-OH-BA backcourt shot balance
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/constants.ts"
+      - "src/ai.ts"
+      - "src/game.ts"
+      - "scripts/backcourt-shot-smoke.cjs"
+      - ".github/workflows/validate-backcourt-shots.yml"
+  pull_request:
+    branches: [main]
+
+jobs:
+  backcourt-shots:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: TypeScript and Cloudflare build
+        run: npm run build:cf
+      - name: Compile court rules for balance tests
+        run: npx tsc src/constants.ts --module commonjs --target ES2022 --outDir /tmp/n-oh-ba-backcourt-smoke --strict --skipLibCheck
+      - name: Verify both attacking directions and backcourt penalty
+        run: node scripts/backcourt-shot-smoke.cjs /tmp/n-oh-ba-backcourt-smoke/constants.js

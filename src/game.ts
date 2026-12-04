@@ -1,6 +1,6 @@
 import {
   BALL_RADIUS, HOOPS, QUARTER_SECONDS, RIM_RADIUS, RIM_Z, SHOT_CLOCK_SECONDS, WORLD_HEIGHT, WORLD_WIDTH,
-  clamp, distance2D, isThreePointSpot, type TeamId
+  applyBackcourtShotPenalty, clamp, distance2D, isBackcourtShot, isThreePointSpot, type TeamId
 } from './constants';
 import type { PlayerProfile } from './players';
 import { choosePassTarget, estimateShotChance, getAIIntent, goalXForTeam, passIsSafe } from './ai';
@@ -468,7 +468,7 @@ export class GameEngine {
     const fire = this.onFireTeam === actor.team ? 2 : 0;
     const dunkRating = Math.min(10, actor.profile.stats.dunk + fire);
     const opponents = this.actors.filter((a) => a.team !== actor.team);
-    const est = estimateShotChance(actor, opponents, hoop.x, fire > 0);
+    const est = estimateShotChance(actor, opponents, hoop.x, fire > 0, false);
     const dunkRange = 38 + dunkRating * 6.5;
     const onFrontSide = (actor.x - hoop.x) * hoop.facing > -6;
     let kind: 'jumper' | 'layup' | 'dunk' = 'jumper';
@@ -624,7 +624,10 @@ export class GameEngine {
     // Three-pointers are intentionally harder than close and mid-range shots.
     // Apply this after timing bonuses (including the manual perfect-release floor).
     if (plan.value === 3) chance *= 0.70;
-    chance = clamp(chance, 0.03, 0.97);
+    // A shot from the team's own half is a desperation attempt, even with perfect timing.
+    const inBackcourt = isBackcourtShot(plan.startX, plan.hoopX);
+    chance = applyBackcourtShotPenalty(chance, plan.startX, plan.hoopX);
+    chance = clamp(chance, inBackcourt ? 0.005 : 0.03, 0.97);
     const made = Math.random() < chance;
     // Aim: makes go through the middle, misses clip the rim.
     const dirX = hoop.x - actor.x, dirY = hoop.y - actor.y;

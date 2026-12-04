@@ -38,6 +38,22 @@ export const HOOPS = {
 
 export type HoopSpec = (typeof HOOPS)['left'] | (typeof HOOPS)['right'];
 
+/** Backcourt shots (from the half containing the team's own basket) are deliberately low-percentage attempts. */
+export const BACKCOURT_SHOT_CHANCE_MULTIPLIER = 0.25;
+
+/** True when the shooter is on the half-court side of their own basket, not the target basket. */
+export function isBackcourtShot(shooterX: number, targetHoopX: number): boolean {
+  const midcourt = WORLD_WIDTH / 2;
+  return targetHoopX < midcourt ? shooterX > midcourt : shooterX < midcourt;
+}
+
+/** Applies the same backcourt penalty to live shot odds and AI shot selection. */
+export function applyBackcourtShotPenalty(chance: number, shooterX: number, targetHoopX: number): number {
+  return isBackcourtShot(shooterX, targetHoopX)
+    ? chance * BACKCOURT_SHOT_CHANCE_MULTIPLIER
+    : chance;
+}
+
 /** True when a shot from (x, y) at the given hoop is worth three points. */
 export function isThreePointSpot(x: number, y: number, hoopX: number, hoopY = 300): boolean {
   const dx = Math.abs(x - hoopX);

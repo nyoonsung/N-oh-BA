@@ -1,4 +1,4 @@
-import { HOOPS, PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH, clamp, distance2D, isThreePointSpot } from './constants';
+import { HOOPS, PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH, applyBackcourtShotPenalty, clamp, distance2D, isBackcourtShot, isThreePointSpot } from './constants';
 import type { Actor, Ball } from './physics';
 
 export interface AIIntent {
@@ -40,7 +40,7 @@ function towards(actor: Actor, x: number, y: number, deadZone = 10): { moveX: nu
 }
 
 /** Rough shot probability used by AI decisions (mirrors the engine's formula). */
-export function estimateShotChance(shooter: Actor, opponents: Actor[], hoopX: number, onFire: boolean): { chance: number; value: 2 | 3; distance: number } {
+export function estimateShotChance(shooter: Actor, opponents: Actor[], hoopX: number, onFire: boolean, applyBackcourtPenalty = true): { chance: number; value: 2 | 3; distance: number } {
   const distance = distance2D(shooter.x, shooter.y, hoopX, 300);
   const value: 2 | 3 = isThreePointSpot(shooter.x, shooter.y, hoopX) ? 3 : 2;
   const stats = shooter.profile.stats;
@@ -54,7 +54,9 @@ export function estimateShotChance(shooter: Actor, opponents: Actor[], hoopX: nu
   }
   const contest = opponents.reduce((m, o) => Math.min(m, distance2D(shooter.x, shooter.y, o.x, o.y)), 999);
   if (contest < 80) chance -= (80 - contest) * 0.004;
-  return { chance: clamp(chance, 0.04, 0.95), value, distance };
+  const inBackcourt = isBackcourtShot(shooter.x, hoopX);
+  if (applyBackcourtPenalty) chance = applyBackcourtShotPenalty(chance, shooter.x, hoopX);
+  return { chance: clamp(chance, applyBackcourtPenalty && inBackcourt ? 0.005 : 0.04, 0.95), value, distance };
 }
 
 export function choosePassTarget(actor: Actor, teammates: Actor[], opponents: Actor[], goalX: number, preferX = 0, preferY = 0): Actor | null {
