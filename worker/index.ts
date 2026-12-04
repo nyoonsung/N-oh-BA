@@ -168,6 +168,20 @@ export class Directory extends DurableObject<Env> {
         created INTEGER NOT NULL,
         PRIMARY KEY (match_id, user_id)
       );
+      CREATE TABLE IF NOT EXISTS trade_offers (
+        id TEXT PRIMARY KEY,
+        from_user_id INTEGER NOT NULL,
+        to_user_id INTEGER NOT NULL,
+        offered_player_id TEXT,
+        offered_gold INTEGER NOT NULL DEFAULT 0,
+        requested_player_id TEXT,
+        requested_gold INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'pending',
+        created INTEGER NOT NULL,
+        expires INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS trade_offers_from_idx ON trade_offers(from_user_id, status, created);
+      CREATE INDEX IF NOT EXISTS trade_offers_to_idx ON trade_offers(to_user_id, status, created);
     `);
   }
 
@@ -230,6 +244,11 @@ export class Directory extends DurableObject<Env> {
         case 'logout': data = await this.logout(token); break;
         case 'me': data = await this.me(token); break;
         case 'presence/heartbeat': data = this.heartbeat(token); break;
+        case 'online/users': data = this.onlineUsers(token); break;
+        case 'trades/list': data = this.tradeList(token); break;
+        case 'trades/create': data = this.createTrade(token, body); break;
+        case 'trades/respond': data = this.respondTrade(token, body.id, body.decision); break;
+        case 'trades/cancel': data = this.cancelTrade(token, body.id); break;
         case 'leaderboard/pvp': data = this.leaderboardPvp(); break;
         case 'leaderboard/league': data = this.leaderboardLeague(); break;
         case 'pvp/record': data = this.recordPvpWin(token, body.matchId); break;
@@ -473,6 +492,184 @@ export class Directory extends DurableObject<Env> {
     }
     this.sql.exec('UPDATE saves SET gold = ? WHERE user_id = ?', nextGold, target.id);
     return this.adminView(target.id);
+  }
+
+
+  /** Online users are accounts with a live session heartbeat in the last 90 seconds. */
+  private onlineUsers(token: string | null): Record<string, unknown> {
+    const userId = this.auth(token);
+    const now = Date.now();
+    const rows = this.sql.exec<{
+      username: string; nickname: string; owned: string; lineup: string; last_seen: number;
+    }>(
+      'SELECT u.username, u.nickname, COALESCE(s.owned, ''[]'') AS owned, ' +
+      'COALESCE(s.lineup, ''[]'') AS lineup, MAX(ss.last_seen) AS last_seen ' +
+      'FROM users u JOIN saves s ON s.user_id = u.id ' +
+      'JOIN sessions ss ON ss.user_id = u.id AND ss.expires > ? ' +
+      'WHERE u.id != ? GROUP BY u.id ' +
+      'HAVING MAX(ss.last_seen) >= ? ORDER BY MAX(ss.last_seen) DESC LIMIT 100',
+      now, userId, now - 90_000
+    ).toArray();
+    const users = rows.map((row) => {
+      let owned: string[] = [];
+      let lineup: string[] = [];
+      try { const value: unknown = JSON.parse(row.owned); if (Array.isArray(value)) owned = value.filter((id): id is string => typeof id === 'string'); } catch { /* empty save */ }
+      try { const value: unknown = JSON.parse(row.lineup); if (Array.isArray(value)) lineup = value.filter((id): id is string => typeof id === 'string'); } catch { /* empty lineup */ }
+      const playerIds = owned.filter((id) =>
+        !!findPlayer(id) && !STARTER_IDS.includes(id) && !lineup.includes(id)
+      );
+      return { username: row.username, nickname: row.nickname, last_seen: row.last_seen, playerIds };
+    });
+    return { users };
+  }
+
+  private validateTradePlayer(save: PublicSave, raw: unknown, side: string): string | null {
+    const playerId = String(raw ?? '').trim();
+    if (!playerId) return null;
+    if (!findPlayer(playerId)) throw new HttpError(400, side + ' 선수 선택이 올바르지 않습니다.');
+    if (STARTER_IDS.includes(playerId)) throw new HttpError(400, '기본 지급 선수는 거래할 수 없습니다.');
+    if (!save.owned.includes(playerId)) throw new HttpError(400, side + ' 선수를 보유하고 있지 않습니다.');
+    if (save.lineup.includes(playerId)) throw new HttpError(400, side + ' 선수는 현재 선발 라인업에서 먼저 제외해 주세요.');
+    return playerId;
+  }
+
+  private tradeGold(raw: unknown, side: string): number {
+    const amount = Number(raw ?? 0);
+    if (!Number.isSafeInteger(amount) || amount < 0) throw new HttpError(400, side + ' 골드는 0 이상의 정수로 입력해 주세요.');
+    return amount;
+  }
+
+  private createTrade(token: string | null, body: Record<string, unknown>): Record<string, unknown> {
+    const fromUserId = this.auth(token);
+    const targetUsername = String(body.targetUsername ?? '').trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,16}$/.test(targetUsername)) throw new HttpError(400, '거래할 온라인 이용자를 선택해 주세요.');
+    const target = this.sql.exec<{ id: number; username: string }>(
+      'SELECT id, username FROM users WHERE username = ?', targetUsername
+    ).toArray()[0];
+    if (!target) throw new HttpError(404, '거래 상대 계정을 찾을 수 없습니다.');
+    if (target.id === fromUserId) throw new HttpError(400, '자기 자신과는 거래할 수 없습니다.');
+    const now = Date.now();
+    const lastSeen = this.sql.exec<{ last_seen: number }>(
+      'SELECT MAX(last_seen) AS last_seen FROM sessions WHERE user_id = ? AND expires > ?',
+      target.id, now
+    ).toArray()[0]?.last_seen ?? 0;
+    if (lastSeen < now - 90_000) throw new HttpError(409, '거래 상대가 더 이상 온라인이 아닙니다. 온라인 목록을 새로고침해 주세요.');
+
+    const fromSave = this.saveOf(fromUserId);
+    const toSave = this.saveOf(target.id);
+    const offeredPlayerId = this.validateTradePlayer(fromSave, body.offeredPlayerId, '제시할');
+    const requestedPlayerId = this.validateTradePlayer(toSave, body.requestedPlayerId, '요청할');
+    const offeredGold = this.tradeGold(body.offeredGold, '제시할');
+    const requestedGold = this.tradeGold(body.requestedGold, '요청할');
+    if (!offeredPlayerId && offeredGold === 0) throw new HttpError(400, '내가 제시할 선수나 골드를 하나 이상 선택해 주세요.');
+    if (!requestedPlayerId && requestedGold === 0) throw new HttpError(400, '상대에게 요청할 선수나 골드를 하나 이상 선택해 주세요.');
+    if (offeredGold > fromSave.gold) throw new HttpError(400, '보유 골드보다 많이 제시할 수 없습니다.');
+    if (requestedGold > toSave.gold) throw new HttpError(400, '상대가 보유한 골드보다 많이 요청할 수 없습니다.');
+    const id = randomHex(12);
+    this.sql.exec(
+      'INSERT INTO trade_offers (id, from_user_id, to_user_id, offered_player_id, offered_gold, requested_player_id, requested_gold, status, created, expires) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ''pending'', ?, ?)',
+      id, fromUserId, target.id, offeredPlayerId, offeredGold, requestedPlayerId, requestedGold, now, now + 24 * 60 * 60_000
+    );
+    return { id, status: 'pending', expires: now + 24 * 60 * 60_000 };
+  }
+
+  private tradeList(token: string | null): Record<string, unknown> {
+    const userId = this.auth(token);
+    const now = Date.now();
+    this.sql.exec("UPDATE trade_offers SET status = 'expired' WHERE status = 'pending' AND expires <= ?", now);
+    const rows = this.sql.exec<{
+      id: string; from_user_id: number; to_user_id: number; offered_player_id: string | null;
+      offered_gold: number; requested_player_id: string | null; requested_gold: number;
+      status: string; created: number; expires: number;
+      from_username: string; from_nickname: string; to_username: string; to_nickname: string;
+    }>(
+      'SELECT t.id, t.from_user_id, t.to_user_id, t.offered_player_id, t.offered_gold, ' +
+      't.requested_player_id, t.requested_gold, t.status, t.created, t.expires, ' +
+      'fu.username AS from_username, fu.nickname AS from_nickname, ' +
+      'tu.username AS to_username, tu.nickname AS to_nickname ' +
+      'FROM trade_offers t JOIN users fu ON fu.id = t.from_user_id ' +
+      'JOIN users tu ON tu.id = t.to_user_id ' +
+      'WHERE t.from_user_id = ? OR t.to_user_id = ? ORDER BY t.created DESC LIMIT 80',
+      userId, userId
+    ).toArray();
+    return {
+      incoming: rows.filter((row) => row.to_user_id === userId).slice(0, 40),
+      outgoing: rows.filter((row) => row.from_user_id === userId).slice(0, 40)
+    };
+  }
+
+  private respondTrade(token: string | null, idRaw: unknown, decisionRaw: unknown): Record<string, unknown> {
+    const userId = this.auth(token);
+    const id = String(idRaw ?? '').trim().toLowerCase();
+    if (!/^[a-f0-9]{24}$/.test(id)) throw new HttpError(400, '거래 요청 ID가 올바르지 않습니다.');
+    const trade = this.sql.exec<{
+      from_user_id: number; to_user_id: number; offered_player_id: string | null; offered_gold: number;
+      requested_player_id: string | null; requested_gold: number; status: string; expires: number;
+    }>(
+      'SELECT from_user_id, to_user_id, offered_player_id, offered_gold, requested_player_id, requested_gold, status, expires ' +
+      'FROM trade_offers WHERE id = ?', id
+    ).toArray()[0];
+    if (!trade) throw new HttpError(404, '거래 요청을 찾을 수 없습니다.');
+    if (trade.to_user_id !== userId) throw new HttpError(403, '이 거래 요청을 처리할 권한이 없습니다.');
+    if (trade.status !== 'pending') throw new HttpError(409, '이미 처리된 거래 요청입니다.');
+    if (trade.expires <= Date.now()) {
+      this.sql.exec("UPDATE trade_offers SET status = 'expired' WHERE id = ? AND status = 'pending'", id);
+      throw new HttpError(409, '거래 요청이 만료되었습니다.');
+    }
+    const decision = String(decisionRaw ?? '');
+    if (decision === 'decline') {
+      this.sql.exec("UPDATE trade_offers SET status = 'declined' WHERE id = ? AND status = 'pending'", id);
+      return { id, status: 'declined' };
+    }
+    if (decision !== 'accept') throw new HttpError(400, '거래 수락 또는 거절을 선택해 주세요.');
+
+    const fromSave = this.saveOf(trade.from_user_id);
+    const toSave = this.saveOf(userId);
+    const offeredPlayerId = this.validateTradePlayer(fromSave, trade.offered_player_id, '상대가 제시한');
+    const requestedPlayerId = this.validateTradePlayer(toSave, trade.requested_player_id, '요청받은');
+    if (offeredPlayerId && toSave.owned.includes(offeredPlayerId)) {
+      throw new HttpError(409, '이미 보유한 선수라 거래할 수 없습니다.');
+    }
+    if (requestedPlayerId && fromSave.owned.includes(requestedPlayerId)) {
+      throw new HttpError(409, '상대가 이미 보유한 선수라 거래할 수 없습니다.');
+    }
+    if (trade.offered_gold > fromSave.gold) throw new HttpError(409, '상대가 제시한 골드가 부족해 거래할 수 없습니다.');
+    if (trade.requested_gold > toSave.gold) throw new HttpError(409, '요청받은 골드가 부족해 거래할 수 없습니다.');
+    const nextFromGold = fromSave.gold - trade.offered_gold + trade.requested_gold;
+    const nextToGold = toSave.gold - trade.requested_gold + trade.offered_gold;
+    if (!Number.isSafeInteger(nextFromGold) || !Number.isSafeInteger(nextToGold)) {
+      throw new HttpError(409, '거래 후 골드가 안전한 숫자 범위를 넘어 처리할 수 없습니다.');
+    }
+
+    const nextFromOwned = fromSave.owned.filter((playerId) => playerId !== offeredPlayerId);
+    const nextToOwned = toSave.owned.filter((playerId) => playerId !== requestedPlayerId);
+    if (requestedPlayerId) nextFromOwned.push(requestedPlayerId);
+    if (offeredPlayerId) nextToOwned.push(offeredPlayerId);
+    const nextFromLineup = fromSave.lineup.filter((playerId) => playerId !== offeredPlayerId && playerId !== requestedPlayerId);
+    const nextToLineup = toSave.lineup.filter((playerId) => playerId !== offeredPlayerId && playerId !== requestedPlayerId);
+
+    // All checks finish before either account is written; no await occurs during the exchange.
+    this.sql.exec('UPDATE saves SET gold = ?, owned = ?, lineup = ? WHERE user_id = ?',
+      nextFromGold, JSON.stringify(nextFromOwned), JSON.stringify(nextFromLineup), trade.from_user_id);
+    this.sql.exec('UPDATE saves SET gold = ?, owned = ?, lineup = ? WHERE user_id = ?',
+      nextToGold, JSON.stringify(nextToOwned), JSON.stringify(nextToLineup), userId);
+    this.sql.exec("UPDATE trade_offers SET status = 'accepted' WHERE id = ? AND status = 'pending'", id);
+    return { id, status: 'accepted', save: this.saveOf(userId) };
+  }
+
+  private cancelTrade(token: string | null, idRaw: unknown): Record<string, unknown> {
+    const userId = this.auth(token);
+    const id = String(idRaw ?? '').trim().toLowerCase();
+    if (!/^[a-f0-9]{24}$/.test(id)) throw new HttpError(400, '거래 요청 ID가 올바르지 않습니다.');
+    const trade = this.sql.exec<{ from_user_id: number; status: string }>(
+      'SELECT from_user_id, status FROM trade_offers WHERE id = ?', id
+    ).toArray()[0];
+    if (!trade) throw new HttpError(404, '거래 요청을 찾을 수 없습니다.');
+    if (trade.from_user_id !== userId) throw new HttpError(403, '내가 보낸 거래 요청만 취소할 수 있습니다.');
+    if (trade.status !== 'pending') throw new HttpError(409, '이미 처리된 거래 요청입니다.');
+    this.sql.exec("UPDATE trade_offers SET status = 'cancelled' WHERE id = ? AND status = 'pending'", id);
+    return { id, status: 'cancelled' };
   }
 
   private heartbeat(token: string | null): Record<string, unknown> {
@@ -913,7 +1110,7 @@ async function readBody(request: Request): Promise<Record<string, unknown>> {
   }
 }
 
-const POST_ACTIONS = new Set(['register', 'login', 'logout', 'lineup', 'league', 'draw', 'match/start', 'match/finish', 'gm/setup', 'gm/login', 'gm/logout', 'admin/accounts', 'admin/account', 'admin/player/grant', 'admin/player/revoke', 'admin/gold', 'pvp/record', 'presence/heartbeat']);
+const POST_ACTIONS = new Set(['register', 'login', 'logout', 'lineup', 'league', 'draw', 'match/start', 'match/finish', 'gm/setup', 'gm/login', 'gm/logout', 'admin/accounts', 'admin/account', 'admin/player/grant', 'admin/player/revoke', 'admin/gold', 'pvp/record', 'presence/heartbeat', 'trades/create', 'trades/respond', 'trades/cancel']);
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -949,7 +1146,7 @@ export default {
       const data = await response.json() as Record<string, unknown>;
       return json({ ...data, ...(response.ok ? { room } : {}) }, response.status);
     }
-    const GET_ACTIONS = new Set(['me', 'leaderboard/pvp', 'leaderboard/league']);
+    const GET_ACTIONS = new Set(['me', 'leaderboard/pvp', 'leaderboard/league', 'online/users', 'trades/list']);
     if (post ? !POST_ACTIONS.has(action) : !GET_ACTIONS.has(action)) return json({ ok: false, error: '없는 API입니다.' }, 404);
     const auth = request.headers.get('Authorization');
     const token = auth?.startsWith('Bearer ') ? auth.slice(7).trim() : null;
