@@ -964,3 +964,193 @@ html.immersive body {
   background: radial-gradient(circle at 38% 30%, #9a7bc9, #54417a 72%);
   border-color: #c8b4f0;
 }
+
+/* ===================================================================
+   Gold and player draw
+   =================================================================== */
+
+.coin {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  background:
+    linear-gradient(#fff3c4, #fff3c4) 4px 3px / 2px 2px no-repeat,
+    radial-gradient(circle, #ffd65a 0 48%, #c98a22 50% 64%, transparent 66%);
+  image-rendering: pixelated;
+}
+.gold-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 5px 11px;
+  color: #ffe9a6;
+  background: #4a1f30;
+  border: 1px solid #e2c078;
+  box-shadow: 2px 2px 0 #3b1422;
+  font: 900 14px monospace;
+}
+.gold-chip small { color: #e2c078; font-size: 10px; }
+.player-select-header-right .draw-btn {
+  min-height: 34px;
+  padding: 7px 12px;
+  font: 900 11px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  letter-spacing: 0;
+}
+.touch-mode .player-select-header-right .draw-btn,
+.touch-mode .gold-chip { min-height: 42px; }
+
+.rarity-badge {
+  margin-left: auto;
+  padding: 0 4px;
+  color: #c5d2df;
+  border: 1px solid #4c6680;
+  font: 800 8px/13px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  font-style: normal;
+}
+.player-card[data-rarity="starter"] .rarity-badge { color: #a9e3c6; border-color: #3f7d63; }
+.player-card[data-rarity="rare"] .rarity-badge { color: #9fd2ff; border-color: #3f78b4; background: rgba(48, 98, 160, .25); }
+.player-card[data-rarity="legend"] .rarity-badge { color: #ffe08a; border-color: #c99a35; background: rgba(170, 120, 30, .25); }
+.player-roster-panel .player-card[data-rarity="legend"]:not(.selected) { border-color: #8a6a2c; }
+.roster-tip {
+  margin: 9px 0 0;
+  color: #7f9ab0;
+  font: 10px/1.5 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+.roster-tip.empty {
+  padding: 18px 12px;
+  color: #c8d6e2;
+  text-align: center;
+  border: 1px dashed #36556d;
+}
+
+.reward-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -6px 0 16px;
+  color: #d2c8ad;
+  font: 11px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+.reward-box strong { color: #ffd65a; font: 900 18px monospace; }
+
+.draw-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: rgba(5, 8, 15, .86);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  overscroll-behavior: contain;
+}
+.draw-overlay[hidden] { display: none; }
+.draw-card {
+  width: min(380px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 18px;
+  text-align: center;
+  background: linear-gradient(145deg, #25334d, #151f33);
+  border: 2px solid #e9c879;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, .55);
+}
+.draw-reveal {
+  --tier: #8fa3b8;
+  --tier-glow: rgba(143, 163, 184, .25);
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-height: 360px;
+  margin: 12px 0 10px;
+  padding: 0;
+  color: inherit;
+  background: #0b1a2b;
+  border: 3px solid var(--tier);
+  box-shadow: 0 0 0 3px #05080f, 0 0 28px var(--tier-glow);
+  cursor: default;
+  perspective: 800px;
+}
+.draw-reveal[data-rarity="rare"] { --tier: #5aa8ff; --tier-glow: rgba(90, 168, 255, .45); }
+.draw-reveal[data-rarity="legend"] { --tier: #ffcf4a; --tier-glow: rgba(255, 207, 74, .6); }
+.draw-back,
+.draw-front { grid-area: 1 / 1; }
+.draw-back {
+  display: grid;
+  place-items: center;
+  color: #e7c879;
+  background:
+    repeating-linear-gradient(45deg, rgba(231, 200, 121, .08) 0 8px, transparent 8px 16px),
+    #142339;
+  font: 900 72px monospace;
+}
+.draw-reveal.is-hidden { cursor: pointer; }
+.draw-reveal.is-hidden .draw-back { animation: draw-shake .5s ease-in-out infinite; }
+.draw-reveal.is-hidden .draw-front { visibility: hidden; }
+.draw-reveal.is-revealed .draw-back { display: none; }
+.draw-reveal.is-revealed .draw-front { animation: draw-flip .45s ease-out; }
+.draw-front {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 12px 12px;
+  background: radial-gradient(ellipse at 50% 35%, var(--tier-glow), transparent 65%);
+}
+.draw-rarity {
+  padding: 3px 10px;
+  color: #05080f;
+  background: var(--tier);
+  font: 900 12px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+#draw-canvas {
+  width: 132px;
+  height: auto;
+  image-rendering: pixelated;
+  background: #cfa271;
+  border: 2px solid #9b714d;
+}
+.draw-front strong { color: #fff2d8; font: 900 20px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+.draw-meta { color: #75d6d1; font: 800 11px monospace; }
+.draw-stats { display: flex; gap: 6px; }
+.draw-stats span {
+  display: grid;
+  min-width: 48px;
+  padding: 4px 6px;
+  background: rgba(28, 64, 88, .78);
+  border: 1px solid #2f5972;
+}
+.draw-stats i { color: #9db5c8; font: normal 700 9px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+.draw-stats b { color: #f4d995; font: 900 15px monospace; }
+.draw-status { color: #7dffa0; font: 900 12px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+.draw-status.duplicate { color: #ffb04e; }
+.draw-odds { margin: 0; color: #8da9be; font: 9px/1.5 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+.draw-card .result-actions { margin-top: 12px; }
+@keyframes draw-shake {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-2deg) scale(1.02); }
+  75% { transform: rotate(2deg) scale(1.02); }
+}
+@keyframes draw-flip {
+  from { transform: rotateY(90deg); opacity: .2; }
+  to { transform: rotateY(0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .draw-reveal.is-hidden .draw-back,
+  .draw-reveal.is-revealed .draw-front { animation: none; }
+}
+@media (max-width: 700px) {
+  .player-select-header { flex-wrap: wrap; }
+  .player-select-header-right { width: 100%; justify-content: space-between; }
+}
+.game-screen.overlay-open .touch-controls { visibility: hidden; }
+.draw-card .arcade-btn {
+  min-width: 120px;
+  font: 900 12px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  letter-spacing: 0;
+}

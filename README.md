@@ -63,6 +63,17 @@ Touch devices (iPad, Android tablets, phones) are detected automatically and get
 
 All art is generated in code — no image files. Every player is built from rounded analytic shapes (ellipses, capsules, rounded boxes) with surface normals, then lit with four hue-shifted tones per material, contact shadows, colored inner contour lines and a colored outer outline. Each player has front, back and side views (the side view mirrors for left/right) with idle, run, dribble, shoot, release, dunk, block, pass and defensive-stance frames. The view is rendered at 640×360 and scaled up crisply, with a camera that follows the play.
 
+## Gold and player draws
+
+- A new save owns only three starter players: 노윤성 (SF), 김대현 (SG) and 권기석 (C).
+- Every finished match pays gold: win 100, draw 60, loss 40 (demo mode pays nothing).
+- One draw costs 100 gold. Tier odds: common 70% (54 players), rare 25% (34), legend 5% (12); inside a tier every player is equally likely. Tiers come from the total of the four ratings (32–33 rare, 34+ legend).
+- Drawing a player you already own refunds 30 gold.
+- Gold, owned players and the last lineup are saved in the browser's localStorage, so they are per device / browser.
+- The CPU away team is still picked from the full 100-player pool.
+
+Starter profiles live in STARTER_PLAYERS in src/players.ts; the economy and save logic is in src/progress.ts.
+
 ## Roster
 
 src/players.ts contains 100 player profiles: 20 each at PG, SG, SF, PF and C. Each profile stores uniform number, skin tone, height and body width, hair, beard, accessories and speed / three-point / dunk / defense ratings. A runtime integrity assertion checks the roster counts.

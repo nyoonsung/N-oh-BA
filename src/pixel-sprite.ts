@@ -614,20 +614,36 @@ export function buildPlayerSprite(
     const top = headCy - headRy;
     const style = app.hairStyle;
     const capLine = headCy - (style === 'fade' ? 4.6 : 3.4);
-    if (style === 'bald') return;
+    // A buzz cut is painted onto the scalp as texture (see below), not built as volume.
+    if (style === 'bald' || style === 'buzz') return;
     const big = style === 'afro';
+    const dandy = style === 'dandy';
     const capPrims = big
       ? [ellipse(headCx - (side ? 1 : 0), headCy - 3.2, headRx + 3.6, headRy - 0.2)]
-      : [ellipse(headCx - (side ? 0.5 : 0), headCy - 0.4, headRx + 0.7, headRy + 0.5)];
+      : dandy
+        ? [ellipse(headCx - (side ? 0.3 : 0), headCy - 0.6, headRx + 0.9, headRy + 0.8)]
+        : [ellipse(headCx - (side ? 0.5 : 0), headCy - 0.4, headRx + 0.7, headRy + 0.5)];
+    // See-through dandy cut: a light fringe falls to just above the brows with
+    // thin gaps that let the forehead show through.
+    const fringeBottom = Math.round(headCy + 1.5) - 3;
     let clip: (x: number, y: number) => boolean;
     if (back) {
       const nape = headCy + (style === 'long' || style === 'dreads' ? 9 : 4.8);
       clip = (_x, y) => y <= nape;
     } else if (side) {
-      clip = (x, y) => y <= capLine + (big ? 2 : 0) || (x <= headCx - 2 && y <= headCy + (big ? 5 : 4.6)) || (x <= headCx + 0.5 && y <= headCy - 1.5);
+      clip = (x, y) => y <= capLine + (big ? 2 : 0) || (x <= headCx - 2 && y <= headCy + (big ? 5 : 4.6)) || (x <= headCx + 0.5 && y <= headCy - 1.5)
+        || (dandy && y <= fringeBottom && (x - Math.round(headCx)) % 3 !== 2);
     } else {
       clip = (x, y) => {
         if (big) return y <= headCy - 2.5 || Math.abs(x - headCx) >= headRx - 0.8 && y <= headCy + 2;
+        if (dandy) {
+          const offset = Math.abs(x - headCx);
+          if (y <= capLine) return true;
+          if (offset >= headRx - 2.2) return y <= headCy + 1.2;
+          const strand = ((Math.round(x - headCx) % 3) + 3) % 3;
+          // Gap column every third pixel, uneven strand tips.
+          return strand !== 1 && y <= fringeBottom - (strand === 2 ? 1 : 0);
+        }
         const temple = Math.abs(x - headCx) >= headRx - 2.2;
         const hairline = capLine + (Math.abs(x - headCx) < 2 ? -0.6 : 0);
         return y <= hairline || (temple && y <= headCy + (style === 'fade' ? -1.5 : 0.8));
@@ -865,6 +881,29 @@ export function buildPlayerSprite(
         const temple = side ? x < headCx - 0.5 : Math.abs(x - headCx) > headRx - 2.4;
         if (temple && (x + y) % 2 === 0 && pc.isPart(x, y, 'head')) pc.paint(x, y, mix(skin.shade, hair.base, 0.55));
       }
+    }
+  }
+  if (app.hairStyle === 'buzz') {
+    // Very short hair: a dithered dark tint over the scalp area.
+    const capLine = headCy - 3.4;
+    for (let y = Math.round(headCy - headRy - 1); y <= Math.round(headCy + 5); y += 1) {
+      for (let x = Math.round(headCx - headRx - 1); x <= Math.round(headCx + headRx + 1); x += 1) {
+        if (!pc.isPart(x, y, 'head')) continue;
+        const scalp = back
+          ? y <= headCy + 4.6
+          : side
+            ? y <= capLine || (x <= headCx - 2 && y <= headCy + 3.6) || (x <= headCx + 0.5 && y <= headCy - 2)
+            : y <= capLine || (Math.abs(x - headCx) >= headRx - 1.8 && y <= headCy - 0.5);
+        if (!scalp) continue;
+        pc.paint(x, y, (x + y) % 2 === 0 ? mix(skin.shade, hair.base, 0.62) : mix(skin.shade, hair.base, 0.46));
+      }
+    }
+  }
+  if (app.hairStyle === 'dandy' && !back && !side) {
+    // Strand highlights on the fringe.
+    for (let x = Math.round(headCx - headRx + 2); x <= Math.round(headCx + headRx - 2); x += 2) {
+      const y = Math.round(headCy - headRy + 2);
+      if (pc.isPart(x, y, 'hair')) pc.paint(x, y, hair.light);
     }
   }
   if (app.hairStyle === 'bald') {

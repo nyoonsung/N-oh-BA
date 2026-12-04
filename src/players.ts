@@ -1,6 +1,6 @@
 export type Position = 'PG' | 'SG' | 'SF' | 'PF' | 'C';
 export type SkinTone = 'light' | 'tan' | 'medium' | 'brown' | 'dark';
-export type HairStyle = 'short' | 'fade' | 'afro' | 'braids' | 'dreads' | 'bald' | 'long';
+export type HairStyle = 'short' | 'fade' | 'afro' | 'braids' | 'dreads' | 'bald' | 'long' | 'buzz' | 'dandy';
 export type BeardStyle = 'none' | 'stubble' | 'goatee' | 'full_beard' | 'mustache';
 export type HeadShape = 'round' | 'square' | 'long';
 export type BrowStyle = 'normal' | 'heavy' | 'unibrow';
@@ -331,4 +331,52 @@ if (
   invalidProfile
 ) {
   throw new Error('Roster integrity check failed: expected 100 unique players, 20 per position, and valid profile ranges.');
+}
+
+// ---------------------------------------------------------------------------
+// Starter players: the only players a new save owns. Everyone in PLAYERS has to
+// be drawn with gold.
+
+/** Converts a real height in cm to the sprite height scale used by the roster. */
+function heightScaleFromCm(cm: number): number {
+  return Math.round((0.95 + (cm - 188) * 0.0118) * 100) / 100;
+}
+
+const BLACK_HAIR = { hairColor: '#17151a', hairAccentColor: '#51434a', facialHairColor: '#211a1b' };
+
+export const STARTER_PLAYERS: PlayerProfile[] = [
+  {
+    id: 'MY-01', name: '노윤성', position: 'SF', number: 1,
+    appearance: {
+      skinTone: 'brown', ...BLACK_HAIR, headbandColor: '#f6f0e5', headShape: 'round', browStyle: 'normal',
+      heightScale: heightScaleFromCm(175), bodyWidth: 1.15, hairStyle: 'fade', beardStyle: 'none',
+      accessories: { armSleeve: true }
+    },
+    stats: { speed: 4, threePoint: 7, dunk: 2, defense: 4 }
+  },
+  {
+    id: 'MY-02', name: '김대현', position: 'SG', number: 2,
+    appearance: {
+      skinTone: 'brown', ...BLACK_HAIR, headbandColor: '#f6f0e5', headShape: 'round', browStyle: 'unibrow',
+      heightScale: heightScaleFromCm(170), bodyWidth: 1.0, hairStyle: 'buzz', beardStyle: 'stubble',
+      accessories: { goggles: true }
+    },
+    stats: { speed: 6, threePoint: 6, dunk: 2, defense: 6 }
+  },
+  {
+    id: 'MY-03', name: '권기석', position: 'C', number: 3,
+    appearance: {
+      skinTone: 'brown', ...BLACK_HAIR, headbandColor: '#f6f0e5', headShape: 'long', browStyle: 'normal',
+      heightScale: heightScaleFromCm(186), bodyWidth: 0.9, hairStyle: 'dandy', beardStyle: 'none',
+      accessories: { wristbands: true }
+    },
+    stats: { speed: 5, threePoint: 4, dunk: 5, defense: 6 }
+  }
+];
+
+/** Every player that can appear in the game: starters plus the 100-player draw pool. */
+export const ALL_PLAYERS: PlayerProfile[] = [...STARTER_PLAYERS, ...PLAYERS];
+
+export function findPlayer(id: string): PlayerProfile | undefined {
+  return ALL_PLAYERS.find((player) => player.id === id);
 }
