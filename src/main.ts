@@ -305,6 +305,7 @@ app.innerHTML = `
           <button class="arcade-btn secondary" id="draw-close-btn" type="button">확인</button>
         </div>
       </div>
+    </div>
     <div id="trade-overlay" class="trade-overlay" hidden>
       <div class="trade-backdrop" data-trade-close></div>
       <section class="trade-modal" role="dialog" aria-modal="true" aria-labelledby="trade-title">
