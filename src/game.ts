@@ -745,6 +745,7 @@ export class GameEngine {
   // shooting
 
   beginShot(actor: Actor, manual: boolean): void {
+    if (this.pendingQuarterEnd) return;
     const ball = this.ball;
     if (!ball || !actor.hasBall || actor.shot) return;
     const hoop = this.hoopFor(actor.team);
@@ -1140,6 +1141,7 @@ export class GameEngine {
   }
 
   private executeAIAction(actor: Actor, action: 'shoot' | 'pass' | 'steal' | 'block' | 'rebound'): void {
+    if (this.pendingQuarterEnd) return;
     const ball = this.ball!;
     if (action === 'shoot' && actor.hasBall && ball.mode === 'held' && actor.z <= 0) {
       this.beginShot(actor, false);
