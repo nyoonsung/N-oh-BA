@@ -345,7 +345,7 @@ export class GameEngine {
       let moveX = 0;
       let moveY = 0;
       let turbo = false;
-      const frozen = (ball.mode === 'inbound' && actor.hasBall) || actor.shot !== null;
+      const frozen = this.pendingQuarterEnd || (ball.mode === 'inbound' && actor.hasBall) || actor.shot !== null;
       if (actor.id === this.controlledId && !this.demoMode) {
         moveX = input.moveX; moveY = input.moveY; turbo = input.turbo;
       } else if (this.networkMode && actor.id === this.remoteControlledId) {
@@ -461,7 +461,7 @@ export class GameEngine {
     }
 
     if (this.pendingQuarterEnd && !this.buzzerReplay && this.deadTimer <= 0 && ball.mode !== 'shot' && !this.anyShotInProgress()) {
-      if (ball.mode !== 'dead') this.finishQuarter();
+      this.finishQuarter();
     }
 
     if (this.onFireTeam !== null && Math.floor(this.gameTime / 0.08) !== Math.floor((this.gameTime - dt) / 0.08)) {
@@ -476,6 +476,7 @@ export class GameEngine {
   // helpers
 
   private applyHumanInput(actor: Actor, input: GameInput, ball: Ball): void {
+    if (this.pendingQuarterEnd) return;
     if (input.passPressed && ball.mode === 'inbound' && actor.hasBall && this.inboundTimer <= 0) {
       this.throwInbound(actor);
     }
