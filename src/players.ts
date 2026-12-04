@@ -644,7 +644,6 @@ export const STARTER_PLAYERS: PlayerProfile[] = [
       accessories: { wristbands: true }
     },
     stats: { speed: 5, threePoint: 4, dunk: 5, defense: 6 }
-  }
   },
   {
     id: 'HU-01', name: '한유민', position: 'PG', number: 17,
