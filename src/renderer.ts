@@ -8,7 +8,7 @@ import type { GameEngine } from './game';
 import type { Actor } from './physics';
 import { localizePlayerName } from './localization';
 import { getShotMeterZones } from './shot-meter';
-import { getShotMechanics, getShotPhase } from './shooting';
+import { getShotMechanics, getShotProgress } from './shooting';
 import { ANCHOR_X, ANCHOR_Y, BALL_ANCHOR, getBallSprite, getPlayerSprite, type SpritePose } from './pixel-sprite';
 
 // ---------------------------------------------------------------------------
@@ -401,9 +401,8 @@ function choosePose(actor: Actor, game: GameEngine): { pose: SpritePose; frame: 
   if (actor.shot) {
     if (actor.shot.kind === 'dunk') return { pose: 'dunk', frame: 0 };
     const mechanics = getShotMechanics(actor.profile);
-    const phase = getShotPhase(actor.shot.elapsed, actor.shot.releaseAt, mechanics);
-    const pose: SpritePose = phase === 'dip' ? 'shootDip' : phase === 'set' ? 'shoot' : 'shootRelease';
-    return { pose, frame: 0 };
+    const progress = getShotProgress(actor.shot.elapsed, actor.shot.releaseAt, mechanics.meterCenter);
+    return { pose: 'shoot', frame: Math.round(progress * 7) };
   }
   switch (actor.action) {
     case 'shoot': return { pose: 'shootRelease', frame: 0 };
@@ -445,7 +444,7 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   const sx = Math.round(worldX(actor.x, actor.y));
   const sy = Math.round(worldY(actor.y, actor.z));
   const { pose, frame } = choosePose(actor, game);
-  const shotStyle = pose === 'shootDip' || pose === 'shoot' || pose === 'shootRelease' ? getShotMechanics(actor.profile).style : undefined;
+  const shotStyle = pose === 'shoot' || pose === 'shootRelease' ? getShotMechanics(actor.profile).style : undefined;
   const sprite = getPlayerSprite(actor.profile, actor.team, actor.view, pose, frame, shotStyle);
   const flip = actor.view === 'side' && actor.facing < 0;
   ctx.save();
