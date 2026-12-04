@@ -1,3 +1,4 @@
+import { gameRandom } from './random';
 import {
   BACKBOARD_HALF_WIDTH, BACKBOARD_OFFSET, BACKBOARD_Z_MAX, BACKBOARD_Z_MIN, BALL_RADIUS, GRAVITY, HOOPS,
   PLAYER_RADIUS, RIM_RADIUS, RIM_TUBE, WORLD_HEIGHT, WORLD_WIDTH, clamp, distance2D, type TeamId
@@ -112,7 +113,7 @@ export function createActor(profile: PlayerProfile, team: TeamId, index: number,
     id: profile.id + '-team' + team,
     profile, team, index, x, y, z: 0, vx: 0, vy: 0, vz: 0,
     stamina: 100, hasBall: false, facing: team === 0 ? 1 : -1, view: 'side', viewHold: 0,
-    animTime: Math.random() * 5, dribblePhase: 0, action: 'idle', actionTimer: 0, cooldown: 0, aiTimer: Math.random() * 0.3,
+    animTime: gameRandom() * 5, dribblePhase: 0, action: 'idle', actionTimer: 0, cooldown: 0, aiTimer: gameRandom() * 0.3,
     aiTargetX: x, aiTargetY: y, aiMode: '', shot: null, stunned: 0,
     box: { points: 0, rebounds: 0, assists: 0, steals: 0, blocks: 0 }
   };

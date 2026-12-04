@@ -9,6 +9,7 @@ import {
   separateActors, stepBall, updateHeldBall, type Actor, type Ball, type BoxScore
 } from './physics';
 import { playSfx } from './audio';
+import { gameRandom } from './random';
 import { localizePlayerName } from './localization';
 import {
   blockFlightChance, blockFlightReach, blockGatherChance, blockGatherReach, blockReachHeightBonus,
@@ -82,6 +83,8 @@ export class GameEngine {
   shotClock = SHOT_CLOCK_SECONDS;
   state: 'playing' | 'result' = 'playing';
   controlledId = '';
+  remoteControlledId = '';
+  networkMode = false;
   possession: TeamId = 0;
   onFireTeam: TeamId | null = null;
   private onFireTimer = 0;
@@ -118,6 +121,7 @@ export class GameEngine {
   private inboundPlan: { receiverId: string; x: number; y: number } | null = null;
   /** Prevents the defensive auto-switch from flickering between players. */
   private autoSwitchCooldown = 0;
+  private remoteAutoSwitchCooldown = 0;
   private lastShotTeam: TeamId | null = null;
   private assistLinks: Record<string, { passerId: string; time: number }> = {};
   private pendingQuarterEnd = false;
@@ -159,6 +163,7 @@ export class GameEngine {
     this.inboundPlan = null;
     this.inboundWait = 0;
     this.autoSwitchCooldown = 0;
+    this.remoteAutoSwitchCooldown = 0;
 
     userRoster.forEach((profile, i) => this.actors.push(createActor(profile, 0, i, 320, 300)));
     opponentRoster.forEach((profile, i) => this.actors.push(createActor(profile, 1, i, 830, 300)));
@@ -226,6 +231,13 @@ export class GameEngine {
     this.announcementTimer = 2.4;
   }
 
+  enableNetworkControls(): void {
+    this.networkMode = true;
+    this.remoteControlledId = this.actors.find((actor) => actor.team === 1)?.id ?? '';
+    this.autoSwitchCooldown = 0;
+    this.remoteAutoSwitchCooldown = 0;
+  }
+
   get controlledActor(): Actor | undefined {
     return this.actors.find((actor) => actor.id === this.controlledId);
   }
@@ -238,7 +250,7 @@ export class GameEngine {
     return goalXForTeam(team, this.quarter) < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
   }
 
-  update(delta: number, input: GameInput = EMPTY_INPUT): void {
+  update(delta: number, input: GameInput = EMPTY_INPUT, remoteInput: GameInput = EMPTY_INPUT): void {
     if (this.state !== 'playing' || !this.ball) return;
     const dt = Math.min(delta, 0.05);
     this.gameTime += dt;
@@ -294,24 +306,17 @@ export class GameEngine {
     if (this.state !== 'playing') return;
 
     // ---------------- user input ----------------
+    if (input.switchPressed && !this.demoMode) this.switchControlledPlayer(0);
+    if (this.networkMode && remoteInput.switchPressed) this.switchControlledPlayer(1);
     const me = this.demoMode ? undefined : this.controlledActor;
-    if (input.switchPressed && !this.demoMode) this.switchControlledPlayer();
-    if (me && input.passPressed && ball.mode === 'inbound' && me.hasBall && this.inboundTimer <= 0) {
-      this.throwInbound(me);
-    }
-    if (me && this.inboundTimer <= 0 && this.deadTimer <= 0) {
-      if (input.passPressed) this.handlePassOrSteal(me, input.moveX, input.moveY);
-      if (input.shootPressed) {
-        if (me.hasBall && ball.mode === 'held' && !me.shot && me.z <= 0 && me.cooldown <= 0) this.beginShot(me, true);
-        else if (!me.hasBall) this.jumpToBlock(me);
-      }
-      if (me.shot && me.shot.manual && input.shootReleased && me.shot.kind === 'jumper') this.releaseShot(me);
-    }
+    const remote = this.networkMode ? this.actors.find((actor) => actor.id === this.remoteControlledId) : undefined;
+    if (me) this.applyHumanInput(me, input, ball);
+    if (remote) this.applyHumanInput(remote, remoteInput, ball);
 
     // ---------------- movement & AI ----------------
     const aiContextFor = (team: TeamId) => ({
       actors: this.actors, ball, quarter: this.quarter, shotClock: this.shotClock,
-      onFire: this.onFireTeam === team, skill: team === 1 ? this.cpuSkill : TEAMMATE_SKILL,
+      onFire: this.onFireTeam === team, skill: this.networkMode ? TEAMMATE_SKILL : team === 1 ? this.cpuSkill : TEAMMATE_SKILL,
       inbound: ball.mode === 'inbound' ? this.inboundPlan : null
     });
     for (const actor of this.actors) {
@@ -322,6 +327,8 @@ export class GameEngine {
       const frozen = (ball.mode === 'inbound' && actor.hasBall) || actor.shot !== null;
       if (actor.id === this.controlledId && !this.demoMode) {
         moveX = input.moveX; moveY = input.moveY; turbo = input.turbo;
+      } else if (this.networkMode && actor.id === this.remoteControlledId) {
+        moveX = remoteInput.moveX; moveY = remoteInput.moveY; turbo = remoteInput.turbo;
       } else {
         const intent = getAIIntent(actor, aiContextFor(actor.team), this.gameTime);
         moveX = intent.moveX; moveY = intent.moveY; turbo = intent.turbo;
@@ -333,13 +340,14 @@ export class GameEngine {
       if (actor.shot?.kind === 'dunk') this.driveDunk(actor, dt);
       else {
         // Opponent movement scales with its selected AI skill in every mode.
-        const movementMultiplier = actor.team === 1 ? 0.80 + this.cpuSkill * 0.20 : 1;
+        const movementMultiplier = actor.team === 1 && !this.networkMode ? 0.80 + this.cpuSkill * 0.20 : 1;
         moveActor(actor, moveX, moveY, dt, turbo, this.onFireTeam === actor.team, movementMultiplier);
       }
     }
     separateActors(this.actors);
     for (const actor of this.actors) this.updateView(actor, dt);
-    this.autoSwitchDefender(dt);
+    this.autoSwitchDefender(dt, 0);
+    if (this.networkMode) this.autoSwitchDefender(dt, 1);
 
     // ---------------- shots in progress ----------------
     for (const actor of this.actors) {
@@ -428,13 +436,27 @@ export class GameEngine {
     if (this.onFireTeam !== null && Math.floor(this.gameTime / 0.08) !== Math.floor((this.gameTime - dt) / 0.08)) {
       const carrier = this.actors.find((actor) => actor.hasBall && actor.team === this.onFireTeam);
       if (carrier) {
-        for (let i = 0; i < 2; i += 1) this.emit(ball.x + (Math.random() - 0.5) * 10, ball.y, ball.z + Math.random() * 8, i ? '#ffb437' : '#ff6d45', 0.4, 60);
+        for (let i = 0; i < 2; i += 1) this.emit(ball.x + (gameRandom() - 0.5) * 10, ball.y, ball.z + gameRandom() * 8, i ? '#ffb437' : '#ff6d45', 0.4, 60);
       }
     }
   }
 
   // ===================================================================
   // helpers
+
+  private applyHumanInput(actor: Actor, input: GameInput, ball: Ball): void {
+    if (input.passPressed && ball.mode === 'inbound' && actor.hasBall && this.inboundTimer <= 0) {
+      this.throwInbound(actor);
+    }
+    if (this.inboundTimer <= 0 && this.deadTimer <= 0) {
+      if (input.passPressed) this.handlePassOrSteal(actor, input.moveX, input.moveY);
+      if (input.shootPressed) {
+        if (actor.hasBall && ball.mode === 'held' && !actor.shot && actor.z <= 0 && actor.cooldown <= 0) this.beginShot(actor, true);
+        else if (!actor.hasBall) this.jumpToBlock(actor);
+      }
+      if (actor.shot && actor.shot.manual && input.shootReleased && actor.shot.kind === 'jumper') this.releaseShot(actor);
+    }
+  }
 
   private scheduleTrainingReset(action: 'return' | 'rep', delay: number): void {
     if (!this.trainingMode || this.trainingResetAction) return;
@@ -590,55 +612,68 @@ export class GameEngine {
     }
   }
 
-  private switchControlledPlayer(): void {
-    const team = this.actors.filter((actor) => actor.team === 0);
-    const me = this.controlledActor;
+  private switchControlledPlayer(teamId: TeamId = 0): void {
+    const team = this.actors.filter((actor) => actor.team === teamId);
+    const controlledId = teamId === 0 ? this.controlledId : this.remoteControlledId;
+    const me = team.find((actor) => actor.id === controlledId);
     if (me?.hasBall || me?.shot) return;
     const ball = this.ball!;
-    const carrier = this.actors.find((a) => a.hasBall);
+    const carrier = this.actors.find((actor) => actor.hasBall);
     let next: Actor | undefined;
-    if (!carrier || carrier.team === 1) {
-      // On defense: grab the teammate closest to the ball.
-      next = team.filter((a) => a.id !== this.controlledId)
+    if (!carrier || carrier.team !== teamId) {
+      next = team.filter((actor) => actor.id !== controlledId)
         .sort((a, b) => distance2D(a.x, a.y, ball.x, ball.y) - distance2D(b.x, b.y, ball.x, ball.y))[0];
     } else {
-      const current = team.findIndex((actor) => actor.id === this.controlledId);
+      const current = team.findIndex((actor) => actor.id === controlledId);
       next = team[(current + 1) % team.length];
     }
     if (next) {
-      this.controlledId = next.id;
-      this.autoSwitchCooldown = 1.2;
+      if (teamId === 0) {
+        this.controlledId = next.id;
+        this.autoSwitchCooldown = 1.2;
+      } else {
+        this.remoteControlledId = next.id;
+        this.remoteAutoSwitchCooldown = 1.2;
+      }
       this.announce('조작: ' + localizePlayerName(next.profile.name), 0.5);
     }
   }
 
-  /** On defense, hand the user whichever teammate is closest to the ball. */
-  private autoSwitchDefender(dt: number): void {
-    this.autoSwitchCooldown = Math.max(0, this.autoSwitchCooldown - dt);
-    if (this.demoMode || this.autoSwitchCooldown > 0) return;
-    const ball = this.ball!;
-    const me = this.controlledActor;
+  /** Each human-controlled team auto-switches to its nearest defender. */
+  private autoSwitchDefender(dt: number, teamId: TeamId): void {
+    if (teamId === 1 && !this.networkMode) return;
+    let cooldown = teamId === 0 ? this.autoSwitchCooldown : this.remoteAutoSwitchCooldown;
+    cooldown = Math.max(0, cooldown - dt);
+    if (teamId === 0) this.autoSwitchCooldown = cooldown;
+    else this.remoteAutoSwitchCooldown = cooldown;
+    if ((teamId === 0 && this.demoMode) || cooldown > 0) return;
+    const controlledId = teamId === 0 ? this.controlledId : this.remoteControlledId;
+    const me = this.actors.find((actor) => actor.id === controlledId);
     if (!me || me.hasBall || me.shot) return;
-    // Don't yank control away mid-jump or mid reach-in.
     if (me.z > 0 || me.action === 'block' || me.action === 'jump' || me.action === 'pass') return;
-    const carrier = this.actors.find((a) => a.hasBall);
-    const defending = (carrier !== undefined && carrier.team === 1 && (ball.mode === 'held' || ball.mode === 'inbound'))
-      || (ball.mode === 'pass' && ball.lastTouchTeam === 1);
+    const ball = this.ball!;
+    const carrier = this.actors.find((actor) => actor.hasBall);
+    const defending = (carrier !== undefined && carrier.team !== teamId && (ball.mode === 'held' || ball.mode === 'inbound'))
+      || (ball.mode === 'pass' && ball.lastTouchTeam !== teamId);
     if (!defending) return;
-    // For a pass in flight, the spot that matters is where it's going.
     const px = ball.mode === 'pass' && ball.targetX !== null ? ball.targetX : ball.x;
     const py = ball.mode === 'pass' && ball.targetY !== null ? ball.targetY : ball.y;
-    const mine = this.actors.filter((a) => a.team === 0 && !a.shot);
+    const mine = this.actors.filter((actor) => actor.team === teamId && !actor.shot);
     let best = me;
     let bestD = distance2D(me.x, me.y, px, py);
     const myD = bestD;
-    for (const a of mine) {
-      const d = distance2D(a.x, a.y, px, py);
-      if (d < bestD) { best = a; bestD = d; }
+    for (const actor of mine) {
+      const distance = distance2D(actor.x, actor.y, px, py);
+      if (distance < bestD) { best = actor; bestD = distance; }
     }
     if (best !== me && bestD + 30 < myD) {
-      this.controlledId = best.id;
-      this.autoSwitchCooldown = 0.45;
+      if (teamId === 0) {
+        this.controlledId = best.id;
+        this.autoSwitchCooldown = 0.45;
+      } else {
+        this.remoteControlledId = best.id;
+        this.remoteAutoSwitchCooldown = 0.45;
+      }
     }
   }
 
@@ -670,7 +705,7 @@ export class GameEngine {
 
     actor.shot = {
       kind, elapsed: 0, manual: manual && kind === 'jumper',
-      releaseAt: kind === 'layup' ? 0.26 : kind === 'jumper' ? 0.36 + Math.random() * 0.08 : 0,
+      releaseAt: kind === 'layup' ? 0.26 : kind === 'jumper' ? 0.36 + gameRandom() * 0.08 : 0,
       chanceBase, value, hoopX: hoop.x,
       startX: actor.x, startY: actor.y,
       targetX: hoop.x + hoop.facing * 15,
@@ -734,7 +769,7 @@ export class GameEngine {
     actor.vz = 60;
     actor.z = Math.max(actor.z, 30);
     const hoop = plan.hoopX < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
-    const made = Math.random() < clamp(plan.chanceBase, 0.05, 0.97);
+    const made = gameRandom() < clamp(plan.chanceBase, 0.05, 0.97);
     releaseOwner(ball, this.actors);
     ball.shooterId = actor.id;
     ball.shotTeam = actor.team;
@@ -749,8 +784,8 @@ export class GameEngine {
     this.lastShotKind = 'dunk';
     if (made) {
       ball.mode = 'shot';
-      ball.x = hoop.x + (Math.random() - 0.5) * 3;
-      ball.y = hoop.y + (Math.random() - 0.5) * 3;
+      ball.x = hoop.x + (gameRandom() - 0.5) * 3;
+      ball.y = hoop.y + (gameRandom() - 0.5) * 3;
       ball.z = RIM_Z + BALL_RADIUS + 4;
       ball.vx = 0; ball.vy = 0; ball.vz = -420;
       this.cameraShake = 0.22;
@@ -763,8 +798,8 @@ export class GameEngine {
       ball.x = hoop.x + hoop.facing * (RIM_RADIUS + 2);
       ball.y = hoop.y;
       ball.z = RIM_Z + 6;
-      ball.vx = hoop.facing * (140 + Math.random() * 90);
-      ball.vy = (Math.random() - 0.5) * 220;
+      ball.vx = hoop.facing * (140 + gameRandom() * 90);
+      ball.vy = (gameRandom() - 0.5) * 220;
       ball.vz = 260;
       this.rimShake[hoop.x] = 1.6;
       this.cameraShake = 0.14;
@@ -789,7 +824,7 @@ export class GameEngine {
       timing = 'green';
     } else {
       const skill = actor.team === 1 ? this.cpuSkill : TEAMMATE_SKILL;
-      const r = Math.random();
+      const r = gameRandom();
       timing = r < 0.04 ? 'perfect' : r < 0.3 + skill * 0.15 ? 'green' : r < 0.88 ? 'orange' : 'gray';
     }
     let chance = plan.chanceBase + (plan.kind === 'layup' ? 0 : timingBonus(timing));
@@ -816,19 +851,19 @@ export class GameEngine {
     const inBackcourt = isBackcourtShot(plan.startX, plan.hoopX);
     chance = applyBackcourtShotPenalty(chance, plan.startX, plan.hoopX);
     chance = clamp(chance, inBackcourt ? 0.005 : 0.03, 0.97);
-    const made = Math.random() < chance;
+    const made = gameRandom() < chance;
     // Aim: makes go through the middle, misses clip the rim.
     const dirX = hoop.x - actor.x, dirY = hoop.y - actor.y;
     const dl = Math.max(1, Math.hypot(dirX, dirY));
     let aimX = hoop.x, aimY = hoop.y;
     if (made) {
-      const err = Math.random() * 2.5;
-      const a = Math.random() * Math.PI * 2;
+      const err = gameRandom() * 2.5;
+      const a = gameRandom() * Math.PI * 2;
       aimX += Math.cos(a) * err; aimY += Math.sin(a) * err;
     } else {
-      const err = 9 + Math.random() * 7 + (timing === 'gray' ? 6 : 0);
-      const along = (Math.random() < 0.55 ? 1 : -1) * (0.55 + Math.random() * 0.45);
-      const lateral = (Math.random() - 0.5) * 1.2;
+      const err = 9 + gameRandom() * 7 + (timing === 'gray' ? 6 : 0);
+      const along = (gameRandom() < 0.55 ? 1 : -1) * (0.55 + gameRandom() * 0.45);
+      const lateral = (gameRandom() - 0.5) * 1.2;
       aimX += (dirX / dl * along - dirY / dl * lateral) * err;
       aimY += (dirY / dl * along + dirX / dl * lateral) * err;
     }
@@ -851,7 +886,7 @@ export class GameEngine {
 
   private jumpToBlock(actor: Actor): void {
     if (actor.z > 0 || actor.cooldown > 0) return;
-    const userControlled = !this.demoMode && actor.team === 0 && actor.id === this.controlledId;
+    const userControlled = !this.demoMode && (actor.id === this.controlledId || (this.networkMode && actor.id === this.remoteControlledId));
     actor.z = 0.01;
     actor.vz = (userControlled ? 390 : 360) + actor.profile.stats.defense * 10;
     actor.action = 'block';
@@ -865,7 +900,7 @@ export class GameEngine {
       if (def.z < 12 || def.action !== 'block') continue;
       // Block a shooter still gathering / rising with the ball.
       const shooter = this.actors.find((a) => a.team !== def.team && a.hasBall && a.shot);
-      const userControlled = !this.demoMode && def.team === 0 && def.id === this.controlledId;
+      const userControlled = !this.demoMode && (def.id === this.controlledId || (this.networkMode && def.id === this.remoteControlledId));
       const reachTop = def.z + 88 + def.profile.appearance.heightScale * 10 + blockReachHeightBonus(userControlled);
       if (shooter && shooter.shot) {
         const d = distance2D(def.x, def.y, shooter.x, shooter.y);
@@ -873,7 +908,7 @@ export class GameEngine {
           const heightDifference = def.profile.appearance.heightScale - shooter.profile.appearance.heightScale;
           const chance = blockGatherChance(def.profile.stats.defense, heightDifference, shooter.shot.kind === 'dunk', userControlled);
           def.action = 'jump';
-          if (Math.random() < chance) {
+          if (gameRandom() < chance) {
             this.blockShot(def, shooter);
           } else {
             // Foul-free contact: lower the shot quality.
@@ -887,7 +922,7 @@ export class GameEngine {
         const d = distance2D(def.x, def.y, ball.x, ball.y);
         if (d < blockFlightReach(userControlled) && ball.z < reachTop && ball.z > def.z + 40) {
           def.action = 'jump';
-          if (Math.random() < blockFlightChance(def.profile.stats.defense, userControlled)) this.blockShot(def, null);
+          if (gameRandom() < blockFlightChance(def.profile.stats.defense, userControlled)) this.blockShot(def, null);
           return;
         }
       }
@@ -904,7 +939,7 @@ export class GameEngine {
       if (this.shotMeter?.actorId === shooter.id) this.shotMeter = null;
     }
     const away = def.x < ball.x ? 1 : -1;
-    makeLooseBall(ball, away * (150 + Math.random() * 120), (Math.random() - 0.5) * 260, 200 + Math.random() * 80);
+    makeLooseBall(ball, away * (150 + gameRandom() * 120), (gameRandom() - 0.5) * 260, 200 + gameRandom() * 80);
     ball.lastTouchTeam = def.team;
     ball.shotTeam = null;
     this.lastShotTeam = null;
@@ -955,7 +990,7 @@ export class GameEngine {
     const ballSide = distance2D(actor.x, actor.y, ball.x, ball.y) < d + 4;
     const fire = this.onFireTeam === actor.team;
     const chance = stealAttemptChance(actor.profile.stats.defense, carrier.profile.stats.speed, ballSide, fire, userControlled, d);
-    if (Math.random() < chance) {
+    if (gameRandom() < chance) {
       releaseOwner(ball, this.actors);
       const ux = (actor.x - carrier.x) / Math.max(1, d);
       const uy = (actor.y - carrier.y) / Math.max(1, d);
@@ -985,7 +1020,7 @@ export class GameEngine {
     const goalX = goalXForTeam(actor.team, this.quarter);
     const nearRim = Math.abs(goalX - target.x) < 200 && target.profile.stats.dunk >= 7;
     const runningToRim = (target.vx * Math.sign(goalX - target.x)) > 80;
-    const alley = nearRim && runningToRim && Math.random() < 0.85;
+    const alley = nearRim && runningToRim && gameRandom() < 0.85;
     passBall(ball, actor, target, alley);
     actor.cooldown = 0.35;
     playSfx('pass', 0.9);
@@ -1295,15 +1330,15 @@ export class GameEngine {
 
   private emit(x: number, y: number, z: number, color: string, count: number, speed: number): void {
     for (let i = 0; i < count; i += 1) {
-      const angle = Math.random() * Math.PI * 2;
-      const velocity = speed * (0.25 + Math.random() * 0.85);
-      const life = 0.3 + Math.random() * 0.55;
+      const angle = gameRandom() * Math.PI * 2;
+      const velocity = speed * (0.25 + gameRandom() * 0.85);
+      const life = 0.3 + gameRandom() * 0.55;
       this.particles.push({
         x, y, z,
         vx: Math.cos(angle) * velocity,
         vy: Math.sin(angle) * velocity * 0.68,
-        vz: 60 + Math.random() * speed * 0.6,
-        life, maxLife: life, size: 2 + Math.floor(Math.random() * 3),
+        vz: 60 + gameRandom() * speed * 0.6,
+        life, maxLife: life, size: 2 + Math.floor(gameRandom() * 3),
         color, square: true
       });
     }
