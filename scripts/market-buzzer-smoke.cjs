@@ -57,6 +57,8 @@ assert.match(game, /this\.resolveBuzzerReplay\('missed'\)/);
 assert.match(game, /private tickBuzzerReplay\(dt: number\)/);
 assert.match(game, /this\.pendingQuarterEnd && !this\.buzzerReplay/);
 assert.match(game, /if \(this\.pendingQuarterEnd\) return/);
+assert.match(game, /beginShot\(actor: Actor, manual: boolean\): void \{\s*if \(this\.pendingQuarterEnd\) return/);
+assert.match(game, /private executeAIAction\([^\\n]+\): void \{\s*if \(this\.pendingQuarterEnd\) return/);
 
 assert.match(renderer, /function getBuzzerZoom\(game: GameEngine\)/);
 assert.match(renderer, /const followRate = game\.buzzerReplay \? 10 : 4\.5/);
