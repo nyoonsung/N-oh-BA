@@ -521,6 +521,8 @@ export function buildPlayerSprite(
     const ramp = sleeve ? dark : skin;
     pc.add(name + 'Upper', ramp, [capsule(arm.sh, arm.el, ua + 0.2, ua - 0.1)], { far, merge: name });
     const wristBand = app.accessories.wristbands;
+    const bracelet = app.accessories.bracelet;
+    const braceletRamp = makeRamp(app.accessories.braceletColor || '#c08b54', 0.04);
     const bandStart = 0.62, bandEnd = 0.86;
     const dx = arm.hand.x - arm.el.x, dy = arm.hand.y - arm.el.y;
     const len2 = Math.max(1e-6, dx * dx + dy * dy);
@@ -532,6 +534,11 @@ export function buildPlayerSprite(
     if (wristBand) {
       pc.add(name + 'Band', WHITE_RAMP, [capsule(arm.el, arm.hand, fa + 0.35, fa)], {
         far, merge: name, clip: (x, y) => { const t = along(x, y); return t >= bandStart && t <= bandEnd; }
+      }, name + 'Fore');
+    }
+    if (bracelet) {
+      pc.add(name + 'Bracelet', braceletRamp, [capsule(arm.el, arm.hand, fa + 0.38, fa + 0.08)], {
+        far, merge: name, clip: (x, y) => { const t = along(x, y); return t >= 0.88 && t <= 0.96; }
       }, name + 'Fore');
     }
     const hx = arm.hand.x + (arm.hand.x - arm.el.x) * 0.18;
@@ -618,24 +625,44 @@ export function buildPlayerSprite(
     if (style === 'bald' || style === 'buzz') return;
     const big = style === 'afro';
     const dandy = style === 'dandy';
+    const bowl = style === 'bowl';
+    const middlePart = style === 'middle_part';
     const capPrims = big
       ? [ellipse(headCx - (side ? 1 : 0), headCy - 3.2, headRx + 3.6, headRy - 0.2)]
-      : dandy
-        ? [ellipse(headCx - (side ? 0.3 : 0), headCy - 0.6, headRx + 0.9, headRy + 0.8)]
-        : [ellipse(headCx - (side ? 0.5 : 0), headCy - 0.4, headRx + 0.7, headRy + 0.5)];
+      : bowl
+        ? [ellipse(headCx - (side ? 0.4 : 0), headCy - 0.4, headRx + 1.2, headRy + 1.1)]
+        : middlePart
+          ? [ellipse(headCx - (side ? 0.3 : 0), headCy - 0.5, headRx + 1.0, headRy + 0.8)]
+          : dandy
+            ? [ellipse(headCx - (side ? 0.3 : 0), headCy - 0.6, headRx + 0.9, headRy + 0.8)]
+            : [ellipse(headCx - (side ? 0.5 : 0), headCy - 0.4, headRx + 0.7, headRy + 0.5)];
     // See-through dandy cut: a light fringe falls to just above the brows with
     // thin gaps that let the forehead show through.
     const fringeBottom = Math.round(headCy + 1.5) - 3;
     let clip: (x: number, y: number) => boolean;
     if (back) {
-      const nape = headCy + (style === 'long' || style === 'dreads' ? 9 : 4.8);
+      const nape = headCy + (style === 'long' || style === 'dreads' ? 9 : bowl ? 5.8 : 4.8);
       clip = (_x, y) => y <= nape;
     } else if (side) {
-      clip = (x, y) => y <= capLine + (big ? 2 : 0) || (x <= headCx - 2 && y <= headCy + (big ? 5 : 4.6)) || (x <= headCx + 0.5 && y <= headCy - 1.5)
-        || (dandy && y <= fringeBottom && (x - Math.round(headCx)) % 3 !== 2);
+      clip = (x, y) => y <= capLine + (big ? 2 : 0) || (x <= headCx - 2 && y <= headCy + (big ? 5 : bowl ? 5.5 : 4.6)) || (x <= headCx + 0.5 && y <= headCy - 1.5)
+        || (dandy && y <= fringeBottom && (x - Math.round(headCx)) % 3 !== 2)
+        || (bowl && x <= headCx + 1 && y <= headCy + 3.4)
+        || (middlePart && x <= headCx + 0.5 && y <= headCy + 2.8);
     } else {
       clip = (x, y) => {
         if (big) return y <= headCy - 2.5 || Math.abs(x - headCx) >= headRx - 0.8 && y <= headCy + 2;
+        if (bowl) {
+          const offset = Math.abs(x - headCx);
+          const fringe = Math.round(headCy + 4.0 - Math.min(1.5, offset * 0.22));
+          return y <= capLine || y <= fringe;
+        }
+        if (middlePart) {
+          const offset = Math.abs(x - headCx);
+          if (y <= capLine && !(offset < 1.1 && y > headCy - 1.1)) return true;
+          if (offset < 1.1) return y <= headCy - 1.1;
+          const wave = Math.round(Math.sin((x - headCx) * 0.9) * 0.7);
+          return y <= headCy + 2.2 + wave;
+        }
         if (dandy) {
           const offset = Math.abs(x - headCx);
           if (y <= capLine) return true;
@@ -811,6 +838,15 @@ export function buildPlayerSprite(
         pc.paint(ex + 1, ey + 2, skin.shade);
       }
     }
+    if (app.accessories.glasses) {
+      const frame: [number, number, number] = [29, 25, 24];
+      for (const left of [lx - 1, rx]) {
+        for (let x = left; x <= left + 3; x += 1) { pc.paint(x, ey - 2, frame); pc.paint(x, ey + 2, frame); }
+        for (let y = ey - 1; y <= ey + 1; y += 1) { pc.paint(left, y, frame); pc.paint(left + 3, y, frame); }
+      }
+      for (let x = lx + 2; x <= rx; x += 1) pc.paint(x, ey - 1, frame);
+      pc.paint(lx - 2, ey - 1, frame); pc.paint(rx + 4, ey - 1, frame);
+    }
     // Brows.
     const heavy = app.browStyle === 'heavy' || app.browStyle === 'unibrow';
     for (let x = lx - 1; x <= lx + 1; x += 1) pc.paint(x, ey - 2, brow);
@@ -846,6 +882,12 @@ export function buildPlayerSprite(
     if (app.accessories.goggles) {
       for (let x = ex - 6; x <= ex + 2; x += 1) pc.paint(x, ey - 1, [30, 34, 44]);
       pc.paint(ex, ey, [64, 132, 160]); pc.paint(ex + 1, ey, [64, 132, 160]); pc.paint(ex, ey + 1, [190, 240, 250]);
+    } else if (app.accessories.glasses) {
+      const frame: [number, number, number] = [29, 25, 24];
+      for (let x = ex - 3; x <= ex + 2; x += 1) { pc.paint(x, ey - 2, frame); pc.paint(x, ey + 2, frame); }
+      pc.paint(ex - 3, ey - 1, frame); pc.paint(ex - 3, ey, frame);
+      pc.paint(ex + 2, ey - 1, frame); pc.paint(ex + 2, ey, frame);
+      pc.paint(ex + 3, ey - 1, frame); pc.paint(ex + 4, ey - 1, frame);
     } else {
       pc.paint(ex, ey, FACE_DARK); pc.paint(ex, ey + 1, FACE_DARK); pc.paint(ex + 1, ey + 1, FACE_DARK);
       pc.paint(ex, ey, WHITE);
@@ -899,11 +941,17 @@ export function buildPlayerSprite(
       }
     }
   }
-  if (app.hairStyle === 'dandy' && !back && !side) {
-    // Strand highlights on the fringe.
+  if ((app.hairStyle === 'dandy' || app.hairStyle === 'bowl' || app.hairStyle === 'middle_part') && !back && !side) {
+    // Subtle pixel highlights keep the custom fringe cuts distinct at game scale.
     for (let x = Math.round(headCx - headRx + 2); x <= Math.round(headCx + headRx - 2); x += 2) {
       const y = Math.round(headCy - headRy + 2);
       if (pc.isPart(x, y, 'hair')) pc.paint(x, y, hair.light);
+    }
+    if (app.hairStyle === 'middle_part') {
+      for (const offset of [-4, -2, 2, 4]) {
+        const x = Math.round(headCx + offset), y = Math.round(headCy + 1 + Math.sin(offset) * 0.5);
+        if (pc.isPart(x, y, 'hair')) pc.paint(x, y, hair.light);
+      }
     }
   }
   if (app.hairStyle === 'bald') {
