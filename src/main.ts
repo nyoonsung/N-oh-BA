@@ -1751,6 +1751,7 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
         pvpFrameQueue.set(frame, { frame, home, away });
       }
     } else if (message.type === 'peer-left') {
+      pvpStarted = false;
       setPvpStatus('상대의 연결이 끊어졌어. PVP 로비로 돌아가 새 방을 만들 수 있어.', true);
       if (game && game.state === 'playing') { game.announcement = '상대 연결이 끊겼습니다.'; game.announcementTimer = 4; }
     } else if (message.type === 'error') {
@@ -1761,6 +1762,7 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
     if (pvpSocket !== socket || pvpIntentionalClose) return;
     pvpSocket = null;
     pvpStarted = false;
+    renderLobby();
     setPvpStatus('서버 연결이 종료됐어. 새 방을 만들어 다시 참가해 줘.', true);
   });
   socket.addEventListener('error', () => {
@@ -1812,7 +1814,13 @@ pvpRoomCodeInput.addEventListener('input', () => {
 });
 pvpCopyButton.addEventListener('click', () => {
   if (!pvpRoomCode) return;
-  void navigator.clipboard?.writeText(pvpRoomCode).then(() => setPvpStatus('방 코드 ' + pvpRoomCode + ' 복사 완료!')).catch(() => setPvpStatus('방 코드: ' + pvpRoomCode));
+  if (!navigator.clipboard?.writeText) {
+    setPvpStatus('방 코드: ' + pvpRoomCode);
+    return;
+  }
+  void navigator.clipboard.writeText(pvpRoomCode)
+    .then(() => setPvpStatus('방 코드 ' + pvpRoomCode + ' 복사 완료!'))
+    .catch(() => setPvpStatus('방 코드: ' + pvpRoomCode));
 });
 
 // ---------------------------------------------------------------------------
