@@ -431,8 +431,6 @@ function poseSpec(view: SpriteView, pose: SpritePose, frame: number, mechanics?:
   const s = rest();
   const side = view === 'side';
   const shotStyle = mechanics?.style ?? 'one-motion';
-  const s = rest();
-  const side = view === 'side';
   const runLegs = (k: number): void => {
     const cycle: Array<[LegPose, LegPose]> = [
       [{ thigh: 34, calf: 8 }, { thigh: -28, calf: -78 }],
