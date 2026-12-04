@@ -268,6 +268,22 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'A. Sabonis': { hairStyle: 'long', beardStyle: 'full_beard', hairColor: '#70523c', hairAccentColor: '#a88869', facialHairColor: '#614633', headShape: 'square' }
 };
 
+const POSITION_STAT_INDEX: Record<Position, number> = { PG: 0, SG: 1, SF: 2, PF: 0, C: 1 };
+
+/**
+ * Refines the original 1–10 ratings to tenths and applies a small,
+ * deterministic per-player/per-attribute balance reduction (0.1–0.3).
+ */
+function tuneStat(value: number, playerIndex: number, statIndex: number, position: Position): number {
+  const reduction = (1 + ((playerIndex * 2 + statIndex + POSITION_STAT_INDEX[position]) % 3)) / 10;
+  return Math.max(1, Number((value - reduction).toFixed(1)));
+}
+
+function isValidStat(value: number): boolean {
+  return Number.isFinite(value) && value >= 1 && value <= 10 &&
+    Math.abs(value * 10 - Math.round(value * 10)) < 1e-8;
+}
+
 function buildPlayer(position: Position, row: Row, index: number): PlayerProfile {
   const [name, number, skinTone, heightScale, bodyWidth, hairStyle, beardStyle, accessoryCode, speed, threePoint, dunk, defense] = row;
   const look = SIGNATURE_LOOKS[name];
@@ -296,7 +312,12 @@ function buildPlayer(position: Position, row: Row, index: number): PlayerProfile
         wristbands: look?.wristbands ?? false
       }
     },
-    stats: { speed, threePoint, dunk, defense }
+    stats: {
+      speed: tuneStat(speed, index, 0, position),
+      threePoint: tuneStat(threePoint, index, 1, position),
+      dunk: tuneStat(dunk, index, 2, position),
+      defense: tuneStat(defense, index, 3, position)
+    }
   };
 }
 
@@ -318,7 +339,7 @@ export function getPlayer(id: string): PlayerProfile | undefined {
 const rosterIds = new Set(PLAYERS.map((player) => player.id));
 const invalidProfile = PLAYERS.find((player) => {
   const stats = Object.values(player.stats);
-  return stats.some((value) => !Number.isInteger(value) || value < 1 || value > 10) ||
+  return stats.some((value) => !isValidStat(value)) ||
     player.appearance.heightScale < 0.9 || player.appearance.heightScale > 1.28 ||
     player.appearance.bodyWidth < 0.9 || player.appearance.bodyWidth > 1.35 ||
     !Number.isInteger(player.number) || player.number < 0 || player.number > 99;
@@ -352,7 +373,7 @@ export const STARTER_PLAYERS: PlayerProfile[] = [
       heightScale: heightScaleFromCm(175), bodyWidth: 1.15, hairStyle: 'fade', beardStyle: 'none',
       accessories: { armSleeve: true }
     },
-    stats: { speed: 4, threePoint: 7, dunk: 2, defense: 4 }
+    stats: { speed: 3, threePoint: 6, dunk: 1, defense: 3 }
   },
   {
     id: 'MY-02', name: '김대현', position: 'SG', number: 2,
@@ -361,7 +382,7 @@ export const STARTER_PLAYERS: PlayerProfile[] = [
       heightScale: heightScaleFromCm(170), bodyWidth: 1.0, hairStyle: 'buzz', beardStyle: 'stubble',
       accessories: { goggles: true }
     },
-    stats: { speed: 7, threePoint: 6, dunk: 2, defense: 6 }
+    stats: { speed: 6, threePoint: 5, dunk: 1, defense: 5 }
   },
   {
     id: 'MY-03', name: '권기석', position: 'C', number: 3,
@@ -370,9 +391,14 @@ export const STARTER_PLAYERS: PlayerProfile[] = [
       heightScale: heightScaleFromCm(186), bodyWidth: 0.9, hairStyle: 'dandy', beardStyle: 'none',
       accessories: { wristbands: true }
     },
-    stats: { speed: 6, threePoint: 5, dunk: 6, defense: 7 }
+    stats: { speed: 5, threePoint: 4, dunk: 5, defense: 6 }
   }
 ];
+
+const invalidStarter = STARTER_PLAYERS.find((player) => Object.values(player.stats).some((value) => !isValidStat(value)));
+if (STARTER_PLAYERS.length !== 3 || invalidStarter) {
+  throw new Error('Starter roster integrity check failed: expected three starters with valid 1.0–10.0 ratings.');
+}
 
 /** Every player that can appear in the game: starters plus the 100-player draw pool. */
 export const ALL_PLAYERS: PlayerProfile[] = [...STARTER_PLAYERS, ...PLAYERS];
