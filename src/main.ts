@@ -894,6 +894,10 @@ leagueTeamGrid.addEventListener('click', (event) => {
 leagueActionButton.addEventListener('click', startOrContinueLeague);
 
 function formatTeam(team: number): string {
+  if (matchMode === 'league') {
+    const teamId = team === 0 ? leagueCareer.season?.teamId : currentLeagueOpponentId;
+    return getTeam(teamId)?.name ?? (team === 0 ? '우리 팀' : '상대 팀');
+  }
   return team === 0 ? '홈팀' : '원정팀';
 }
 
@@ -902,8 +906,20 @@ function renderResult(result: MatchResult): void {
   showResult = true;
   setPaused(false);
   releaseTouchInputs();
-  const winnerText = result.winner === 'draw' ? '무승부' : result.winner === 0 ? '승리했습니다!' : '원정팀이 승리했습니다!';
   const demo = game?.demoMode ?? false;
+  let leagueMessage = '';
+  let leagueSavePromise: Promise<void> = Promise.resolve();
+  if (!demo && matchMode === 'league') {
+    const progress = applyLeagueResult(leagueCareer, result.score);
+    leagueCareer = progress.career;
+    leagueMessage = progress.message;
+    if (progress.recorded) {
+      leagueSavePromise = saveLeagueCareer(leagueCareer).catch((error: unknown) => {
+        leagueMessage += ' · 저장 실패: ' + (error instanceof Error ? error.message : '서버 오류');
+      });
+    }
+  }
+  const winnerText = result.winner === 'draw' ? '무승부' : result.winner === 0 ? '승리했습니다!' : '원정팀이 승리했습니다!';
   const rewardHtml = demo ? '' : `
       <div class="reward-box" id="reward-box">
         <b class="coin" aria-hidden="true"></b>
@@ -911,7 +927,7 @@ function renderResult(result: MatchResult): void {
       </div>`;
   if (!demo) {
     const outcome = result.winner === 'draw' ? 'draw' : result.winner === 0 ? 'win' : 'loss';
-    void awardMatchGold(outcome).then((reward) => {
+    void leagueSavePromise.then(() => awardMatchGold(outcome)).then((reward) => {
       const box = document.querySelector<HTMLDivElement>('#reward-box');
       if (!box) return;
       box.innerHTML = `<b class="coin" aria-hidden="true"></b><strong>+${reward} 골드</strong>
@@ -932,7 +948,7 @@ function renderResult(result: MatchResult): void {
       <div class="result-score">
         <strong style="color:#ff8b89">${result.score[0]}</strong><span>—</span><strong style="color:#8fc4ff">${result.score[1]}</strong>
       </div>
-      <h2 class="result-winner">${winnerText}</h2>${rewardHtml}
+      <h2 class="result-winner">${winnerText}</h2>${matchMode === "league" ? '<p class="league-result-note">' + escapeText(leagueMessage) + '</p>' : ''}${rewardHtml}
       <div class="mvp-box">
         <div class="mvp-star">★</div>
         <div><strong>오늘의 MVP — ${escapeText(localizePlayerName(result.mvp.name))}</strong><small>#${result.mvp.number} ${result.mvp.position} &nbsp;·&nbsp; 득점 ${result.mvp.box.points} / 리바운드 ${result.mvp.box.rebounds} / 어시스트 ${result.mvp.box.assists} / 블록 ${result.mvp.box.blocks}</small></div>
@@ -944,15 +960,15 @@ function renderResult(result: MatchResult): void {
         </table>
       </div>
       <div class="result-actions">
-        <button class="arcade-btn" id="rematch-btn" type="button">다시 경기</button>
-        <button class="arcade-btn secondary" id="roster-btn" type="button">선수 다시 선택</button>
+        <button class="arcade-btn" id="rematch-btn" type="button">${matchMode === "league" ? "다음 경기" : "다시 경기"}</button>
+        <button class="arcade-btn secondary" id="roster-btn" type="button">${matchMode === "league" ? "리그 일정" : "선수 다시 선택"}</button>
       </div>
     </div>`;
   resultOverlay.hidden = false;
   gameScreen.classList.add('overlay-open');
   pauseButton.disabled = true;
-  document.querySelector<HTMLButtonElement>('#rematch-btn')?.addEventListener('click', () => startMatch());
-  document.querySelector<HTMLButtonElement>('#roster-btn')?.addEventListener('click', showLobby);
+  document.querySelector<HTMLButtonElement>('#rematch-btn')?.addEventListener('click', () => matchMode === 'league' ? startLeagueMatch() : startMatch());
+  document.querySelector<HTMLButtonElement>('#roster-btn')?.addEventListener('click', () => matchMode === 'league' ? showLeagueScreen() : showLobby());
 }
 
 document.querySelectorAll<HTMLButtonElement>('[data-position]').forEach((button) => {
@@ -1091,8 +1107,8 @@ function setPaused(value: boolean): void {
 
 pauseButton.addEventListener('click', () => setPaused(!paused));
 document.querySelector<HTMLButtonElement>('#resume-btn')!.addEventListener('click', () => setPaused(false));
-document.querySelector<HTMLButtonElement>('#restart-btn')!.addEventListener('click', () => startMatch());
-document.querySelector<HTMLButtonElement>('#quit-btn')!.addEventListener('click', showLobby);
+document.querySelector<HTMLButtonElement>('#restart-btn')!.addEventListener('click', () => matchMode === 'league' ? startLeagueMatch() : startMatch());
+document.querySelector<HTMLButtonElement>('#quit-btn')!.addEventListener('click', () => matchMode === 'league' ? showLeagueScreen() : showLobby());
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
@@ -1473,6 +1489,7 @@ function syncAccountUi(): void {
 /** Re-reads the lobby after switching between the guest save and an account save. */
 function applySave(save: SaveData | null): void {
   useAccountSave(save);
+  leagueCareer = getLeagueCareer();
   selectedPlayers = getSavedLineup();
   focusedPlayer = selectedPlayers[0] ?? STARTER_PLAYERS[0];
   cpuPlayers = [];
