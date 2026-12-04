@@ -25,8 +25,9 @@ export function getShotMeterZones(distance: number, skill = 7, threePoint = fals
   };
 }
 
-export function getShotMeterPosition(elapsed: number): number {
-  return Math.max(0, Math.min(1, elapsed / SHOT_METER_WINDOW));
+export function getShotMeterPosition(elapsed: number, releaseAt = SHOT_METER_WINDOW * 0.7, center = 0.7): number {
+  const fullWindow = Math.max(0.12, releaseAt / Math.max(0.5, Math.min(0.9, center)));
+  return Math.max(0, Math.min(1, elapsed / fullWindow));
 }
 
 export function getShotTiming(distance: number, position: number, skill = 7, threePoint = false, center = 0.7): ShotTiming {
