@@ -10,15 +10,15 @@ const positions = ['PG', 'SG', 'SF', 'PF', 'C'];
 assert.equal(PLAYERS.length, 350, 'The draw pool must contain exactly 350 players.');
 assert.equal(STARTER_PLAYERS.length, 3, 'The three starter players must remain unchanged.');
 assert.equal(ALL_PLAYERS.length, 353, 'All players must include 350 draw players and 3 starters.');
-assert.equal(new Set(PLAYERS.map((player) => player.id)).size, 300, 'Every draw player ID must be unique.');
-assert.equal(new Set(PLAYERS.map((player) => player.name.trim().toLowerCase())).size, 300, 'Every draw player name must be unique.');
+assert.equal(new Set(PLAYERS.map((player) => player.id)).size, 350, 'Every draw player ID must be unique.');
+assert.equal(new Set(PLAYERS.map((player) => player.name.trim().toLowerCase())).size, 350, 'Every draw player name must be unique.');
 
 for (const position of positions) {
   const list = PLAYERS_BY_POSITION[position];
-  assert.equal(list.length, 70, position + ': there must be 60 players.');
+  assert.equal(list.length, 70, position + ': there must be 70 players.');
   assert.deepEqual(
     list.slice(60).map((player) => player.id),
-    Array.from({ length: 20 }, (_, index) => position + '-' + String(index + 61).padStart(2, '0')),
+    Array.from({ length: 10 }, (_, index) => position + '-' + String(index + 61).padStart(2, '0')),
     position + ': the 10 newly added players must receive stable appended IDs.'
   );
   for (const player of list) {
