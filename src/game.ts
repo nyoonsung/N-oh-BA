@@ -304,7 +304,7 @@ export class GameEngine {
       if (this.timeLeft <= 0) {
         this.pendingQuarterEnd = true;
         playSfx('buzzer', 0.9);
-        if (ball.mode === 'shot' && ball.shotTeam !== null) {
+        if ((ball.mode === 'shot' && ball.shotTeam !== null) || this.anyShotInProgress()) {
           this.buzzerReplay = { phase: 'flight', outcome: 'pending', elapsed: 0, impactTimer: 0 };
           this.announce('버저비터!', 1.5);
           this.cameraShake = Math.max(this.cameraShake, 0.1);
@@ -855,6 +855,7 @@ export class GameEngine {
     this.stats.dunk[0] += 1;
     this.lastShotKind = 'dunk';
     if (made) {
+      if (this.buzzerReplay?.phase === 'flight') this.resolveBuzzerReplay('made');
       ball.mode = 'shot';
       ball.x = hoop.x + (gameRandom() - 0.5) * 3;
       ball.y = hoop.y + (gameRandom() - 0.5) * 3;
@@ -865,6 +866,7 @@ export class GameEngine {
       this.rimShake[hoop.x] = 1.4;
       playSfx('dunk', 1);
     } else {
+      if (this.buzzerReplay?.phase === 'flight') this.resolveBuzzerReplay('missed');
       // Rattled out: slam the front rim and bounce away.
       ball.mode = 'loose';
       ball.x = hoop.x + hoop.facing * (RIM_RADIUS + 2);
