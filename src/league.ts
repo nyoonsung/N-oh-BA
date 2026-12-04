@@ -170,11 +170,15 @@ function simulateSeries(teamAId: string, teamBId: string, bestOf: 3 | 5, aiLevel
   return series;
 }
 function rankStandings(standings: LeagueStanding[]): LeagueStanding[] {
-  return [...standings].sort((a, b) =>
-    b.wins - a.wins ||
-    (b.pointsFor - b.pointsAgainst) - (a.pointsFor - a.pointsAgainst) ||
-    b.pointsFor - a.pointsFor
-  );
+  return [...standings].sort((a, b) => {
+    const gamesA = a.wins + a.losses;
+    const gamesB = b.wins + b.losses;
+    const percentageA = gamesA > 0 ? a.wins / gamesA : 0;
+    const percentageB = gamesB > 0 ? b.wins / gamesB : 0;
+    return percentageB - percentageA ||
+      (b.pointsFor - b.pointsAgainst) - (a.pointsFor - a.pointsAgainst) ||
+      b.pointsFor - a.pointsFor;
+  });
 }
 function makeStandings(teams: NBATeam[]): LeagueStanding[] {
   return teams.map((team) => ({ teamId: team.id, wins: 0, losses: 0, pointsFor: 0, pointsAgainst: 0 }));
