@@ -719,8 +719,8 @@ async function sellPlayerFromRoster(playerId: string): Promise<void> {
   if (!player || rarityOf(player) === 'starter') return;
   const price = SELL_PRICE[rarityOf(player) as Exclude<ReturnType<typeof rarityOf>, 'starter'>];
   const accepted = window.confirm(
-    localizePlayerName(player.name) + ' 선수를 판매할까요?\\n' +
-    RARITY_LABEL[rarityOf(player)] + ' 등급 · ' + price.toLocaleString('ko-KR') + 'G를 받습니다.\\n' +
+    localizePlayerName(player.name) + ' 선수를 판매할까요?\n' +
+    RARITY_LABEL[rarityOf(player)] + ' 등급 · ' + price.toLocaleString('ko-KR') + 'G를 받습니다.\n' +
     '선발 라인업에 포함되어 있다면 자동으로 제외됩니다.'
   );
   if (!accepted) return;
