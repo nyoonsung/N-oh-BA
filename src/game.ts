@@ -15,7 +15,8 @@ import {
   blockFlightChance, blockFlightReach, blockGatherChance, blockGatherReach, blockReachHeightBonus,
   stealAttemptChance, stealAttemptCooldown, stealAttemptReach, stealFailureStun
 } from './defense';
-import { SHOT_AUTO_RELEASE, getShotMeterPosition, getShotTiming, timingBonus, type ShotTiming } from './shot-meter';
+import { getShotMeterPosition, getShotTiming, timingBonus, type ShotTiming } from './shot-meter';
+import { getShotAutoReleaseTime, getShotMechanics, getShotPhase } from './shooting';
 
 export interface GameInput {
   moveX: number;
@@ -64,6 +65,8 @@ export interface ShotMeterState {
   threePoint: boolean;
   result: ShotTiming | null;
   resultTimer: number;
+  releaseAt: number;
+  center: number;
 }
 
 const EMPTY_INPUT: GameInput = {
@@ -360,8 +363,8 @@ export class GameEngine {
       if (!actor.shot) continue;
       actor.shot.elapsed += dt;
       if (actor.shot.kind === 'jumper' && actor.shot.manual && this.shotMeter?.actorId === actor.id && !this.shotMeter.result) {
-        this.shotMeter.position = getShotMeterPosition(actor.shot.elapsed);
-        if (actor.shot.elapsed >= SHOT_AUTO_RELEASE) this.releaseShot(actor);
+        this.shotMeter.position = getShotMeterPosition(actor.shot.elapsed, this.shotMeter.releaseAt, this.shotMeter.center);
+        if (actor.shot.elapsed >= getShotAutoReleaseTime(this.shotMeter.releaseAt, this.shotMeter.center)) this.releaseShot(actor);
       } else if (actor.shot.kind !== 'dunk' && actor.shot.elapsed >= actor.shot.releaseAt) {
         this.releaseShot(actor);
       }
@@ -691,6 +694,7 @@ export class GameEngine {
     if (!ball || !actor.hasBall || actor.shot) return;
     const hoop = this.hoopFor(actor.team);
     const dist = distance2D(actor.x, actor.y, hoop.x, hoop.y);
+    const mechanics = getShotMechanics(actor.profile);
     const fire = this.onFireTeam === actor.team ? 2 : 0;
     const dunkRating = Math.min(10, actor.profile.stats.dunk + fire);
     const opponents = this.actors.filter((a) => a.team !== actor.team);
@@ -711,7 +715,7 @@ export class GameEngine {
 
     actor.shot = {
       kind, elapsed: 0, manual: manual && kind === 'jumper',
-      releaseAt: kind === 'layup' ? 0.26 : kind === 'jumper' ? 0.36 + gameRandom() * 0.08 : 0,
+      releaseAt: kind === 'layup' ? 0.26 : kind === 'jumper' ? mechanics.releaseAt : 0,
       chanceBase, value, hoopX: hoop.x,
       startX: actor.x, startY: actor.y,
       targetX: hoop.x + hoop.facing * 15,
@@ -723,7 +727,7 @@ export class GameEngine {
     actor.stamina = Math.max(0, actor.stamina - (kind === 'dunk' ? 10 : 4));
     if (kind === 'jumper') {
       actor.vx *= 0.15; actor.vy *= 0.15;
-      actor.vz = 330 + actor.profile.appearance.heightScale * 20;
+      actor.vz = mechanics.jumpVelocity + actor.profile.appearance.heightScale * 10;
       actor.z = 0.01;
     } else if (kind === 'layup') {
       const towardX = hoop.x + hoop.facing * 18 - actor.x;
@@ -822,10 +826,10 @@ export class GameEngine {
     const hoop = plan.hoopX < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
     let timing: ShotTiming;
     if (plan.manual && this.shotMeter?.actorId === actor.id) {
-      timing = getShotTiming(this.shotMeter.distance, getShotMeterPosition(plan.elapsed), this.shotMeter.skill, this.shotMeter.threePoint);
+      timing = getShotTiming(this.shotMeter.distance, getShotMeterPosition(plan.elapsed, this.shotMeter.releaseAt, this.shotMeter.center), this.shotMeter.skill, this.shotMeter.threePoint, this.shotMeter.center);
       this.shotMeter.result = timing;
       this.shotMeter.resultTimer = 0.7;
-      this.shotMeter.position = getShotMeterPosition(plan.elapsed);
+      this.shotMeter.position = getShotMeterPosition(plan.elapsed, this.shotMeter.releaseAt, this.shotMeter.center);
     } else if (plan.kind === 'layup') {
       timing = 'green';
     } else {
