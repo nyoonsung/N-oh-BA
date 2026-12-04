@@ -1185,3 +1185,286 @@ html.immersive body {
 }
 .account-title { display: none; margin: 6px 0 0; text-align: center; color: #f3e8ca; font: 900 26px monospace; letter-spacing: .12em; }
 .welcome .account-title { display: block; }
+
+
+/* ===================================================================
+   NBA franchise / league mode
+   =================================================================== */
+.mode-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin: 0 0 18px;
+  padding: 16px 18px;
+  background: linear-gradient(120deg, #18283d, #111b2d);
+  border: 1px solid #344761;
+  box-shadow: 0 8px 26px rgba(0,0,0,.18);
+}
+.mode-switch-copy { display: grid; gap: 5px; min-width: 140px; }
+.mode-switch-copy span,
+.league-heading > div > p,
+.league-section-heading p,
+.league-panel-heading p {
+  color: #e7c879;
+  font: 800 9px/1.3 monospace;
+  letter-spacing: .16em;
+}
+.mode-switch-copy strong {
+  color: #f5efdd;
+  font: 900 16px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+.mode-switch-buttons { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.mode-switch-btn {
+  display: grid;
+  gap: 4px;
+  min-width: 180px;
+  padding: 10px 14px;
+  text-align: left;
+  color: #c8d5e5;
+  background: #101a2b;
+  border: 1px solid #3b4d69;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease, transform .15s ease;
+}
+.mode-switch-btn b { color: #f0e6ce; font: 900 13px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+.mode-switch-btn small { color: #8ea3bd; font: 10px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+.mode-switch-btn.active {
+  border-color: #e7c879;
+  background: linear-gradient(135deg, #3d3a2e, #1b2a3c);
+  box-shadow: inset 3px 0 #e7c879;
+}
+@media (hover:hover) {
+  .mode-switch-btn:hover { transform: translateY(-1px); border-color: #e7c879; }
+}
+.league-screen { width: 100%; }
+.league-screen[hidden],
+.league-team-select[hidden],
+.league-dashboard[hidden] { display: none !important; }
+.league-shell {
+  width: min(100%, 1180px);
+  margin: 0 auto;
+  padding: clamp(14px, 3vw, 28px);
+  color: #f2eddf;
+  background: linear-gradient(145deg, rgba(22,34,53,.98), rgba(12,20,34,.98));
+  border: 1px solid #354761;
+  box-shadow: 0 14px 42px rgba(0,0,0,.24);
+}
+.league-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid rgba(220,232,248,.12);
+}
+.league-heading h2 {
+  margin: 5px 0 5px;
+  color: #fff0cc;
+  font: 900 clamp(24px, 4vw, 34px) "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+.league-heading > div > span { color: #98abc3; font: 11px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+.league-section-heading { display:flex; align-items:end; justify-content:space-between; margin:22px 0 14px; }
+.league-section-heading h3 { margin:5px 0; color:#f5edd8; font:900 20px "Malgun Gothic", "Apple SD Gothic Neo",sans-serif; }
+.league-section-heading span { color:#94a8c1; font:11px "Malgun Gothic", "Apple SD Gothic Neo",sans-serif; }
+.league-conference-tabs { display:flex; gap:7px; margin:16px 0 13px; }
+.league-conference-tabs .tab { min-width:130px; min-height:40px; font:900 12px "Malgun Gothic",sans-serif; }
+.league-team-grid {
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:9px;
+}
+.league-team-card {
+  position:relative;
+  display:flex;
+  min-width:0;
+  min-height:105px;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  gap:7px;
+  overflow:hidden;
+  padding:13px 12px 12px 15px;
+  text-align:left;
+  color:#f4efdf;
+  background:linear-gradient(135deg,#1c2c44,#111d30);
+  border:1px solid #354b68;
+  cursor:pointer;
+  transition:transform .14s ease,border-color .14s ease,background .14s ease;
+}
+.league-team-card::before {
+  content:"";
+  position:absolute;
+  inset:0 auto 0 0;
+  width:4px;
+  background:var(--franchise-color,#e7c879);
+}
+.league-team-mark {
+  display:grid;
+  place-items:center;
+  width:42px;
+  height:28px;
+  color:var(--franchise-accent,#fff);
+  background:var(--franchise-color,#263a56);
+  border:1px solid rgba(255,255,255,.18);
+  font:900 11px monospace;
+  letter-spacing:.05em;
+}
+.league-team-card strong {
+  display:block;
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  color:#f5efdf;
+  font:900 12px "Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+}
+.league-team-card small { color:#90a4bd; font:9px monospace; }
+@media (hover:hover) {
+  .league-team-card:hover { transform:translateY(-2px); border-color:var(--franchise-accent,#e7c879); background:linear-gradient(135deg,#293a54,#17243a); }
+}
+.league-team-banner {
+  display:flex;
+  align-items:center;
+  gap:16px;
+  margin:20px 0 12px;
+  padding:17px;
+  background:linear-gradient(115deg,#273a55,#142136);
+  border:1px solid #455d7d;
+}
+.league-banner-mark {
+  display:grid;
+  flex:0 0 64px;
+  place-items:center;
+  width:64px;
+  height:58px;
+  color:var(--franchise-accent,#fff);
+  background:var(--franchise-color,#344b67);
+  border:2px solid rgba(255,255,255,.22);
+  font:900 17px monospace;
+}
+.league-banner-copy { min-width:0; flex:1; }
+.league-banner-copy > span { color:#e7c879; font:800 9px monospace; letter-spacing:.12em; }
+.league-banner-copy h3 { margin:5px 0 4px; color:#fff0cc; font:900 22px "Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+.league-banner-copy small,.league-banner-right small { color:#9db0c7; font:10px "Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+.league-banner-right { display:grid; gap:4px; text-align:right; }
+.league-banner-right span { color:#b7c6d8; font:800 10px "Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+.league-banner-right b { color:#f6d98d; font:900 18px monospace; }
+.league-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin-bottom:13px; }
+.league-metric {
+  display:grid;
+  gap:5px;
+  min-width:0;
+  padding:13px 14px;
+  background:#101b2d;
+  border:1px solid #334963;
+}
+.league-metric span { color:#9eafc3; font:800 10px "Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+.league-metric strong { color:#fff0cc; font:900 21px monospace; }
+.league-metric small { color:#8399b4; font:9px "Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+.league-main-grid { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(260px,.75fr); gap:12px; align-items:start; }
+.league-panel { min-width:0; padding:15px; background:#111d30; border:1px solid #354a67; }
+.league-panel-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; }
+.league-panel-heading h3 { margin:4px 0 0; color:#f4ecd9; font:900 15px "Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+.league-panel-heading > span { color:#8fa5bf; font:9px "Malgun Gothic","Apple SD Gothic Neo",sans-serif; text-align:right; }
+.league-table-wrap { width:100%; overflow-x:auto; }
+.league-table { width:100%; border-collapse:collapse; font:10px "Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+.league-table th { padding:8px 6px; color:#91a5bf; background:#0b1525; border-bottom:1px solid #3a4d69; text-align:right; white-space:nowrap; }
+.league-table td { padding:7px 6px; color:#cbd6e4; border-bottom:1px solid rgba(164,186,214,.1); text-align:right; white-space:nowrap; }
+.league-table th:nth-child(2),.league-table td:nth-child(2) { width:62%; text-align:left; }
+.league-table td:nth-child(2) b { display:inline-block; min-width:34px; color:#f2d58e; font:900 10px monospace; }
+.league-table tr.user-standing td { color:#fff0c7; background:rgba(231,200,121,.1); font-weight:900; }
+.league-table tr.seed-direct td:first-child { color:#75dfb0; }
+.league-table tr.seed-playin td:first-child { color:#f1c36d; }
+.league-roster-list { display:grid; gap:7px; }
+.league-roster-card {
+  display:grid;
+  grid-template-columns:24px minmax(0,1fr) auto;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+  padding:10px;
+  background:#19283e;
+  border:1px solid #344963;
+}
+.league-roster-card > span { color:#e7c879; font:900 11px monospace; }
+.league-roster-card b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#f1ecdE; font:900 11px "Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+.league-roster-card small { color:#95a9c1; font:9px monospace; }
+.league-roster-note { margin:10px 0 0; color:#7f94ae; font:9px/1.5 "Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+.league-schedule-panel { margin-top:12px; }
+.league-schedule-list { display:grid; gap:6px; }
+.league-fixture {
+  display:grid;
+  grid-template-columns:36px 48px minmax(0,1fr) 58px 54px;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+  padding:9px 10px;
+  color:#cbd6e4;
+  background:#17263b;
+  border:1px solid rgba(111,138,171,.25);
+}
+.league-fixture.next { border-color:#e7c879; box-shadow:inset 3px 0 #e7c879; background:#263248; }
+.league-fixture.won { border-color:rgba(91,204,157,.35); }
+.league-fixture.lost { opacity:.7; }
+.league-fixture .fixture-number { color:#7f93ad; font:900 10px monospace; }
+.league-fixture > b { color:#f1d48d; font:900 10px monospace; }
+.league-fixture > strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#e7edf5; font:800 10px "Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+.league-fixture > span:nth-last-child(2) { color:#bccbdd; font:900 10px monospace; text-align:center; }
+.league-fixture em { color:#94a7bd; font:900 9px monospace; font-style:normal; text-align:right; }
+.league-fixture.next em { color:#f2d88f; }
+.league-season-message { padding:18px; color:#d9c99f; background:#17263b; border:1px dashed #697d98; text-align:center; font:800 12px/1.6 "Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+.league-action-bar {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-top:13px;
+  padding:12px 14px;
+  background:#0c1728;
+  border:1px solid #435a77;
+}
+.league-action-bar p { margin:0; color:#aabbd0; font:10px/1.5 "Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+.league-action-bar .arcade-btn { min-width:210px; }
+.league-action-bar .arcade-btn:disabled { opacity:.5; cursor:not-allowed; }
+.league-result-note { margin:0 0 12px; color:#e7c879; font:900 12px "Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+@media (max-width: 920px) {
+  .league-team-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .league-main-grid { grid-template-columns:1fr; }
+}
+@media (max-width: 680px) {
+  .mode-switch { align-items:stretch; flex-direction:column; }
+  .mode-switch-buttons { display:grid; grid-template-columns:1fr 1fr; }
+  .mode-switch-btn { min-width:0; padding:10px; }
+  .league-shell { padding:12px; }
+  .league-heading { align-items:flex-start; }
+  .league-heading .hud-btn { flex:0 0 auto; padding:8px 9px; font-size:10px; }
+  .league-heading > div > span { display:block; max-width:250px; line-height:1.5; }
+  .league-team-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+  .league-team-card { min-height:94px; padding:10px 9px 9px 12px; }
+  .league-team-card strong { font-size:11px; }
+  .league-team-banner { gap:10px; padding:12px; }
+  .league-banner-mark { flex-basis:48px; width:48px; height:48px; font-size:13px; }
+  .league-banner-copy h3 { font-size:16px; }
+  .league-banner-copy > span { font-size:7px; }
+  .league-banner-right b { font-size:15px; }
+  .league-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+  .league-metric { padding:10px 8px; }
+  .league-metric strong { font-size:16px; }
+  .league-metric small { font-size:8px; }
+  .league-panel { padding:11px; }
+  .league-panel-heading { align-items:flex-start; }
+  .league-panel-heading > span { max-width:116px; line-height:1.4; }
+  .league-fixture { grid-template-columns:26px 36px minmax(0,1fr) 44px 40px; gap:5px; padding:8px 6px; }
+  .league-fixture > strong { font-size:9px; }
+  .league-fixture .fixture-number,.league-fixture > b,.league-fixture > span:nth-last-child(2),.league-fixture em { font-size:8px; }
+  .league-action-bar { align-items:stretch; flex-direction:column; }
+  .league-action-bar .arcade-btn { width:100%; min-width:0; }
+}
+@media (max-width: 380px) {
+  .league-team-grid { grid-template-columns:1fr 1fr; }
+  .league-metric span { font-size:8px; }
+  .league-metric strong { font-size:14px; }
+  .league-roster-card { grid-template-columns:18px minmax(0,1fr); }
+  .league-roster-card small { grid-column:2; }
+}
