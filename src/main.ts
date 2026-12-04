@@ -810,6 +810,7 @@ function showLobby(mode: 'practice' | 'pvp' = 'practice'): void {
 }
 
 function showLeagueScreen(): void {
+  disconnectPvp();
   setPaused(false);
   resultOverlay.hidden = true;
   gameScreen.classList.remove('active', 'overlay-open');
@@ -819,6 +820,8 @@ function showLeagueScreen(): void {
   practiceModeButton.classList.remove('active');
   leagueModeButton.classList.add('active');
   trainingModeButton.classList.remove('active');
+  pvpModeButton.classList.remove('active');
+  pvpRoomPanel.hidden = true;
   trainingExitButton.hidden = true;
   document.body.classList.remove('in-game');
   showResult = false;
@@ -829,6 +832,7 @@ function showLeagueScreen(): void {
 }
 
 function showTrainingScreen(): void {
+  disconnectPvp();
   setPaused(false);
   resultOverlay.hidden = true;
   gameScreen.classList.remove('active', 'overlay-open');
@@ -838,6 +842,8 @@ function showTrainingScreen(): void {
   practiceModeButton.classList.remove('active');
   leagueModeButton.classList.remove('active');
   trainingModeButton.classList.add('active');
+  pvpModeButton.classList.remove('active');
+  pvpRoomPanel.hidden = true;
   trainingExitButton.hidden = true;
   document.body.classList.remove('in-game');
   showResult = false;
@@ -1105,7 +1111,7 @@ practiceModeButton.addEventListener('click', () => showLobby('practice'));
 pvpModeButton.addEventListener('click', () => showLobby('pvp'));
 leagueModeButton.addEventListener('click', showLeagueScreen);
 trainingModeButton.addEventListener('click', showTrainingScreen);
-trainingBackButton.addEventListener('click', showLobby);
+trainingBackButton.addEventListener('click', () => showLobby());
 trainingPlayerSearch.addEventListener('input', renderTrainingPlayers);
 trainingPlayerGrid.addEventListener('click', (event) => {
   const button = (event.target as Element).closest<HTMLButtonElement>('[data-training-player]');
@@ -1121,7 +1127,7 @@ trainingScreen.querySelectorAll<HTMLButtonElement>('[data-training-mode]').forEa
   });
 });
 trainingExitButton.addEventListener('click', showTrainingScreen);
-document.querySelector<HTMLButtonElement>('#league-back-btn')!.addEventListener('click', showLobby);
+document.querySelector<HTMLButtonElement>('#league-back-btn')!.addEventListener('click', () => showLobby());
 document.querySelector<HTMLButtonElement>('#league-east-btn')!.addEventListener('click', () => {
   leagueConferenceFilter = 'Eastern';
   document.querySelector<HTMLButtonElement>('#league-east-btn')!.classList.add('active');
@@ -1746,7 +1752,7 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
       }
     } else if (message.type === 'peer-left') {
       setPvpStatus('상대의 연결이 끊어졌어. PVP 로비로 돌아가 새 방을 만들 수 있어.', true);
-      if (game && game.state === 'playing') game.announce('상대 연결이 끊겼습니다.', 4);
+      if (game && game.state === 'playing') { game.announcement = '상대 연결이 끊겼습니다.'; game.announcementTimer = 4; }
     } else if (message.type === 'error') {
       setPvpStatus(String(message.message ?? 'PVP 요청을 처리하지 못했어.'), true);
     }
