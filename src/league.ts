@@ -76,6 +76,23 @@ export const NBA_TEAMS: NBATeam[] = [
   { id:'SAS',name:'San Antonio Spurs',conference:'Western',division:'Southwest',strength:93,colors:['#C4CED4','#000000'],roster:[player('De’Aaron Fox','PG',4,'D. Fox'),player('Victor Wembanyama','C',1,'V. Wembanyama'),player('Dylan Harper','SG',2,'D. Mitchell')] }
 ];
 
+const invalidTeam = NBA_TEAMS.find((team) =>
+  team.roster.length !== 3 ||
+  team.roster.some((entry) => !entry.name.trim() || !Number.isInteger(entry.number) || entry.number < 0 || entry.number > 99)
+);
+if (
+  NBA_TEAMS.length !== 30 ||
+  getConferenceCount('Eastern') !== 15 ||
+  getConferenceCount('Western') !== 15 ||
+  new Set(NBA_TEAMS.map((team) => team.id)).size !== 30 ||
+  invalidTeam
+) {
+  throw new Error('NBA franchise roster integrity check failed: expected 30 unique teams, 15 per conference, and three valid players per club.');
+}
+function getConferenceCount(conference: Conference): number {
+  return NBA_TEAMS.filter((team) => team.conference === conference).length;
+}
+
 export function getTeam(teamId: string | null | undefined): NBATeam | undefined {
   return NBA_TEAMS.find((team) => team.id === teamId);
 }
@@ -341,10 +358,11 @@ export function getCurrentLeagueRound(career: LeagueCareer): string {
   const season=career.season;
   if(!season) return '';
   if(season.stage==='regular') return '정규시즌';
-  if(season.stage==='playIn'){
-    const opponent=getLeagueOpponent(career);
-    if(opponent?.id===season.playIn?.sevenEight.teamAId || opponent?.id===season.playIn?.sevenEight.teamBId) return '플레이인 · 7-8위전';
-    if(opponent?.id===season.playIn?.nineTen.teamAId || opponent?.id===season.playIn?.nineTen.teamBId) return '플레이인 · 9-10위전';
+  if(season.stage==='playIn' && season.playIn){
+    const pending = [season.playIn.sevenEight, season.playIn.nineTen, season.playIn.eightSeed]
+      .find((game) => game && !game.winnerId && (game.teamAId === season.teamId || game.teamBId === season.teamId));
+    if (pending === season.playIn.sevenEight) return '플레이인 · 7-8위전';
+    if (pending === season.playIn.nineTen) return '플레이인 · 9-10위전';
     return '플레이인 · 8번 시드 결정전';
   }
   if(season.stage==='playoffs') {
