@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { DRAW_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, rollDraw, type MatchOutcome } from '../src/economy';
+import { DRAW_COST, DUPLICATE_REFUND, MATCH_REWARD, SELL_PRICE, STARTER_IDS, rarityOf, rollDraw, type MatchOutcome } from '../src/economy';
 import { normalizeLeagueCareer, type LeagueCareer } from '../src/league';
 import { findPlayer } from '../src/players';
 
@@ -255,6 +255,7 @@ export class Directory extends DurableObject<Env> {
         case 'lineup': data = await this.setLineup(token, body.lineup); break;
         case 'league': data = await this.setLeague(token, body.league, body.won); break;
         case 'draw': data = await this.draw(token); break;
+        case 'sell': data = this.sellPlayer(token, body.playerId); break;
         case 'match/start': data = await this.startMatch(token); break;
         case 'match/finish': data = await this.finishMatch(token, body.ticket, body.outcome); break;
         case 'gm/status': data = this.gmStatus(); break;
@@ -839,6 +840,28 @@ export class Directory extends DurableObject<Env> {
     return { playerId: player.id, rarity, isNew, refund, save };
   }
 
+  private sellPlayer(token: string | null, playerIdRaw: unknown): Record<string, unknown> {
+    const userId = this.auth(token);
+    const playerId = String(playerIdRaw ?? '').trim();
+    const player = findPlayer(playerId);
+    if (!player) throw new HttpError(400, '선수 목록에서 판매할 선수를 선택해 주세요.');
+    if (STARTER_IDS.includes(playerId)) throw new HttpError(400, '기본 지급 선수는 판매할 수 없습니다.');
+    const save = this.saveOf(userId);
+    if (!save.owned.includes(playerId)) throw new HttpError(400, '판매할 선수를 보유하고 있지 않습니다.');
+    const rarity = rarityOf(player);
+    if (rarity === 'starter') throw new HttpError(400, '기본 지급 선수는 판매할 수 없습니다.');
+    const goldEarned = SELL_PRICE[rarity];
+    const nextGold = save.gold + goldEarned;
+    if (!Number.isSafeInteger(nextGold)) throw new HttpError(400, '보유 골드가 안전한 숫자 범위를 넘습니다.');
+    const owned = save.owned.filter((id) => id !== playerId);
+    const lineup = save.lineup.filter((id) => id !== playerId);
+    this.sql.exec(
+      'UPDATE saves SET gold = ?, owned = ?, lineup = ? WHERE user_id = ?',
+      nextGold, JSON.stringify(owned), JSON.stringify(lineup), userId
+    );
+    return { playerId, rarity, goldEarned, save: this.saveOf(userId) };
+  }
+
   private async startMatch(token: string | null): Promise<Record<string, unknown>> {
     const userId = this.auth(token);
     const now = Date.now();
@@ -1110,7 +1133,7 @@ async function readBody(request: Request): Promise<Record<string, unknown>> {
   }
 }
 
-const POST_ACTIONS = new Set(['register', 'login', 'logout', 'lineup', 'league', 'draw', 'match/start', 'match/finish', 'gm/setup', 'gm/login', 'gm/logout', 'admin/accounts', 'admin/account', 'admin/player/grant', 'admin/player/revoke', 'admin/gold', 'pvp/record', 'presence/heartbeat', 'trades/create', 'trades/respond', 'trades/cancel']);
+const POST_ACTIONS = new Set(['register', 'login', 'logout', 'lineup', 'league', 'draw', 'sell', 'match/start', 'match/finish', 'gm/setup', 'gm/login', 'gm/logout', 'admin/accounts', 'admin/account', 'admin/player/grant', 'admin/player/revoke', 'admin/gold', 'pvp/record', 'presence/heartbeat', 'trades/create', 'trades/respond', 'trades/cancel']);
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
