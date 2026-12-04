@@ -28,9 +28,9 @@ export interface LeagueCareer {
 }
 
 export const AI_LEVELS = [
-  { name: '초급 1', skill: 0.48 }, { name: '초급 2', skill: 0.52 }, { name: '초급 3', skill: 0.56 },
-  { name: '중급 1', skill: 0.62 }, { name: '중급 2', skill: 0.68 }, { name: '중급 3', skill: 0.74 },
-  { name: '고급 1', skill: 0.80 }, { name: '고급 2', skill: 0.86 }, { name: '고급 3', skill: 0.92 },
+  { name: '초급 1', skill: 0.18 }, { name: '초급 2', skill: 0.25 }, { name: '초급 3', skill: 0.32 },
+  { name: '중급 1', skill: 0.42 }, { name: '중급 2', skill: 0.52 }, { name: '중급 3', skill: 0.62 },
+  { name: '고급 1', skill: 0.72 }, { name: '고급 2', skill: 0.82 }, { name: '고급 3', skill: 0.92 },
   { name: '마스터', skill: 1.00 }
 ] as const;
 

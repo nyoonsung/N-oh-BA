@@ -5,6 +5,10 @@ import {
 import type { PlayerProfile } from './players';
 import type { SpriteView } from './pixel-sprite';
 
+export const STAMINA_TURBO_DRAIN_PER_SECOND = 20;
+export const STAMINA_MOVING_RECOVERY_PER_SECOND = 8;
+export const STAMINA_IDLE_RECOVERY_PER_SECOND = 18;
+
 export interface BoxScore {
   points: number;
   rebounds: number;
@@ -473,7 +477,8 @@ export function moveActor(actor: Actor, moveX: number, moveY: number, dt: number
   if (actor.actionTimer === 0 && !actor.shot && actor.z <= 0 && ['shoot', 'dunk', 'pass', 'block', 'jump'].includes(actor.action)) {
     actor.action = moving ? 'run' : 'idle';
   }
-  const drain = turbo && moving ? -24 : moving ? 3 : 10;
+  const drain = turbo && moving ? -STAMINA_TURBO_DRAIN_PER_SECOND
+    : moving ? STAMINA_MOVING_RECOVERY_PER_SECOND : STAMINA_IDLE_RECOVERY_PER_SECOND;
   actor.stamina = clamp(actor.stamina + drain * dt, 0, 100);
 }
 

@@ -100,6 +100,7 @@ export class GameEngine {
   /** When true the CPU also drives the user's team (attract mode / testing). */
   demoMode = false;
   private cpuSkill = CPU_SKILL;
+  private leagueDifficultyMode = false;
   lastScoreTeam: TeamId | null = null;
   private deadTimer = 0;
   private deadNext: { team: TeamId; hoopX: number | null } | null = null;
@@ -115,11 +116,12 @@ export class GameEngine {
   private dribbleSoundPhase = 0;
   private lastShotKind: 'jumper' | 'three' | 'layup' | 'dunk' = 'jumper';
 
-  start(userRoster: PlayerProfile[], opponentRoster: PlayerProfile[], cpuSkill = CPU_SKILL): void {
+  start(userRoster: PlayerProfile[], opponentRoster: PlayerProfile[], cpuSkill = CPU_SKILL, leagueDifficultyMode = false): void {
     if (userRoster.length !== 3 || opponentRoster.length !== 3) {
       throw new Error('A 3v3 game requires exactly three players on each team.');
     }
-    this.cpuSkill = Math.max(0.4, Math.min(1, Number.isFinite(cpuSkill) ? cpuSkill : CPU_SKILL));
+    this.cpuSkill = Math.max(0.15, Math.min(1, Number.isFinite(cpuSkill) ? cpuSkill : CPU_SKILL));
+    this.leagueDifficultyMode = leagueDifficultyMode;
     this.actors = [];
     this.score = [0, 0];
     this.quarter = 1;
@@ -259,7 +261,12 @@ export class GameEngine {
       }
       if (frozen) { moveX = 0; moveY = 0; turbo = false; }
       if (actor.shot?.kind === 'dunk') this.driveDunk(actor, dt);
-      else moveActor(actor, moveX, moveY, dt, turbo, this.onFireTeam === actor.team);
+      else {
+        const movementMultiplier = this.leagueDifficultyMode && actor.team === 1
+          ? 0.88 + this.cpuSkill * 0.12
+          : 1;
+        moveActor(actor, moveX, moveY, dt, turbo, this.onFireTeam === actor.team, movementMultiplier);
+      }
     }
     separateActors(this.actors);
     for (const actor of this.actors) this.updateView(actor, dt);
@@ -480,6 +487,8 @@ export class GameEngine {
     if (kind === 'dunk') chanceBase = clamp(0.88 + dunkRating * 0.01 - Math.max(0, 45 - nearestFoe) * 0.0035, 0.7, 0.97);
     if (kind === 'layup') chanceBase = clamp(est.chance + 0.06, 0.3, 0.9);
     chanceBase += (actor.stamina - 60) * 0.0012 + (fire ? 0.08 : 0);
+    // League opponents at lower levels make noticeably fewer successful attempts.
+    if (this.leagueDifficultyMode && actor.team === 1) chanceBase -= (1 - this.cpuSkill) * 0.13;
 
     actor.shot = {
       kind, elapsed: 0, manual: manual && kind === 'jumper',
@@ -600,7 +609,7 @@ export class GameEngine {
     } else if (plan.kind === 'layup') {
       timing = 'green';
     } else {
-      const skill = actor.team === 1 ? CPU_SKILL : TEAMMATE_SKILL;
+      const skill = actor.team === 1 ? this.cpuSkill : TEAMMATE_SKILL;
       const r = Math.random();
       timing = r < 0.04 ? 'perfect' : r < 0.3 + skill * 0.15 ? 'green' : r < 0.88 ? 'orange' : 'gray';
     }

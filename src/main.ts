@@ -624,7 +624,7 @@ function launchMatch(
   for (const player of userRoster) prewarmPlayerSprites(player, 0);
   for (const player of opponentRoster) prewarmPlayerSprites(player, 1);
   game = new GameEngine();
-  game.start(userRoster, opponentRoster, cpuSkill);
+  game.start(userRoster, opponentRoster, cpuSkill, mode === 'league');
   if (!new URLSearchParams(location.search).has('demo')) beginMatch();
   if (new URLSearchParams(location.search).has('demo')) game.demoMode = true;
   (window as unknown as { __nohba?: GameEngine }).__nohba = game;

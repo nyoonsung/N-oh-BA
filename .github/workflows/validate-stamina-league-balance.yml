@@ -1,0 +1,33 @@
+name: Validate N-OH-BA stamina and league difficulty balance
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/physics.ts"
+      - "src/league.ts"
+      - "src/game.ts"
+      - "src/main.ts"
+      - "scripts/stamina-league-balance-smoke.cjs"
+      - ".github/workflows/validate-stamina-league-balance.yml"
+  pull_request:
+    branches: [main]
+
+jobs:
+  stamina-league-balance:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: TypeScript and Cloudflare build
+        run: npm run build:cf
+      - name: Compile balance modules for smoke tests
+        run: npx tsc src/physics.ts src/league.ts src/players.ts --module commonjs --moduleResolution node --target ES2022 --outDir /tmp/n-oh-ba-balance-smoke --strict --skipLibCheck
+      - name: Verify stamina recovery and all league difficulty levels
+        run: node scripts/stamina-league-balance-smoke.cjs /tmp/n-oh-ba-balance-smoke/physics.js /tmp/n-oh-ba-balance-smoke/league.js /tmp/n-oh-ba-balance-smoke/players.js
