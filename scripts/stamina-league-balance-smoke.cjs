@@ -6,7 +6,7 @@ const physics = require(path.resolve(process.argv[2]));
 const league = require(path.resolve(process.argv[3]));
 const players = require(path.resolve(process.argv[4]));
 
-assert.equal(physics.STAMINA_TURBO_DRAIN_PER_SECOND, 22);
+assert.equal(physics.STAMINA_TURBO_DRAIN_PER_SECOND, 28);
 assert.equal(physics.STAMINA_NORMAL_MOVE_DRAIN_PER_SECOND, 1);
 assert.equal(physics.STAMINA_IDLE_RECOVERY_PER_SECOND, 12);
 assert.equal(physics.STAMINA_TURBO_MINIMUM, 8);
@@ -27,7 +27,7 @@ assert.equal(jogging.stamina, 49, 'Ordinary movement should use 1 stamina per se
 const sprinting = physics.createActor(players.STARTER_PLAYERS[0], 0, 0, 500, 300);
 sprinting.stamina = 50;
 physics.moveActor(sprinting, 1, 0, 1, true);
-assert.equal(sprinting.stamina, 28, 'Turbo movement should drain 22 stamina per second.');
+assert.equal(sprinting.stamina, 22, 'Turbo movement should drain 28 stamina per second.');
 
 const inShot = physics.createActor(players.STARTER_PLAYERS[0], 0, 0, 500, 300);
 inShot.stamina = 50;
