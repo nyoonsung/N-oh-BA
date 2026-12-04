@@ -1,6 +1,7 @@
 import './gm.css';
 import { PLAYERS, STARTER_PLAYERS, findPlayer, type PlayerProfile } from './players';
 import { localizePlayerName } from './localization';
+import { rarityOf, RARITY_LABEL } from './economy';
 
 type AccountSummary = {
   username: string;
@@ -162,13 +163,17 @@ function renderAccounts(): void {
       '<span class="gm-account-row-meta"><b>' + row.gold.toLocaleString('ko-KR') + ' G</b><small>선수 ' + row.player_count + '명</small></span></button>'
   ).join('');
 }
+function rarityBadge(player: PlayerProfile): string {
+  const rarity = rarityOf(player);
+  return '<em class="gm-rarity gm-rarity-' + rarity + '">' + RARITY_LABEL[rarity] + '</em>';
+}
 function renderOwned(): void {
   if (!selected) { ownedList.innerHTML = ''; return; }
   const ownedPlayers = selected.owned.map((id) => findPlayer(id)).filter((p): p is PlayerProfile => !!p);
   ownedList.innerHTML = ownedPlayers.length ? ownedPlayers.map((player) =>
-    '<div class="gm-owned-row"><span><strong>' + escapeHtml(localizePlayerName(player.name)) + '</strong><small>' + player.position + ' · #' + player.number + '</small></span>' +
+    '<div class="gm-owned-row"><span><strong>' + escapeHtml(localizePlayerName(player.name)) + rarityBadge(player) + '</strong><small>' + player.position + ' · #' + player.number + '</small></span>' +
     (STARTER_PLAYERS.some((starter) => starter.id === player.id)
-      ? '<em>기본</em>'
+      ? ''
       : '<button class="gm-revoke" type="button" data-revoke="' + escapeHtml(player.id) + '">회수</button>') + '</div>'
   ).join('') : '<p class="gm-empty">보유 선수가 없습니다.</p>';
 }
@@ -182,7 +187,7 @@ function renderPlayerResults(): void {
   ).slice(0, 24);
   playerResults.innerHTML = matches.length ? matches.map((player) => {
     const owned = !!selected?.owned.includes(player.id);
-    return '<div class="gm-player-row"><span><strong>' + escapeHtml(localizePlayerName(player.name)) + '</strong><small>' +
+    return '<div class="gm-player-row"><span><strong>' + escapeHtml(localizePlayerName(player.name)) + rarityBadge(player) + '</strong><small>' +
       player.position + ' · #' + player.number + ' · 민첩 ' + player.stats.speed.toFixed(1) + ' / 3점 ' + player.stats.threePoint.toFixed(1) +
       '</small></span><button type="button" data-grant="' + escapeHtml(player.id) + '" ' + (owned ? 'disabled' : '') + '>' +
       (owned ? '보유 중' : '선수 지급 +') + '</button></div>';
