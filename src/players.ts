@@ -118,7 +118,7 @@ const DATA: Record<Position, Row[]> = {
     ['D. Wade',3,'brown',1.02,1.10,'short','goatee','a',9,7,10,9],
     ['R. Miller',31,'brown',1.08,0.90,'bald','none','',7,10,6,7],
     ['R. Allen',34,'brown',1.05,1.00,'bald','goatee','a',8,10,8,7],
-    ['A. Ginobili',20,'light',1.05,1.00,'bald','stubble','',8,8,7,8],
+    ['A. Ginobili',20,'light',1.05,1.06,'buzz','full_beard','',9,8,8,8],
     ['T. McGrady',1,'brown',1.10,1.00,'fade','goatee','a',9,9,10,7],
     ['V. Carter',15,'brown',1.06,1.10,'bald','goatee','h',9,8,10,7],
     ['C. Drexler',22,'brown',1.08,1.05,'bald','mustache','',9,7,9,8],

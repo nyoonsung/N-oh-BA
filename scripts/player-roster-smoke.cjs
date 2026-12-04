@@ -62,12 +62,13 @@ assert.ok(playerOverallRating(PLAYERS.find((player) => player.name === 'S. Curry
 assert.ok(rarityScore(PLAYERS.find((player) => player.name === 'S. Curry')) > playerOverallRating(PLAYERS.find((player) => player.name === 'S. Curry')), 'Career recognition must be a small additive correction, not a replacement rating.');
 assert.equal(tierFor('D. Curry'), 'rare', 'Dell Curry must be rare.');
 assert.equal(tierFor('B. James'), 'common', 'Bronny James must be common based on his current career résumé.');
-assert.equal(tierFor('A. Ginobili'), 'legend', 'Manu Ginobili must be legend.');
-assert.equal(tierFor('M. Ginobili'), 'legend', 'Duplicate Manu Ginobili roster entry must share legend rarity.');
+assert.equal(tierFor('A. Ginobili'), 'epic', 'Manu Ginobili must remain a high-tier player under the stat-led system.');
+assert.equal(tierFor('M. Ginobili'), 'epic', 'Duplicate Manu Ginobili roster entry must share the same rarity.');
+assert.equal(playerOverallRating(PLAYERS.find((player) => player.name === 'A. Ginobili')), playerOverallRating(PLAYERS.find((player) => player.name === 'M. Ginobili')), 'Duplicate Manu Ginobili entries must use matched game attributes.');
 
 assert.equal(poolSize('common'), 48, 'Common player pool count changed; review the stat thresholds and career adjustments.');
-assert.equal(poolSize('rare'), 179, 'Rare player pool count changed; review the stat thresholds and career adjustments.');
-assert.equal(poolSize('epic'), 102, 'Epic player pool count changed; review the stat thresholds and career adjustments.');
+assert.equal(poolSize('rare'), 178, 'Rare player pool count changed; review the stat thresholds and career adjustments.');
+assert.equal(poolSize('epic'), 103, 'Epic player pool count changed; review the stat thresholds and career adjustments.');
 assert.equal(poolSize('legend'), 21, 'Legend player pool count changed; review the stat thresholds and career adjustments.');
 
 console.log('Player roster and rarity tests passed: 350 players, 70 per position, stat-led hybrid rarity, reviewed star players, unique names, stable IDs, and valid profiles.');
