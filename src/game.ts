@@ -608,6 +608,9 @@ export class GameEngine {
       if (d < 70 && foe.z > 8) chance -= (70 - d) * 0.004;
     }
     if (timing === 'perfect' && plan.manual) chance = Math.max(chance, 0.86);
+    // Three-pointers are intentionally harder than close and mid-range shots.
+    // Apply this after timing bonuses (including the manual perfect-release floor).
+    if (plan.value === 3) chance *= 0.70;
     chance = clamp(chance, 0.03, 0.97);
     const made = Math.random() < chance;
     // Aim: makes go through the middle, misses clip the rim.
