@@ -1010,7 +1010,10 @@ html.immersive body {
   font-style: normal;
 }
 .player-card[data-rarity="starter"] .rarity-badge { color: #a9e3c6; border-color: #3f7d63; }
+.player-card[data-rarity="common"] .rarity-badge { color: #d7e0ea; border-color: #718096; background: rgba(113,128,150,.16); }
 .player-card[data-rarity="rare"] .rarity-badge { color: #9fd2ff; border-color: #3f78b4; background: rgba(48, 98, 160, .25); }
+.player-card[data-rarity="epic"] .rarity-badge { color: #dfc1ff; border-color: #9867d8; background: rgba(125, 74, 180, .25); }
+.player-roster-panel .player-card[data-rarity="epic"]:not(.selected) { border-color: #684999; }
 .player-card[data-rarity="legend"] .rarity-badge { color: #ffe08a; border-color: #c99a35; background: rgba(170, 120, 30, .25); }
 .player-roster-panel .player-card[data-rarity="legend"]:not(.selected) { border-color: #8a6a2c; }
 .roster-tip {
@@ -1077,6 +1080,7 @@ html.immersive body {
   perspective: 800px;
 }
 .draw-reveal[data-rarity="rare"] { --tier: #5aa8ff; --tier-glow: rgba(90, 168, 255, .45); }
+.draw-reveal[data-rarity="epic"] { --tier: #b779ff; --tier-glow: rgba(183, 121, 255, .62); }
 .draw-reveal[data-rarity="legend"] { --tier: #ffcf4a; --tier-glow: rgba(255, 207, 74, .6); }
 .draw-back,
 .draw-front { grid-area: 1 / 1; }
