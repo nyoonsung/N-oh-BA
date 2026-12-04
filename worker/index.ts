@@ -674,7 +674,7 @@ interface PvpFramePair {
 /** Short-lived, invite-code room that relays paired fixed-step inputs to both players. */
 export class PvpRoom extends DurableObject<Env> {
   private storage: DurableObjectStorage;
-  private env: Env;
+  private roomEnv: Env;
   private sockets = new Map<WebSocket, PvpRole>();
   private rosters: Partial<Record<PvpRole, PvpRoster>> = {};
   private frames = new Map<number, PvpFramePair>();
@@ -685,7 +685,7 @@ export class PvpRoom extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.storage = ctx.storage;
-    this.env = env;
+    this.roomEnv = env;
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -801,7 +801,7 @@ export class PvpRoom extends DurableObject<Env> {
       const home = this.rosters.host;
       const away = this.rosters.guest;
       if (home && away) {
-        const directory = this.env.DIRECTORY.get(this.env.DIRECTORY.idFromName('global'));
+        const directory = this.roomEnv.DIRECTORY.get(this.roomEnv.DIRECTORY.idFromName('global'));
         const registration = await directory.fetch('https://directory.internal/internal/pvp/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -855,7 +855,7 @@ export class PvpRoom extends DurableObject<Env> {
         this.broadcast({ type: 'result-mismatch', message: '양쪽 경기 결과가 일치하지 않아 순위 기록을 저장하지 않았습니다.' });
         return;
       }
-      const directory = this.env.DIRECTORY.get(this.env.DIRECTORY.idFromName('global'));
+      const directory = this.roomEnv.DIRECTORY.get(this.roomEnv.DIRECTORY.idFromName('global'));
       const verification = await directory.fetch('https://directory.internal/internal/pvp/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
