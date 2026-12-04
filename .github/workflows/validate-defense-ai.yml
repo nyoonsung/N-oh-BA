@@ -1,0 +1,34 @@
+name: Validate N-OH-BA AI difficulty and player defense
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/game.ts"
+      - "src/ai.ts"
+      - "src/main.ts"
+      - "src/league.ts"
+      - "src/defense.ts"
+      - "scripts/defense-ai-smoke.cjs"
+      - ".github/workflows/validate-defense-ai.yml"
+  pull_request:
+    branches: [main]
+
+jobs:
+  defense-ai:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: TypeScript and Cloudflare build
+        run: npm run build:cf
+      - name: Compile balance helpers
+        run: npx tsc src/constants.ts src/defense.ts src/league.ts src/players.ts --module commonjs --moduleResolution node --target ES2022 --outDir /tmp/n-oh-ba-defense-smoke --strict --skipLibCheck
+      - name: Verify AI scaling and manual steal/block windows
+        run: node scripts/defense-ai-smoke.cjs /tmp/n-oh-ba-defense-smoke/defense.js /tmp/n-oh-ba-defense-smoke/league.js

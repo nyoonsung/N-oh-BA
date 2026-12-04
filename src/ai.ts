@@ -144,7 +144,7 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number): AIInten
     if (ball.mode === 'pass') {
       // Jump the passing lane if it's close.
       const d = distance2D(actor.x, actor.y, ball.x, ball.y);
-      if (actor.team !== ball.lastTouchTeam && d < 90 * (0.6 + ctx.skill * 0.6)) {
+      if (actor.team !== ball.lastTouchTeam && d < 70 + ctx.skill * 65) {
         set(ball.x + ball.vx * 0.12, ball.y + ball.vy * 0.12, 2);
         intent.turbo = true;
         return intent;
@@ -161,7 +161,7 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number): AIInten
       const big = actor.profile.position === 'C' || actor.profile.position === 'PF';
       if (rank <= 2 || big) {
         const d = set(px, py, 3);
-        intent.turbo = d > 60;
+        intent.turbo = d > 60 && Math.random() < 0.25 + ctx.skill * 0.6;
         if (ball.mode === 'loose' && d < 40 && ball.z > 30 && ball.z < 120 && ball.vz < 80) intent.action = 'rebound';
       } else {
         // Get back on defense / spacing.
@@ -180,7 +180,7 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number): AIInten
     if (ball.mode === 'inbound' && ctx.inbound && ctx.inbound.receiverId === actor.id) {
       // Come back to the inbounder for a short, safe pass.
       const d = set(ctx.inbound.x, ctx.inbound.y, 6);
-      intent.turbo = d > 40;
+      intent.turbo = d > 40 && Math.random() < 0.25 + ctx.skill * 0.55;
       return intent;
     }
     if (actor.team === offenseTeam) set(attackX + dir * (320 + actor.index * 40), 160 + actor.index * 140, 20);
@@ -201,16 +201,16 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number): AIInten
     const threshold = 1.08 - ctx.skill * 0.08 - (ctx.shotClock < 8 ? 0.2 : 0);
     if (ev > threshold && nearestDefender > 55 && actor.aiTimer <= 0 && (est.value === 3 ? shooterSkill >= 7 : true)) {
       actor.aiTimer = 0.35;
-      if (Math.random() < 0.55 + ctx.skill * 0.3) { intent.action = 'shoot'; return intent; }
+      if (Math.random() < 0.30 + ctx.skill * 0.38) { intent.action = 'shoot'; return intent; }
     }
     // Pressure: pass out to an open teammate.
     if (nearestDefender < 46 && actor.cooldown <= 0 && actor.aiTimer <= 0) {
       actor.aiTimer = 0.45;
       const target = choosePassTarget(actor, teammates, opponents, goalX);
-      if (target && passIsSafe(actor, target, opponents) && Math.random() < 0.55) { intent.action = 'pass'; return intent; }
+      if (target && passIsSafe(actor, target, opponents) && Math.random() < 0.25 + ctx.skill * 0.25) { intent.action = 'pass'; return intent; }
     }
     // Swing the ball occasionally to keep the offense moving.
-    if (actor.aiTimer <= 0 && Math.random() < 0.008 && ctx.shotClock > 6) {
+    if (actor.aiTimer <= 0 && Math.random() < 0.0025 + ctx.skill * 0.0055 && ctx.shotClock > 6) {
       const target = choosePassTarget(actor, teammates, opponents, goalX);
       if (target && passIsSafe(actor, target, opponents)) { intent.action = 'pass'; return intent; }
     }
@@ -226,13 +226,13 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number): AIInten
       // Walled off: pull up if it's a decent look, otherwise kick it out.
       if (actor.aiTimer <= 0 && est.distance < 330) {
         actor.aiTimer = 0.5;
-        if (est.chance > 0.33 && Math.random() < 0.35) { intent.action = 'shoot'; return intent; }
+        if (est.chance > 0.33 && Math.random() < 0.12 + ctx.skill * 0.2) { intent.action = 'shoot'; return intent; }
         const target = choosePassTarget(actor, teammates, opponents, goalX);
-        if (target && passIsSafe(actor, target, opponents) && Math.random() < 0.5) { intent.action = 'pass'; return intent; }
+        if (target && passIsSafe(actor, target, opponents) && Math.random() < 0.2 + ctx.skill * 0.25) { intent.action = 'pass'; return intent; }
       }
     }
     const d = set(tx, clamp(ty, 80, WORLD_HEIGHT - 80), 4);
-    intent.turbo = d > 140 && actor.stamina > 30 && !blocker;
+    intent.turbo = d > 140 && actor.stamina > 30 && !blocker && Math.random() < 0.25 + ctx.skill * 0.6;
     return intent;
   }
 
@@ -246,7 +246,7 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number): AIInten
       actor.aiTimer = 0.5 + Math.random() * 0.4;
     }
     const d = set(actor.aiTargetX, actor.aiTargetY, 14);
-    intent.turbo = d > 200;
+    intent.turbo = d > 200 && Math.random() < 0.25 + ctx.skill * 0.55;
     return intent;
   }
 
@@ -260,8 +260,9 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number): AIInten
   }
   if (!mark) return intent;
   const guardingBall = mark.hasBall;
-  const sag = guardingBall ? 0.12 + (1 - ctx.skill) * 0.05 : 0.38;
-  const offset = guardingBall ? 34 : 46;
+  // Low-skill defenders leave more breathing room instead of shadowing perfectly.
+  const sag = guardingBall ? 0.16 + (1 - ctx.skill) * 0.08 : 0.42;
+  const offset = guardingBall ? 34 + (1 - ctx.skill) * 20 : 46 + (1 - ctx.skill) * 16;
   const hx = ownGoalX, hy = 300;
   const toHoopX = hx - mark.x, toHoopY = hy - mark.y;
   const len = Math.max(1, Math.hypot(toHoopX, toHoopY));
@@ -269,18 +270,20 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number): AIInten
   let ty = mark.y + toHoopY / len * offset * 0.6 + toHoopY * sag * 0.3;
   if (!guardingBall && carrier) {
     // Help-side: drift a little toward the ball.
-    tx += (carrier.x - tx) * 0.15;
-    ty += (carrier.y - ty) * 0.15;
+    const helpStrength = 0.08 + ctx.skill * 0.08;
+    tx += (carrier.x - tx) * helpStrength;
+    ty += (carrier.y - ty) * helpStrength;
   }
   const d = set(tx, ty, 6);
-  intent.turbo = d > 110 || (guardingBall && d > 26 && actor.stamina > 25);
+  const needsTurbo = d > 150 || (guardingBall && d > 40 && actor.stamina > 25);
+  intent.turbo = needsTurbo && Math.random() < 0.2 + ctx.skill * 0.65;
   if (carrier && carrier.shot && carrier.team !== actor.team) {
     const dc = distance2D(actor.x, actor.y, carrier.x, carrier.y);
-    const reaction = 0.1 + (1 - ctx.skill) * 0.14;
-    if (dc < 52 + ctx.skill * 12 && carrier.shot.elapsed > reaction && actor.cooldown <= 0 && actor.z <= 0 && Math.random() < 0.5 + ctx.skill * 0.3) intent.action = 'block';
-  } else if (guardingBall && distance2D(actor.x, actor.y, mark.x, mark.y) < PLAYER_RADIUS * 3.2 && actor.cooldown <= 0) {
-    // ~0.2–0.35 reach-ins per second while pressuring the ball.
-    if (Math.random() < (0.0035 + ctx.skill * 0.003) * (actor.profile.stats.defense / 7)) intent.action = 'steal';
+    const reaction = 0.16 + (1 - ctx.skill) * 0.18;
+    if (dc < 40 + ctx.skill * 14 && carrier.shot.elapsed > reaction && actor.cooldown <= 0 && actor.z <= 0 && Math.random() < 0.18 + ctx.skill * 0.42) intent.action = 'block';
+  } else if (guardingBall && distance2D(actor.x, actor.y, mark.x, mark.y) < PLAYER_RADIUS * (2.1 + ctx.skill * 1.1) && actor.cooldown <= 0) {
+    // Lower-skill opponents reach in less frequently and from closer range.
+    if (Math.random() < (0.001 + ctx.skill * 0.0028) * (actor.profile.stats.defense / 7)) intent.action = 'steal';
   }
   return intent;
 }

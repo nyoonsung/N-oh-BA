@@ -10,6 +10,10 @@ import {
 } from './physics';
 import { playSfx } from './audio';
 import { localizePlayerName } from './localization';
+import {
+  blockFlightChance, blockFlightReach, blockGatherChance, blockGatherReach, blockReachHeightBonus,
+  stealAttemptChance, stealAttemptCooldown, stealAttemptReach, stealFailureStun
+} from './defense';
 import { SHOT_AUTO_RELEASE, getShotMeterPosition, getShotTiming, timingBonus, type ShotTiming } from './shot-meter';
 
 export interface GameInput {
@@ -66,7 +70,7 @@ const EMPTY_INPUT: GameInput = {
   shootHeld: false, shootReleased: false, switchPressed: false
 };
 
-const CPU_SKILL = 0.62;
+const CPU_SKILL = 0.38;
 const TEAMMATE_SKILL = 0.7;
 
 export class GameEngine {
@@ -100,7 +104,6 @@ export class GameEngine {
   /** When true the CPU also drives the user's team (attract mode / testing). */
   demoMode = false;
   private cpuSkill = CPU_SKILL;
-  private leagueDifficultyMode = false;
   lastScoreTeam: TeamId | null = null;
   private deadTimer = 0;
   private deadNext: { team: TeamId; hoopX: number | null } | null = null;
@@ -116,12 +119,11 @@ export class GameEngine {
   private dribbleSoundPhase = 0;
   private lastShotKind: 'jumper' | 'three' | 'layup' | 'dunk' = 'jumper';
 
-  start(userRoster: PlayerProfile[], opponentRoster: PlayerProfile[], cpuSkill = CPU_SKILL, leagueDifficultyMode = false): void {
+  start(userRoster: PlayerProfile[], opponentRoster: PlayerProfile[], cpuSkill = CPU_SKILL): void {
     if (userRoster.length !== 3 || opponentRoster.length !== 3) {
       throw new Error('A 3v3 game requires exactly three players on each team.');
     }
-    this.cpuSkill = Math.max(0.15, Math.min(1, Number.isFinite(cpuSkill) ? cpuSkill : CPU_SKILL));
-    this.leagueDifficultyMode = leagueDifficultyMode;
+    this.cpuSkill = Math.max(0.08, Math.min(1, Number.isFinite(cpuSkill) ? cpuSkill : CPU_SKILL));
     this.actors = [];
     this.score = [0, 0];
     this.quarter = 1;
@@ -262,9 +264,8 @@ export class GameEngine {
       if (frozen) { moveX = 0; moveY = 0; turbo = false; }
       if (actor.shot?.kind === 'dunk') this.driveDunk(actor, dt);
       else {
-        const movementMultiplier = this.leagueDifficultyMode && actor.team === 1
-          ? 0.88 + this.cpuSkill * 0.12
-          : 1;
+        // Opponent movement scales with its selected AI skill in every mode.
+        const movementMultiplier = actor.team === 1 ? 0.80 + this.cpuSkill * 0.20 : 1;
         moveActor(actor, moveX, moveY, dt, turbo, this.onFireTeam === actor.team, movementMultiplier);
       }
     }
@@ -487,8 +488,8 @@ export class GameEngine {
     if (kind === 'dunk') chanceBase = clamp(0.88 + dunkRating * 0.01 - Math.max(0, 45 - nearestFoe) * 0.0035, 0.7, 0.97);
     if (kind === 'layup') chanceBase = clamp(est.chance + 0.06, 0.3, 0.9);
     chanceBase += (actor.stamina - 60) * 0.0012 + (fire ? 0.08 : 0);
-    // League opponents at lower levels make noticeably fewer successful attempts.
-    if (this.leagueDifficultyMode && actor.team === 1) chanceBase -= (1 - this.cpuSkill) * 0.13;
+    // CPU finishing is less reliable at lower skill levels in practice and league alike.
+    if (actor.team === 1) chanceBase -= (1 - this.cpuSkill) * 0.16;
 
     actor.shot = {
       kind, elapsed: 0, manual: manual && kind === 'jumper',
@@ -671,11 +672,12 @@ export class GameEngine {
 
   private jumpToBlock(actor: Actor): void {
     if (actor.z > 0 || actor.cooldown > 0) return;
+    const userControlled = !this.demoMode && actor.team === 0 && actor.id === this.controlledId;
     actor.z = 0.01;
-    actor.vz = 360 + actor.profile.stats.defense * 10;
+    actor.vz = (userControlled ? 390 : 360) + actor.profile.stats.defense * 10;
     actor.action = 'block';
     actor.actionTimer = 0.5;
-    actor.cooldown = 0.75;
+    actor.cooldown = userControlled ? 0.65 : 0.75;
   }
 
   private checkBlocks(): void {
@@ -684,11 +686,13 @@ export class GameEngine {
       if (def.z < 12 || def.action !== 'block') continue;
       // Block a shooter still gathering / rising with the ball.
       const shooter = this.actors.find((a) => a.team !== def.team && a.hasBall && a.shot);
-      const reachTop = def.z + 88 + def.profile.appearance.heightScale * 10;
+      const userControlled = !this.demoMode && def.team === 0 && def.id === this.controlledId;
+      const reachTop = def.z + 88 + def.profile.appearance.heightScale * 10 + blockReachHeightBonus(userControlled);
       if (shooter && shooter.shot) {
         const d = distance2D(def.x, def.y, shooter.x, shooter.y);
-        if (d < 30 && def.z > 18 && reachTop > ball.z - 4) {
-          const chance = 0.08 + def.profile.stats.defense * 0.026 + (def.profile.appearance.heightScale - shooter.profile.appearance.heightScale) * 0.7 - (shooter.shot.kind === 'dunk' ? 0.1 : 0);
+        if (d < blockGatherReach(userControlled) && def.z > 18 && reachTop > ball.z - 4) {
+          const heightDifference = def.profile.appearance.heightScale - shooter.profile.appearance.heightScale;
+          const chance = blockGatherChance(def.profile.stats.defense, heightDifference, shooter.shot.kind === 'dunk', userControlled);
           def.action = 'jump';
           if (Math.random() < chance) {
             this.blockShot(def, shooter);
@@ -700,11 +704,11 @@ export class GameEngine {
         }
       }
       // Block a ball that just left the hands.
-      if (ball.mode === 'shot' && ball.age < 0.3 && ball.shotTeam !== def.team && !ball.isDunk) {
+      if (ball.mode === 'shot' && ball.age < (userControlled ? 0.42 : 0.3) && ball.shotTeam !== def.team && !ball.isDunk) {
         const d = distance2D(def.x, def.y, ball.x, ball.y);
-        if (d < 28 && ball.z < reachTop && ball.z > def.z + 40) {
+        if (d < blockFlightReach(userControlled) && ball.z < reachTop && ball.z > def.z + 40) {
           def.action = 'jump';
-          if (Math.random() < 0.2 + def.profile.stats.defense * 0.025) this.blockShot(def, null);
+          if (Math.random() < blockFlightChance(def.profile.stats.defense, userControlled)) this.blockShot(def, null);
           return;
         }
       }
@@ -751,17 +755,22 @@ export class GameEngine {
       return;
     }
     if (actor.hasBall) return;
-    // Steal attempt (reach-in).
+    // Steal attempt (reach-in). Only spend the action when an opponent actually has the ball.
     const carrier = this.actors.find((c) => c.hasBall && c.team !== actor.team && !c.shot);
-    actor.cooldown = 0.6;
+    if (!carrier) return;
+    const userControlled = !this.demoMode && actor.team === 0 && actor.id === this.controlledId;
+    const d = distance2D(actor.x, actor.y, carrier.x, carrier.y);
+    const reach = stealAttemptReach(userControlled);
+    if (d > reach) {
+      actor.cooldown = userControlled ? 0.12 : 0.6;
+      return;
+    }
+    actor.cooldown = stealAttemptCooldown(userControlled);
     actor.action = 'pass';
     actor.actionTimer = 0.18;
-    if (!carrier) return;
-    const d = distance2D(actor.x, actor.y, carrier.x, carrier.y);
-    if (d > 46) return;
     const ballSide = distance2D(actor.x, actor.y, ball.x, ball.y) < d + 4;
-    const fire = this.onFireTeam === actor.team ? 2 : 0;
-    const chance = 0.06 + Math.min(10, actor.profile.stats.defense + fire) * 0.022 - carrier.profile.stats.speed * 0.008 + (ballSide ? 0.08 : -0.06);
+    const fire = this.onFireTeam === actor.team;
+    const chance = stealAttemptChance(actor.profile.stats.defense, carrier.profile.stats.speed, ballSide, fire, userControlled, d);
     if (Math.random() < chance) {
       releaseOwner(ball, this.actors);
       const ux = (actor.x - carrier.x) / Math.max(1, d);
@@ -771,7 +780,7 @@ export class GameEngine {
       ball.lastTouchTeam = actor.team;
       ball.shotTeam = null;
       this.lastShotTeam = null;
-      carrier.stunned = 0.35;
+      carrier.stunned = userControlled ? 0.28 : 0.35;
       actor.box.steals += 1;
       this.stats.steals += 1;
       this.popText(actor, 'STEAL!', '#ffe36e');
@@ -779,7 +788,7 @@ export class GameEngine {
       playSfx('steal', 1.1);
       this.emit(ball.x, ball.y, 30, '#ffe36e', 8, 150);
     } else {
-      actor.stunned = 0.28;
+      actor.stunned = stealFailureStun(userControlled);
     }
   }
 

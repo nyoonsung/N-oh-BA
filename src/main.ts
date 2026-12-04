@@ -624,7 +624,7 @@ function launchMatch(
   for (const player of userRoster) prewarmPlayerSprites(player, 0);
   for (const player of opponentRoster) prewarmPlayerSprites(player, 1);
   game = new GameEngine();
-  game.start(userRoster, opponentRoster, cpuSkill, mode === 'league');
+  game.start(userRoster, opponentRoster, cpuSkill);
   if (!new URLSearchParams(location.search).has('demo')) beginMatch();
   if (new URLSearchParams(location.search).has('demo')) game.demoMode = true;
   (window as unknown as { __nohba?: GameEngine }).__nohba = game;
@@ -657,7 +657,7 @@ function launchMatch(
 function startMatch(): void {
   if (selectedPlayers.length !== 3) return;
   cpuPlayers = cpuPlayers.length === 3 ? cpuPlayers : makeCpuRoster();
-  launchMatch(selectedPlayers, cpuPlayers, 0.62, 'practice');
+  launchMatch(selectedPlayers, cpuPlayers, 0.38, 'practice');
 }
 
 function startLeagueMatch(): void {
