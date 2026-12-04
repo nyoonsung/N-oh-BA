@@ -4,7 +4,7 @@ const [playersPath, economyPath] = process.argv.slice(2);
 if (!playersPath || !economyPath) throw new Error('Compiled players.js and economy.js paths are required.');
 
 const { PLAYERS, PLAYERS_BY_POSITION, ALL_PLAYERS, STARTER_PLAYERS } = require(playersPath);
-const { poolSize, RARITY_ODDS } = require(economyPath);
+const { poolSize, rarityOf, RARITY_ODDS } = require(economyPath);
 const positions = ['PG', 'SG', 'SF', 'PF', 'C'];
 
 assert.equal(PLAYERS.length, 350, 'The draw pool must contain exactly 350 players.');
@@ -47,8 +47,24 @@ for (const [position, names] of Object.entries(featured)) {
 }
 
 assert.equal(RARITY_ODDS.reduce((sum, [, odds]) => sum + odds, 0), 1, 'Draw odds must still add up to 100%.');
-const tierSizes = ['common', 'rare', 'legend'].map((tier) => poolSize(tier));
+const tierSizes = ['common', 'rare', 'epic', 'legend'].map((tier) => poolSize(tier));
 assert.ok(tierSizes.every((size) => size > 0), 'Every draw rarity must have players.');
 assert.equal(tierSizes.reduce((sum, size) => sum + size, 0), 350, 'Rarity pools must include every draw player exactly once.');
 
-console.log('Player roster tests passed: 350 players, 70 per position, stable existing IDs, unique names, valid profiles, and draw pools.');
+const tierFor = (name) => {
+  const player = PLAYERS.find((entry) => entry.name === name);
+  assert.ok(player, 'Missing rarity test player: ' + name);
+  return rarityOf(player);
+};
+assert.equal(tierFor('S. Curry'), 'legend', 'Stephen Curry must be legend.');
+assert.equal(tierFor('D. Curry'), 'rare', 'Dell Curry must be rare.');
+assert.equal(tierFor('B. James'), 'common', 'Bronny James must be common based on his current career résumé.');
+assert.equal(tierFor('A. Ginobili'), 'legend', 'Manu Ginobili must be legend.');
+assert.equal(tierFor('M. Ginobili'), 'legend', 'Duplicate Manu Ginobili roster entry must share legend rarity.');
+
+assert.equal(poolSize('common'), 76, 'Common player pool count changed; review the tier table.');
+assert.equal(poolSize('rare'), 89, 'Rare player pool count changed; review the tier table.');
+assert.equal(poolSize('epic'), 119, 'Epic player pool count changed; review the tier table.');
+assert.equal(poolSize('legend'), 66, 'Legend player pool count changed; review the tier table.');
+
+console.log('Player roster and rarity tests passed: 350 players, 70 per position, four career tiers, unique names, stable IDs, valid profiles, and reviewed headline players.');
