@@ -6,6 +6,8 @@ import {
 } from './pixel-color';
 import type { ShotMechanics, ShotStyle } from './shooting';
 import { getShotMechanics, SHOT_SPRITE_FRAMES } from './shooting';
+import type { DunkStyle } from './dunking';
+import { DUNK_SPRITE_FRAMES } from './dunking';
 
 /**
  * Procedural pixel-sprite generator.
@@ -30,7 +32,7 @@ export const ANCHOR_Y = 77;
 
 export const POSE_FRAMES: Record<SpritePose, number> = {
   idle: 2, run: 4, dribble: 4, dribbleIdle: 2, hold: 1, shoot: SHOT_SPRITE_FRAMES, shootRelease: 1,
-  dunk: 1, jump: 1, block: 1, pass: 1, defend: 2
+  dunk: DUNK_SPRITE_FRAMES, jump: 1, block: 1, pass: 1, defend: 2
 };
 
 type Vec = { x: number; y: number };
@@ -412,6 +414,72 @@ const SHOT_FORMS: Record<ShotStyle, ShotForm> = {
   }
 };
 
+interface DunkPoseKey {
+  ball: ArmPose;
+  off: ArmPose;
+  legA: LegPose;
+  legB: LegPose;
+  frontA: FrontLeg;
+  frontB: FrontLeg;
+  torsoDrop: number;
+  lean: number;
+}
+
+type DunkForm = [DunkPoseKey, DunkPoseKey, DunkPoseKey, DunkPoseKey];
+const dk = (
+  ball: ArmPose, off: ArmPose,
+  legA: LegPose, legB: LegPose,
+  torsoDrop: number, lean: number,
+  frontA: FrontLeg = { lift: 3, spread: 1 },
+  frontB: FrontLeg = { lift: 2, spread: 1 }
+): DunkPoseKey => ({ ball, off, legA, legB, frontA, frontB, torsoDrop, lean });
+
+/** Four motion keys are eased across eight frames for each signature finish. */
+const DUNK_FORMS: Record<DunkStyle, DunkForm> = {
+  'one-hand': [
+    dk({ upper: 18, fore: 35 }, { upper: 24, fore: 62 }, { thigh: 34, calf: -12 }, { thigh: -24, calf: -44 }, 2, 0),
+    dk({ upper: 82, fore: 112 }, { upper: 8, fore: 96 }, { thigh: 48, calf: -26 }, { thigh: -36, calf: -66 }, 1, 0),
+    dk({ upper: 158, fore: 174 }, { upper: 12, fore: 84 }, { thigh: 58, calf: -38 }, { thigh: -28, calf: -76 }, 0, 0),
+    dk({ upper: 176, fore: 184 }, { upper: 8, fore: 78 }, { thigh: 40, calf: -22 }, { thigh: -18, calf: -52 }, 0, 0)
+  ],
+  'two-hand': [
+    dk({ upper: 22, fore: 46 }, { upper: 18, fore: 42 }, { thigh: 30, calf: -10 }, { thigh: -24, calf: -42 }, 2, 0),
+    dk({ upper: 88, fore: 122 }, { upper: 82, fore: 118 }, { thigh: 52, calf: -30 }, { thigh: -35, calf: -68 }, 1, 0),
+    dk({ upper: 174, fore: 184 }, { upper: 168, fore: 180 }, { thigh: 60, calf: -42 }, { thigh: -32, calf: -76 }, 0, 0),
+    dk({ upper: 178, fore: 188 }, { upper: 174, fore: 184 }, { thigh: 42, calf: -22 }, { thigh: -20, calf: -48 }, 0, 0)
+  ],
+  tomahawk: [
+    dk({ upper: 62, fore: -48 }, { upper: 24, fore: 70 }, { thigh: 28, calf: -4 }, { thigh: -24, calf: -40 }, 1, 0),
+    dk({ upper: 118, fore: 28 }, { upper: 8, fore: 98 }, { thigh: 54, calf: -32 }, { thigh: -38, calf: -70 }, 0, -1),
+    dk({ upper: 172, fore: 154 }, { upper: 12, fore: 84 }, { thigh: 62, calf: -40 }, { thigh: -30, calf: -78 }, 0, -1),
+    dk({ upper: 180, fore: 188 }, { upper: 8, fore: 78 }, { thigh: 42, calf: -20 }, { thigh: -18, calf: -46 }, 0, 0)
+  ],
+  windmill: [
+    dk({ upper: -42, fore: 12 }, { upper: 30, fore: 82 }, { thigh: 25, calf: -6 }, { thigh: -28, calf: -42 }, 2, 1),
+    dk({ upper: 38, fore: 62 }, { upper: 58, fore: 120 }, { thigh: 48, calf: -28 }, { thigh: -40, calf: -72 }, 1, 1),
+    dk({ upper: 122, fore: 146 }, { upper: 30, fore: 92 }, { thigh: 62, calf: -42 }, { thigh: -34, calf: -78 }, 0, 0),
+    dk({ upper: 178, fore: 184 }, { upper: 8, fore: 80 }, { thigh: 42, calf: -22 }, { thigh: -18, calf: -48 }, 0, 0)
+  ],
+  cradle: [
+    dk({ upper: 30, fore: 136 }, { upper: 52, fore: 118 }, { thigh: 36, calf: -18 }, { thigh: -22, calf: -42 }, 2, 0),
+    dk({ upper: 72, fore: 158 }, { upper: 22, fore: 96 }, { thigh: 68, calf: -50 }, { thigh: -32, calf: -72 }, 1, 0),
+    dk({ upper: 154, fore: 178 }, { upper: 18, fore: 82 }, { thigh: 74, calf: -54 }, { thigh: -26, calf: -78 }, 0, 0),
+    dk({ upper: 178, fore: 186 }, { upper: 14, fore: 78 }, { thigh: 46, calf: -24 }, { thigh: -16, calf: -46 }, 0, 0)
+  ],
+  reverse: [
+    dk({ upper: 26, fore: 72 }, { upper: 54, fore: 132 }, { thigh: 38, calf: -22 }, { thigh: -18, calf: -34 }, 2, -1),
+    dk({ upper: 92, fore: 136 }, { upper: 18, fore: 40 }, { thigh: 62, calf: -48 }, { thigh: -32, calf: -70 }, 1, -3),
+    dk({ upper: 164, fore: 180 }, { upper: 28, fore: 28 }, { thigh: 72, calf: -54 }, { thigh: -24, calf: -76 }, 0, -4),
+    dk({ upper: 178, fore: 184 }, { upper: 44, fore: 32 }, { thigh: 42, calf: -18 }, { thigh: -14, calf: -42 }, 0, -2)
+  ],
+  'double-clutch': [
+    dk({ upper: 34, fore: 94 }, { upper: 28, fore: 76 }, { thigh: 28, calf: -10 }, { thigh: -24, calf: -38 }, 2, 0),
+    dk({ upper: 152, fore: 178 }, { upper: 18, fore: 104 }, { thigh: 56, calf: -36 }, { thigh: -36, calf: -68 }, 0, 0),
+    dk({ upper: 82, fore: 142 }, { upper: 12, fore: 86 }, { thigh: 72, calf: -54 }, { thigh: -28, calf: -78 }, 1, 1),
+    dk({ upper: 178, fore: 186 }, { upper: 10, fore: 80 }, { thigh: 46, calf: -24 }, { thigh: -16, calf: -46 }, 0, 0)
+  ]
+};
+
 function smoothStep(t: number): number {
   const v = Math.max(0, Math.min(1, t));
   return v * v * (3 - 2 * v);
@@ -427,7 +495,7 @@ function lerpArm(a: ArmPose, b: ArmPose, t: number): ArmPose {
   return { upper: lerpAngle(a.upper, b.upper, t), fore: lerpAngle(a.fore, b.fore, t) };
 }
 
-function poseSpec(view: SpriteView, pose: SpritePose, frame: number, mechanics?: ShotMechanics): PoseSpec {
+function poseSpec(view: SpriteView, pose: SpritePose, frame: number, mechanics?: ShotMechanics, dunkStyle?: DunkStyle | null): PoseSpec {
   const s = rest();
   const side = view === 'side';
   const shotStyle = mechanics?.style ?? 'one-motion';
@@ -565,12 +633,33 @@ function poseSpec(view: SpriteView, pose: SpritePose, frame: number, mechanics?:
           break;
       }
       break;
-    case 'dunk':
-      s.legA = { thigh: 64, calf: -18 }; s.legB = { thigh: -22, calf: -70 };
-      s.frontA = { lift: 5, spread: 1 }; s.frontB = { lift: 2, spread: 1 };
-      if (side) { s.armA = { upper: 168, fore: 176 }; s.armB = { upper: -58, fore: -30 }; }
-      else { s.armA = { upper: 64, fore: 40 }; s.armB = { upper: 172, fore: 180 }; }
+    case 'dunk': {
+      if (!dunkStyle) {
+        // Keep the original, restrained dunk for players at 7.5 dunk rating or lower.
+        s.legA = { thigh: 64, calf: -18 }; s.legB = { thigh: -22, calf: -70 };
+        s.frontA = { lift: 5, spread: 1 }; s.frontB = { lift: 2, spread: 1 };
+        if (side) { s.armA = { upper: 168, fore: 176 }; s.armB = { upper: -58, fore: -30 }; }
+        else { s.armA = { upper: 64, fore: 40 }; s.armB = { upper: 172, fore: 180 }; }
+        break;
+      }
+      const form = DUNK_FORMS[dunkStyle];
+      const progress = Math.max(0, Math.min(1, frame / (POSE_FRAMES.dunk - 1)));
+      const scaled = progress * (form.length - 1);
+      const segment = Math.min(form.length - 2, Math.floor(scaled));
+      const t = smoothStep(scaled - segment);
+      const from = form[segment], to = form[segment + 1];
+      const ball = lerpArm(from.ball, to.ball, t);
+      const off = lerpArm(from.off, to.off, t);
+      if (side) { s.armA = ball; s.armB = off; }
+      else { s.armB = ball; s.armA = off; }
+      s.legA = { thigh: lerp(from.legA.thigh, to.legA.thigh, t), calf: lerp(from.legA.calf, to.legA.calf, t) };
+      s.legB = { thigh: lerp(from.legB.thigh, to.legB.thigh, t), calf: lerp(from.legB.calf, to.legB.calf, t) };
+      s.frontA = { lift: lerp(from.frontA.lift, to.frontA.lift, t), spread: lerp(from.frontA.spread, to.frontA.spread, t) };
+      s.frontB = { lift: lerp(from.frontB.lift, to.frontB.lift, t), spread: lerp(from.frontB.spread, to.frontB.spread, t) };
+      s.torsoDrop = lerp(from.torsoDrop, to.torsoDrop, t);
+      s.lean = lerp(from.lean, to.lean, t);
       break;
+    }
     case 'jump':
     case 'block':
       s.legA = { thigh: 22, calf: -16 }; s.legB = { thigh: -8, calf: -36 };
@@ -685,14 +774,15 @@ export function buildPlayerSprite(
   view: SpriteView,
   pose: SpritePose,
   frame: number,
-  shotStyle?: ShotStyle
+  shotStyle?: ShotStyle,
+  dunkStyle?: DunkStyle | null
 ): HTMLCanvasElement {
   const app = player.appearance;
   const team = TEAM_COLORS[teamIndex];
   const side = view === 'side';
   const back = view === 'back';
   const mechanics = pose === 'shoot' || pose === 'shootRelease' ? getShotMechanics(player) : undefined;
-  const spec = poseSpec(view, pose, frame, mechanics);
+  const spec = poseSpec(view, pose, frame, mechanics, dunkStyle);
 
   const skin = SKIN_RAMPS[app.skinTone];
   const hair = hairRamp(app.hairColor, app.hairAccentColor);
@@ -1311,16 +1401,17 @@ export function buildBallSprite(frame: number): HTMLCanvasElement {
 
 const playerCache = new Map<string, HTMLCanvasElement>();
 const shotHandOffsetCache = new Map<string, SpriteHandOffset>();
+const dunkHandOffsetCache = new Map<string, SpriteHandOffset>();
 const ballCache: HTMLCanvasElement[] = [];
 
-export function getPlayerSprite(player: PlayerProfile, team: TeamId, view: SpriteView, pose: SpritePose, frame: number, shotStyle?: ShotStyle): HTMLCanvasElement {
+export function getPlayerSprite(player: PlayerProfile, team: TeamId, view: SpriteView, pose: SpritePose, frame: number, shotStyle?: ShotStyle, dunkStyle?: DunkStyle | null): HTMLCanvasElement {
   const frames = POSE_FRAMES[pose];
   const f = ((Math.floor(frame) % frames) + frames) % frames;
-  const styleKey = pose === 'shoot' || pose === 'shootRelease' ? (shotStyle ?? 'one-motion') : '';
+  const styleKey = pose === 'shoot' || pose === 'shootRelease' ? (shotStyle ?? 'one-motion') : pose === 'dunk' ? (dunkStyle ?? 'classic') : '';
   const key = player.id + '|' + team + '|' + view + '|' + pose + '|' + f + '|' + styleKey;
   let sprite = playerCache.get(key);
   if (!sprite) {
-    sprite = buildPlayerSprite(player, team, view, pose, f, shotStyle);
+    sprite = buildPlayerSprite(player, team, view, pose, f, shotStyle, dunkStyle);
     playerCache.set(key, sprite);
   }
   return sprite;
@@ -1365,7 +1456,8 @@ export function prewarmPlayerSprites(player: PlayerProfile, team: TeamId): void 
   for (const view of ['front', 'back', 'side'] as SpriteView[]) {
     for (const pose of Object.keys(POSE_FRAMES) as SpritePose[]) {
       const style = pose === 'shoot' || pose === 'shootRelease' ? shotStyle : undefined;
-      for (let f = 0; f < POSE_FRAMES[pose]; f += 1) getPlayerSprite(player, team, view, pose, f, style);
+      const frames = pose === 'dunk' ? 1 : POSE_FRAMES[pose];
+      for (let f = 0; f < frames; f += 1) getPlayerSprite(player, team, view, pose, f, style);
     }
   }
 }
