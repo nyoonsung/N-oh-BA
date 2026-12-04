@@ -13,6 +13,14 @@ export const RARITY_LABEL: Record<Rarity, string> = {
   starter: '기본', common: '일반', rare: '레어', epic: '에픽', legend: '전설'
 };
 
+/** Gold paid when a non-starter player is sold from the collection. */
+export const SELL_PRICE: Record<DrawRarity, number> = {
+  common: 50,
+  rare: 100,
+  epic: 200,
+  legend: 400
+};
+
 /** Tier odds are applied first; the player is then selected evenly inside that tier. */
 export const RARITY_ODDS: Array<[DrawRarity, number]> = [
   ['common', 0.50],
