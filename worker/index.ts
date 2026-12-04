@@ -1,0 +1,304 @@
+import { DurableObject } from 'cloudflare:workers';
+import { DRAW_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, rollDraw, type MatchOutcome } from '../src/economy';
+
+/**
+ * N-OH-BA server: serves the built game and a small JSON API for accounts.
+ * All account data lives in one SQLite-backed Durable Object ("Directory"),
+ * so the deployment needs no separately created database.
+ */
+
+interface Env {
+  ASSETS: Fetcher;
+  DIRECTORY: DurableObjectNamespace<Directory>;
+}
+
+const SESSION_DAYS = 30;
+const PBKDF2_ITERATIONS = 100_000;
+/** A real match (two 2-minute halves plus dead balls) can't finish faster than this. */
+const MIN_MATCH_SECONDS = 180;
+const MAX_LOGIN_FAILURES = 5;
+const LOCKOUT_MS = 60_000;
+
+class HttpError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+const json = (data: Record<string, unknown>, status = 200): Response =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
+  });
+
+const toHex = (bytes: ArrayBuffer | Uint8Array): string =>
+  [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+function randomHex(length: number): string {
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  return toHex(bytes);
+}
+
+async function hashPassword(password: string, salt: string): Promise<string> {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: PBKDF2_ITERATIONS },
+    key,
+    256
+  );
+  return toHex(bits);
+}
+
+/** Constant-time comparison of two hex strings. */
+function sameHash(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+type SaveRow = {
+  gold: number;
+  owned: string;
+  lineup: string;
+  draws: number;
+};
+
+interface PublicSave {
+  gold: number;
+  owned: string[];
+  lineup: string[];
+  draws: number;
+}
+
+export class Directory extends DurableObject<Env> {
+  private sql: SqlStorage;
+  private failures = new Map<string, { count: number; until: number }>();
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT NOT NULL UNIQUE,
+        nickname TEXT NOT NULL,
+        salt TEXT NOT NULL,
+        hash TEXT NOT NULL,
+        created INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS sessions (
+        token TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        expires INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS saves (
+        user_id INTEGER PRIMARY KEY,
+        gold INTEGER NOT NULL DEFAULT 0,
+        owned TEXT NOT NULL,
+        lineup TEXT NOT NULL,
+        draws INTEGER NOT NULL DEFAULT 0,
+        wins INTEGER NOT NULL DEFAULT 0,
+        losses INTEGER NOT NULL DEFAULT 0,
+        ties INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE IF NOT EXISTS tickets (
+        ticket TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        started INTEGER NOT NULL
+      );
+    `);
+  }
+
+  // ---------------------------------------------------------------- helpers
+
+  private profileOf(userId: number): { username: string; nickname: string } {
+    const row = this.sql.exec<{ username: string; nickname: string }>('SELECT username, nickname FROM users WHERE id = ?', userId).toArray()[0];
+    if (!row) throw new HttpError(401, '계정을 찾을 수 없습니다. 다시 로그인해 주세요.');
+    return row;
+  }
+
+  private saveOf(userId: number): PublicSave {
+    const row = this.sql.exec<SaveRow>('SELECT gold, owned, lineup, draws FROM saves WHERE user_id = ?', userId).toArray()[0];
+    if (!row) throw new HttpError(500, '저장 데이터를 찾을 수 없습니다.');
+    return { gold: row.gold, owned: JSON.parse(row.owned), lineup: JSON.parse(row.lineup), draws: row.draws };
+  }
+
+  private newSession(userId: number): string {
+    const token = randomHex(32);
+    const now = Date.now();
+    this.sql.exec('DELETE FROM sessions WHERE expires < ?', now);
+    this.sql.exec('INSERT INTO sessions (token, user_id, expires) VALUES (?, ?, ?)', token, userId, now + SESSION_DAYS * 86_400_000);
+    return token;
+  }
+
+  private session(userId: number, token: string): Record<string, unknown> {
+    return { token, profile: this.profileOf(userId), save: this.saveOf(userId) };
+  }
+
+  // ---------------------------------------------------------------- API
+
+  /** Single RPC entry point; errors come back as data so their status survives the RPC boundary. */
+  async api(action: string, token: string | null, body: Record<string, unknown>): Promise<{ status: number; data: Record<string, unknown> }> {
+    try {
+      let data: Record<string, unknown>;
+      switch (action) {
+        case 'register': data = await this.register(body.username, body.password, body.nickname); break;
+        case 'login': data = await this.login(body.username, body.password); break;
+        case 'logout': data = await this.logout(token); break;
+        case 'me': data = await this.me(token); break;
+        case 'lineup': data = await this.setLineup(token, body.lineup); break;
+        case 'draw': data = await this.draw(token); break;
+        case 'match/start': data = await this.startMatch(token); break;
+        case 'match/finish': data = await this.finishMatch(token, body.ticket, body.outcome); break;
+        default: throw new HttpError(404, '없는 API입니다.');
+      }
+      return { status: 200, data: { ok: true, ...data } };
+    } catch (error) {
+      if (error instanceof HttpError) return { status: error.status, data: { ok: false, error: error.message } };
+      console.error(error);
+      return { status: 500, data: { ok: false, error: '서버 오류가 발생했습니다.' } };
+    }
+  }
+
+  private async register(usernameRaw: unknown, passwordRaw: unknown, nicknameRaw: unknown): Promise<Record<string, unknown>> {
+    const username = String(usernameRaw ?? '').trim().toLowerCase();
+    const password = String(passwordRaw ?? '');
+    const nickname = String(nicknameRaw ?? '').trim().replace(/\s+/g, ' ');
+    if (!/^[a-z0-9_]{3,16}$/.test(username)) throw new HttpError(400, '아이디는 영어 소문자·숫자·밑줄(_) 3~16자로 만들어 주세요.');
+    if (password.length < 4 || password.length > 64) throw new HttpError(400, '비밀번호는 4~64자로 만들어 주세요.');
+    if (nickname.length < 1 || nickname.length > 12) throw new HttpError(400, '닉네임은 1~12자로 정해 주세요.');
+    if (this.sql.exec('SELECT 1 FROM users WHERE username = ?', username).toArray().length) {
+      throw new HttpError(409, '이미 사용 중인 아이디입니다.');
+    }
+    const salt = randomHex(16);
+    const hash = await hashPassword(password, salt);
+    // Re-check after the await: another request may have taken the name meanwhile.
+    if (this.sql.exec('SELECT 1 FROM users WHERE username = ?', username).toArray().length) {
+      throw new HttpError(409, '이미 사용 중인 아이디입니다.');
+    }
+    const userId = this.sql.exec<{ id: number }>(
+      'INSERT INTO users (username, nickname, salt, hash, created) VALUES (?, ?, ?, ?, ?) RETURNING id',
+      username, nickname, salt, hash, Date.now()
+    ).one().id;
+    this.sql.exec('INSERT INTO saves (user_id, gold, owned, lineup) VALUES (?, 0, ?, ?)', userId, JSON.stringify(STARTER_IDS), JSON.stringify(STARTER_IDS));
+    return this.session(userId, this.newSession(userId));
+  }
+
+  private async login(usernameRaw: unknown, passwordRaw: unknown): Promise<Record<string, unknown>> {
+    const username = String(usernameRaw ?? '').trim().toLowerCase();
+    const password = String(passwordRaw ?? '');
+    const now = Date.now();
+    const failure = this.failures.get(username);
+    if (failure && failure.until > now) {
+      throw new HttpError(429, '로그인 시도가 너무 많습니다. 1분 뒤에 다시 시도해 주세요.');
+    }
+    const user = this.sql.exec<{ id: number; salt: string; hash: string }>('SELECT id, salt, hash FROM users WHERE username = ?', username).toArray()[0];
+    const hash = await hashPassword(password, user?.salt ?? 'no-such-user');
+    if (!user || !sameHash(hash, user.hash)) {
+      const count = (failure && failure.until > now - LOCKOUT_MS ? failure.count : 0) + 1;
+      this.failures.set(username, { count, until: count >= MAX_LOGIN_FAILURES ? now + LOCKOUT_MS : 0 });
+      throw new HttpError(401, '아이디 또는 비밀번호가 맞지 않습니다.');
+    }
+    this.failures.delete(username);
+    return this.session(user.id, this.newSession(user.id));
+  }
+
+  /** Resolves a bearer token to a user id, or throws 401. */
+  private auth(token: string | null): number {
+    if (!token) throw new HttpError(401, '로그인이 필요합니다.');
+    const row = this.sql.exec<{ user_id: number; expires: number }>('SELECT user_id, expires FROM sessions WHERE token = ?', token).toArray()[0];
+    if (!row || row.expires < Date.now()) throw new HttpError(401, '로그인이 만료되었습니다. 다시 로그인해 주세요.');
+    return row.user_id;
+  }
+
+  private async logout(token: string | null): Promise<Record<string, unknown>> {
+    if (token) this.sql.exec('DELETE FROM sessions WHERE token = ?', token);
+    return {};
+  }
+
+  private async me(token: string | null): Promise<Record<string, unknown>> {
+    const userId = this.auth(token);
+    return { profile: this.profileOf(userId), save: this.saveOf(userId) };
+  }
+
+  private async setLineup(token: string | null, lineupRaw: unknown): Promise<Record<string, unknown>> {
+    const userId = this.auth(token);
+    const save = this.saveOf(userId);
+    const lineup = Array.isArray(lineupRaw)
+      ? [...new Set(lineupRaw.filter((id): id is string => typeof id === 'string' && save.owned.includes(id)))].slice(0, 3)
+      : [];
+    this.sql.exec('UPDATE saves SET lineup = ? WHERE user_id = ?', JSON.stringify(lineup), userId);
+    return { save: { ...save, lineup } };
+  }
+
+  private async draw(token: string | null): Promise<Record<string, unknown>> {
+    const userId = this.auth(token);
+    const save = this.saveOf(userId);
+    if (save.gold < DRAW_COST) throw new HttpError(400, '골드가 부족합니다.');
+    const { player, rarity } = rollDraw();
+    const isNew = !save.owned.includes(player.id);
+    const refund = isNew ? 0 : DUPLICATE_REFUND;
+    if (isNew) save.owned.push(player.id);
+    save.gold = save.gold - DRAW_COST + refund;
+    save.draws += 1;
+    this.sql.exec('UPDATE saves SET gold = ?, owned = ?, draws = ? WHERE user_id = ?', save.gold, JSON.stringify(save.owned), save.draws, userId);
+    return { playerId: player.id, rarity, isNew, refund, save };
+  }
+
+  private async startMatch(token: string | null): Promise<Record<string, unknown>> {
+    const userId = this.auth(token);
+    const now = Date.now();
+    this.sql.exec('DELETE FROM tickets WHERE started < ?', now - 3 * 3_600_000);
+    // One open match per player: starting a new one cancels the previous ticket.
+    this.sql.exec('DELETE FROM tickets WHERE user_id = ?', userId);
+    const ticket = randomHex(16);
+    this.sql.exec('INSERT INTO tickets (ticket, user_id, started) VALUES (?, ?, ?)', ticket, userId, now);
+    return { ticket };
+  }
+
+  private async finishMatch(token: string | null, ticketRaw: unknown, outcomeRaw: unknown): Promise<Record<string, unknown>> {
+    const userId = this.auth(token);
+    const outcome = String(outcomeRaw) as MatchOutcome;
+    if (!(outcome in MATCH_REWARD)) throw new HttpError(400, '잘못된 경기 결과입니다.');
+    const row = this.sql.exec<{ started: number }>('SELECT started FROM tickets WHERE ticket = ? AND user_id = ?', String(ticketRaw ?? ''), userId).toArray()[0];
+    if (!row) throw new HttpError(400, '이미 보상을 받았거나 유효하지 않은 경기입니다.');
+    this.sql.exec('DELETE FROM tickets WHERE ticket = ?', String(ticketRaw));
+    if (Date.now() - row.started < MIN_MATCH_SECONDS * 1000) throw new HttpError(400, '경기가 너무 빨리 끝나 보상을 줄 수 없습니다.');
+    const reward = MATCH_REWARD[outcome];
+    const column = outcome === 'win' ? 'wins' : outcome === 'loss' ? 'losses' : 'ties';
+    this.sql.exec(`UPDATE saves SET gold = gold + ?, ${column} = ${column} + 1 WHERE user_id = ?`, reward, userId);
+    return { reward, save: this.saveOf(userId) };
+  }
+}
+
+// -------------------------------------------------------------------- router
+
+async function readBody(request: Request): Promise<Record<string, unknown>> {
+  try {
+    const body = await request.json();
+    return body && typeof body === 'object' ? body as Record<string, unknown> : {};
+  } catch {
+    return {};
+  }
+}
+
+const POST_ACTIONS = new Set(['register', 'login', 'logout', 'lineup', 'draw', 'match/start', 'match/finish']);
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+    const action = url.pathname.slice('/api/'.length);
+    if (action === 'health') return json({ ok: true, service: 'n-oh-ba' });
+    const post = request.method === 'POST';
+    if (POST_ACTIONS.has(action) !== post && action !== 'me') return json({ ok: false, error: '없는 API입니다.' }, 404);
+    const auth = request.headers.get('Authorization');
+    const token = auth?.startsWith('Bearer ') ? auth.slice(7).trim() : null;
+    const body = post ? await readBody(request) : {};
+    const directory = env.DIRECTORY.get(env.DIRECTORY.idFromName('global'));
+    const { status, data } = await directory.api(action, token, body);
+    return json(data, status);
+  }
+} satisfies ExportedHandler<Env>;

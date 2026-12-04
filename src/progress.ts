@@ -1,100 +1,73 @@
 import { PLAYERS, STARTER_PLAYERS, findPlayer, type PlayerProfile } from './players';
+import {
+  DRAW_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, rollDraw,
+  type DrawRarity, type MatchOutcome
+} from './economy';
+import { apiRequest, isLoggedIn } from './account';
 
-/** Gold rewards for finishing a match. */
-export const MATCH_REWARD = { win: 100, draw: 60, loss: 40 } as const;
-/** Cost of one player draw. */
-export const DRAW_COST = 100;
-/** Gold given back when a draw lands on a player already owned. */
-export const DUPLICATE_REFUND = 30;
+export {
+  DRAW_COST, DUPLICATE_REFUND, MATCH_REWARD, RARITY_LABEL, RARITY_ODDS, poolSize, rarityOf, type Rarity
+} from './economy';
 
-export type Rarity = 'starter' | 'common' | 'rare' | 'legend';
-
-export const RARITY_LABEL: Record<Rarity, string> = {
-  starter: '기본',
-  common: '일반',
-  rare: '레어',
-  legend: '전설'
-};
-
-/** Chance of each tier per draw; a player is then picked evenly inside the tier. */
-export const RARITY_ODDS: Array<[Exclude<Rarity, 'starter'>, number]> = [
-  ['common', 0.7],
-  ['rare', 0.25],
-  ['legend', 0.05]
-];
-
-const statTotal = (player: PlayerProfile): number =>
-  player.stats.speed + player.stats.threePoint + player.stats.dunk + player.stats.defense;
-
-const STARTER_IDS = new Set(STARTER_PLAYERS.map((player) => player.id));
-
-/** Tier by total rating: 34+ legend (12 players), 32–33 rare (34), the rest common (54). */
-export function rarityOf(player: PlayerProfile): Rarity {
-  if (STARTER_IDS.has(player.id)) return 'starter';
-  const total = statTotal(player);
-  if (total >= 34) return 'legend';
-  if (total >= 32) return 'rare';
-  return 'common';
-}
-
-const POOL: Record<Exclude<Rarity, 'starter'>, PlayerProfile[]> = {
-  common: PLAYERS.filter((player) => rarityOf(player) === 'common'),
-  rare: PLAYERS.filter((player) => rarityOf(player) === 'rare'),
-  legend: PLAYERS.filter((player) => rarityOf(player) === 'legend')
-};
-
-export function poolSize(rarity: Exclude<Rarity, 'starter'>): number {
-  return POOL[rarity].length;
-}
-
-// ---------------------------------------------------------------------------
-// Save data (kept in this browser's localStorage)
-
-const STORAGE_KEY = 'nohba-progress-v1';
-
-interface SaveData {
+/**
+ * Gold, owned players and the lineup. A guest keeps them in this browser's
+ * localStorage; a logged-in player's copy lives on the server and every change
+ * goes through the API (the server does the draws and pays the rewards).
+ */
+export interface SaveData {
   gold: number;
   owned: string[];
   draws: number;
   lineup: string[];
 }
 
+const STORAGE_KEY = 'nohba-progress-v1';
+
 function defaultSave(): SaveData {
-  const starters = STARTER_PLAYERS.map((player) => player.id);
-  return { gold: 0, owned: starters, draws: 0, lineup: starters };
+  return { gold: 0, owned: [...STARTER_IDS], draws: 0, lineup: [...STARTER_IDS] };
 }
 
-function readSave(): SaveData {
+/** Cleans up data coming from storage or the network. */
+export function normalizeSave(parsed: Partial<SaveData> | null | undefined): SaveData {
+  if (!parsed) return defaultSave();
+  const owned = Array.isArray(parsed.owned)
+    ? parsed.owned.filter((id): id is string => typeof id === 'string' && !!findPlayer(id))
+    : [];
+  for (const id of [...STARTER_IDS].reverse()) if (!owned.includes(id)) owned.unshift(id);
+  const lineup = Array.isArray(parsed.lineup)
+    ? [...new Set(parsed.lineup.filter((id): id is string => typeof id === 'string' && owned.includes(id)))].slice(0, 3)
+    : [];
+  return {
+    gold: Number.isFinite(parsed.gold) ? Math.max(0, Math.floor(parsed.gold as number)) : 0,
+    owned: [...new Set(owned)],
+    draws: Number.isFinite(parsed.draws) ? Math.max(0, Math.floor(parsed.draws as number)) : 0,
+    lineup
+  };
+}
+
+function readLocalSave(): SaveData {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return defaultSave();
-    const parsed = JSON.parse(raw) as Partial<SaveData>;
-    const owned = Array.isArray(parsed.owned)
-      ? parsed.owned.filter((id): id is string => typeof id === 'string' && !!findPlayer(id))
-      : [];
-    for (const starter of STARTER_PLAYERS) if (!owned.includes(starter.id)) owned.unshift(starter.id);
-    const lineup = Array.isArray(parsed.lineup)
-      ? [...new Set(parsed.lineup.filter((id): id is string => typeof id === 'string' && owned.includes(id)))].slice(0, 3)
-      : [];
-    return {
-      lineup,
-      gold: Number.isFinite(parsed.gold) ? Math.max(0, Math.floor(parsed.gold as number)) : 0,
-      owned: [...new Set(owned)],
-      draws: Number.isFinite(parsed.draws) ? Math.max(0, Math.floor(parsed.draws as number)) : 0
-    };
+    return raw ? normalizeSave(JSON.parse(raw) as Partial<SaveData>) : defaultSave();
   } catch {
     return defaultSave();
   }
 }
 
-const save = readSave();
+let save = readLocalSave();
 
 function writeSave(): void {
+  if (isLoggedIn()) return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
   } catch {
-    // Storage can be unavailable (private browsing quota); progress then lasts for this visit.
+    // Storage can be unavailable (private browsing); progress then lasts for this visit.
   }
+}
+
+/** Switches to an account's save (after login) or back to the guest save (null). */
+export function useAccountSave(accountSave: SaveData | null): void {
+  save = accountSave ? normalizeSave(accountSave) : readLocalSave();
 }
 
 export function getGold(): number {
@@ -127,37 +100,30 @@ export function saveLineup(players: PlayerProfile[]): void {
   const ids = players.map((player) => player.id).slice(0, 3);
   if (ids.join() === save.lineup.join()) return;
   save.lineup = ids;
-  writeSave();
-}
-
-export function awardMatchGold(outcome: 'win' | 'draw' | 'loss'): number {
-  const amount = MATCH_REWARD[outcome];
-  save.gold += amount;
-  writeSave();
-  return amount;
-}
-
-export interface DrawResult {
-  player: PlayerProfile;
-  rarity: Exclude<Rarity, 'starter'>;
-  isNew: boolean;
-  refund: number;
+  if (isLoggedIn()) void apiRequest('/api/lineup', { lineup: ids }).catch(() => undefined);
+  else writeSave();
 }
 
 export function canDraw(): boolean {
   return save.gold >= DRAW_COST;
 }
 
-export function drawPlayer(random: () => number = Math.random): DrawResult | null {
+export interface DrawResult {
+  player: PlayerProfile;
+  rarity: DrawRarity;
+  isNew: boolean;
+  refund: number;
+}
+
+export async function drawPlayer(): Promise<DrawResult | null> {
   if (!canDraw()) return null;
-  let roll = random();
-  let rarity: Exclude<Rarity, 'starter'> = 'common';
-  for (const [tier, chance] of RARITY_ODDS) {
-    if (roll < chance) { rarity = tier; break; }
-    roll -= chance;
+  if (isLoggedIn()) {
+    const data = await apiRequest<{ playerId: string; rarity: DrawRarity; isNew: boolean; refund: number; save: SaveData }>('/api/draw', {});
+    save = normalizeSave(data.save);
+    const player = findPlayer(data.playerId);
+    return player ? { player, rarity: data.rarity, isNew: data.isNew, refund: data.refund } : null;
   }
-  const pool = POOL[rarity];
-  const player = pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))];
+  const { player, rarity } = rollDraw();
   const isNew = !save.owned.includes(player.id);
   save.gold -= DRAW_COST;
   save.draws += 1;
@@ -169,4 +135,29 @@ export function drawPlayer(random: () => number = Math.random): DrawResult | nul
   }
   writeSave();
   return { player, rarity, isNew, refund };
+}
+
+let matchTicket: Promise<string | null> | null = null;
+
+/** Logged-in players get a server ticket at kick-off; the reward is claimed with it. */
+export function beginMatch(): void {
+  matchTicket = isLoggedIn()
+    ? apiRequest<{ ticket: string }>('/api/match/start', {}).then((data) => data.ticket).catch(() => null)
+    : null;
+}
+
+/** Pays the match reward. Resolves to the gold actually added (0 if the server refused). */
+export async function awardMatchGold(outcome: MatchOutcome): Promise<number> {
+  if (isLoggedIn()) {
+    const ticket = matchTicket ? await matchTicket : null;
+    matchTicket = null;
+    if (!ticket) return 0;
+    const data = await apiRequest<{ reward: number; save: SaveData }>('/api/match/finish', { ticket, outcome });
+    save = normalizeSave(data.save);
+    return data.reward;
+  }
+  const amount = MATCH_REWARD[outcome];
+  save.gold += amount;
+  writeSave();
+  return amount;
 }

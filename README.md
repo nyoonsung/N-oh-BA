@@ -96,6 +96,20 @@ For a local change followed by a GitHub push:
 
 The Pages workflow starts automatically after the push. The first deployment requires the repository Pages source to be set to **GitHub Actions** once in Settings → Pages. The workflow cannot create a Pages site until that repository-level setting has been enabled.
 
+## Cloudflare Workers deployment (accounts)
+
+Logging in, account saves (gold, owned players, lineup), server-side draws and match rewards run on Cloudflare Workers. worker/index.ts serves the built game and the /api routes; all account data lives in one SQLite-backed Durable Object, so no database has to be created by hand.
+
+Workers & Pages → Create → Import a repository → nyoonsung/N-oh-BA, then:
+
+- Project name: n-oh-ba (must match "name" in wrangler.jsonc)
+- Build command: npm run build:cf
+- Deploy command: npx wrangler deploy
+
+Every push to main redeploys. Local test: npm run dev:cf (http://localhost:8787).
+
+Guests can still play without an account (progress stays in the browser). GitHub Pages has no server, so it keeps serving the guest-only game. Passwords are stored as salted PBKDF2-SHA256 hashes.
+
 ## Cloudflare Pages deployment
 
 The same repository can also be deployed on Cloudflare Pages (Workers & Pages → Create → Pages → Connect to Git):
