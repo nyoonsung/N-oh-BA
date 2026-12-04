@@ -1154,3 +1154,32 @@ html.immersive body {
   font: 900 12px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
   letter-spacing: 0;
 }
+
+/* ===================================================================
+   Accounts
+   =================================================================== */
+.topbar-right { display: flex; align-items: center; gap: 16px; }
+.account-box { display: flex; align-items: center; gap: 8px; }
+.account-box[hidden] { display: none; }
+.account-name {
+  max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: #f3e8ca; font: 800 12px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+.account-card { text-align: left; }
+.account-card .result-label { text-align: center; }
+.account-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 12px 0 14px; }
+.account-tabs .tab { min-height: 40px; font: 900 12px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+.account-field { display: grid; gap: 5px; margin-bottom: 10px; color: #c3cde0; font: 800 11px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+.account-field[hidden] { display: none; }
+.account-field input {
+  width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; color: #fff4d8; background: #0b1a2b;
+  border: 1px solid #3d5a76; border-radius: 0;
+  font: 700 16px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; /* 16px stops iOS zoom-on-focus */
+}
+.account-field input:focus { outline: 2px solid #e7c879; outline-offset: 0; }
+.account-note { margin: 4px 0 0; color: #8da9be; font: 10px/1.5 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+.account-error { min-height: 16px; margin: 6px 0 0; color: #ff8c83; font: 800 11px/1.4 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+.roster-tip.error { color: #ff8c83; }
+@media (max-width: 680px) {
+  .topbar-right .topbar-tag { display: none; }
+}

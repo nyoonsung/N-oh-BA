@@ -11,6 +11,8 @@ import { prewarmPlayerSprites, trimPlayerSpriteCache } from './pixel-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
 import { renderGame, setControlHintMode } from './renderer';
 import { unlockAudio } from './audio';
+import { ApiError, getProfile, hasStoredToken, isLoggedIn, login, logout, register, restoreSession, serverAvailable } from './account';
+import { beginMatch, useAccountSave, type SaveData } from './progress';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('앱을 표시할 #app 요소를 찾을 수 없습니다.');
@@ -22,7 +24,13 @@ app.innerHTML = `
         <div class="brand-mark">NB</div>
         <div><h1>N-OH-BA</h1><p>풀코트 아케이드 · 3대3</p></div>
       </div>
-      <div class="topbar-tag">픽셀 농구<br>2026 · 코트를 누벼라</div>
+      <div class="topbar-right">
+        <div class="topbar-tag">픽셀 농구<br>2026 · 코트를 누벼라</div>
+        <div class="account-box" id="account-box" hidden>
+          <span class="account-name" id="account-name">게스트</span>
+          <button class="hud-btn" id="account-btn" type="button">로그인</button>
+        </div>
+      </div>
     </header>
 
     <section id="lobby-screen" class="screen active">
@@ -161,6 +169,31 @@ app.innerHTML = `
     </section>
 
     <div class="footer-note">N-OH-BA • 2.5D 픽셀 코트 • 버저가 울릴 때까지</div>
+
+    <div id="account-overlay" class="draw-overlay" hidden>
+      <form class="draw-card account-card" id="account-form" novalidate>
+        <div class="result-label">ACCOUNT / 계정</div>
+        <div class="account-tabs" role="tablist">
+          <button class="tab active" type="button" data-account-mode="login">로그인</button>
+          <button class="tab" type="button" data-account-mode="register">회원가입</button>
+        </div>
+        <label class="account-field"><span>아이디</span>
+          <input id="account-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="16" required />
+        </label>
+        <label class="account-field"><span>비밀번호</span>
+          <input id="account-password" name="password" type="password" autocomplete="current-password" maxlength="64" required />
+        </label>
+        <label class="account-field" id="account-nickname-field" hidden><span>닉네임 (순위표에 표시)</span>
+          <input id="account-nickname" name="nickname" maxlength="12" />
+        </label>
+        <p class="account-note" id="account-note">로그인하면 골드와 선수가 계정에 저장되어 어느 기기에서든 이어서 할 수 있어요.</p>
+        <p class="account-error" id="account-error" role="alert"></p>
+        <div class="result-actions">
+          <button class="arcade-btn" id="account-submit" type="submit">로그인</button>
+          <button class="arcade-btn secondary" id="account-cancel" type="button">닫기</button>
+        </div>
+      </form>
+    </div>
 
     <div id="draw-overlay" class="draw-overlay" hidden>
       <div class="draw-card" role="dialog" aria-modal="true" aria-labelledby="draw-name">
@@ -519,6 +552,7 @@ function startMatch(): void {
   for (const player of cpuPlayers) prewarmPlayerSprites(player, 1);
   game = new GameEngine();
   game.start(selectedPlayers, cpuPlayers);
+  if (!new URLSearchParams(location.search).has('demo')) beginMatch();
   if (new URLSearchParams(location.search).has('demo')) game.demoMode = true;
   (window as unknown as { __nohba?: GameEngine }).__nohba = game;
   lobbyScreen.classList.remove('active');
@@ -559,13 +593,23 @@ function renderResult(result: MatchResult): void {
   releaseTouchInputs();
   const winnerText = result.winner === 'draw' ? '무승부' : result.winner === 0 ? '승리했습니다!' : '원정팀이 승리했습니다!';
   const demo = game?.demoMode ?? false;
-  const reward = demo ? 0 : awardMatchGold(result.winner === 'draw' ? 'draw' : result.winner === 0 ? 'win' : 'loss');
   const rewardHtml = demo ? '' : `
-      <div class="reward-box">
+      <div class="reward-box" id="reward-box">
         <b class="coin" aria-hidden="true"></b>
-        <strong>+${reward} 골드</strong>
-        <span>보유 ${getGold().toLocaleString('ko-KR')}G${canDraw() ? ' · 선수 뽑기 가능!' : ' · 뽑기까지 ' + (DRAW_COST - getGold()) + 'G'}</span>
+        <strong>골드 지급 중…</strong>
       </div>`;
+  if (!demo) {
+    const outcome = result.winner === 'draw' ? 'draw' : result.winner === 0 ? 'win' : 'loss';
+    void awardMatchGold(outcome).then((reward) => {
+      const box = document.querySelector<HTMLDivElement>('#reward-box');
+      if (!box) return;
+      box.innerHTML = `<b class="coin" aria-hidden="true"></b><strong>+${reward} 골드</strong>
+        <span>보유 ${getGold().toLocaleString('ko-KR')}G${canDraw() ? ' · 선수 뽑기 가능!' : ' · 뽑기까지 ' + (DRAW_COST - getGold()) + 'G'}</span>`;
+    }).catch((error: unknown) => {
+      const box = document.querySelector<HTMLDivElement>('#reward-box');
+      if (box) box.innerHTML = `<strong>골드를 받지 못했어요</strong><span>${escapeText(error instanceof Error ? error.message : '')}</span>`;
+    });
+  }
   const rows = result.players.map((player) => `
     <tr class="${player.team === 0 ? 'user-team' : 'cpu-team'}">
       <td>${formatTeam(player.team)} · #${player.number} ${escapeText(localizePlayerName(player.name))}</td>
@@ -657,14 +701,23 @@ function showDraw(result: DrawResult): void {
   revealTimer = window.setTimeout(revealCard, rarity === 'legend' ? 1100 : 700);
 }
 
-function doDraw(): void {
-  const result = drawPlayer();
-  if (!result) {
+let drawing = false;
+async function doDraw(): Promise<void> {
+  if (drawing) return;
+  drawing = true;
+  drawButton.disabled = true;
+  drawAgainButton.disabled = true;
+  try {
+    const result = await drawPlayer();
     syncEconomy();
-    return;
+    if (result) showDraw(result);
+  } catch (error) {
+    syncEconomy();
+    rosterTip.textContent = error instanceof Error ? error.message : '뽑기에 실패했습니다.';
+    rosterTip.classList.add('error');
+  } finally {
+    drawing = false;
   }
-  syncEconomy();
-  showDraw(result);
 }
 
 function closeDraw(): void {
@@ -681,12 +734,12 @@ function closeDraw(): void {
   drawButton.focus({ preventScroll: true });
 }
 
-drawButton.addEventListener('click', doDraw);
+drawButton.addEventListener('click', () => { void doDraw(); });
 drawAgainButton.addEventListener('click', () => {
   if (lastDraw?.isNew) {
     focusedPlayer = lastDraw.player;
   }
-  doDraw();
+  void doDraw();
 });
 drawCloseButton.addEventListener('click', closeDraw);
 drawReveal.addEventListener('click', () => {
@@ -1073,6 +1126,96 @@ function frame(timestamp: number): void {
   renderGame(context!, game);
   if (game.state === 'result' && game.result) renderResult(game.result);
 }
+
+// ---------------------------------------------------------------------------
+// Accounts
+
+const accountBox = document.querySelector<HTMLDivElement>('#account-box')!;
+const accountName = document.querySelector<HTMLSpanElement>('#account-name')!;
+const accountButton = document.querySelector<HTMLButtonElement>('#account-btn')!;
+const accountOverlay = document.querySelector<HTMLDivElement>('#account-overlay')!;
+const accountForm = document.querySelector<HTMLFormElement>('#account-form')!;
+const accountUsername = document.querySelector<HTMLInputElement>('#account-username')!;
+const accountPassword = document.querySelector<HTMLInputElement>('#account-password')!;
+const accountNickname = document.querySelector<HTMLInputElement>('#account-nickname')!;
+const accountNicknameField = document.querySelector<HTMLLabelElement>('#account-nickname-field')!;
+const accountError = document.querySelector<HTMLParagraphElement>('#account-error')!;
+const accountSubmit = document.querySelector<HTMLButtonElement>('#account-submit')!;
+let accountMode: 'login' | 'register' = 'login';
+
+function setAccountMode(mode: 'login' | 'register'): void {
+  accountMode = mode;
+  document.querySelectorAll<HTMLButtonElement>('[data-account-mode]').forEach((tab) => tab.classList.toggle('active', tab.dataset.accountMode === mode));
+  accountNicknameField.hidden = mode !== 'register';
+  accountPassword.autocomplete = mode === 'register' ? 'new-password' : 'current-password';
+  accountSubmit.textContent = mode === 'register' ? '가입하고 시작' : '로그인';
+  accountError.textContent = '';
+}
+
+function syncAccountUi(): void {
+  const profile = getProfile();
+  accountName.textContent = profile ? profile.nickname : '게스트';
+  accountName.title = profile ? '아이디: ' + profile.username : '로그인하지 않으면 이 기기에만 저장돼요';
+  accountButton.textContent = isLoggedIn() ? '로그아웃' : '로그인';
+}
+
+/** Re-reads the lobby after switching between the guest save and an account save. */
+function applySave(save: SaveData | null): void {
+  useAccountSave(save);
+  selectedPlayers = getSavedLineup();
+  focusedPlayer = selectedPlayers[0] ?? STARTER_PLAYERS[0];
+  cpuPlayers = [];
+  syncAccountUi();
+  renderRoster();
+  renderLobby();
+}
+
+function openAccount(): void {
+  setAccountMode('login');
+  accountOverlay.hidden = false;
+  accountUsername.focus({ preventScroll: true });
+}
+
+accountButton.addEventListener('click', () => {
+  if (!isLoggedIn()) { openAccount(); return; }
+  void logout().then(() => applySave(null));
+});
+document.querySelectorAll<HTMLButtonElement>('[data-account-mode]').forEach((tab) => {
+  tab.addEventListener('click', () => setAccountMode(tab.dataset.accountMode === 'register' ? 'register' : 'login'));
+});
+document.querySelector<HTMLButtonElement>('#account-cancel')!.addEventListener('click', () => { accountOverlay.hidden = true; });
+accountForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  accountError.textContent = '';
+  accountSubmit.disabled = true;
+  const username = accountUsername.value;
+  const password = accountPassword.value;
+  const request = accountMode === 'register'
+    ? register<SaveData>(username, password, accountNickname.value)
+    : login<SaveData>(username, password);
+  request.then((session) => {
+    accountOverlay.hidden = true;
+    accountPassword.value = '';
+    applySave(session.save);
+  }).catch((error: unknown) => {
+    accountError.textContent = error instanceof ApiError || error instanceof Error ? error.message : '로그인하지 못했습니다.';
+  }).finally(() => {
+    accountSubmit.disabled = false;
+  });
+});
+
+// The account features exist only where the N-OH-BA server runs (Cloudflare);
+// a static mirror such as GitHub Pages keeps the guest-only game.
+void serverAvailable().then(async (online) => {
+  if (!online) return;
+  accountBox.hidden = false;
+  syncAccountUi();
+  if (hasStoredToken()) {
+    const session = await restoreSession<SaveData>();
+    if (session) applySave(session.save);
+    else syncAccountUi();
+  }
+});
 
 setTouchMode(detectTouchDevice());
 updateControlHints();
