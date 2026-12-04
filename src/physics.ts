@@ -5,6 +5,7 @@ import {
 } from './constants';
 import type { PlayerProfile } from './players';
 import type { SpriteView } from './pixel-sprite';
+import { getShotMechanics, getShotPhase } from './shooting';
 
 export const STAMINA_TURBO_DRAIN_PER_SECOND = 20;
 export const STAMINA_MOVING_RECOVERY_PER_SECOND = 8;
@@ -160,11 +161,23 @@ export function updateHeldBall(ball: Ball, owner: Actor): void {
   const side = owner.view === 'side';
   const dir = side ? owner.facing : 1;
   if (owner.shot) {
-    const kind = owner.shot.kind;
-    const high = kind === 'dunk' || owner.shot.elapsed > owner.shot.releaseAt * 0.55;
-    ball.x = owner.x + dir * (high ? 6 : 5) * X_PER_PX * (side ? 1 : 0.2);
-    ball.y = owner.y + (owner.view === 'back' ? -2 : 2);
-    ball.z = owner.z + (high ? 66 : 42) * Z_PER_PX;
+    if (owner.shot.kind === 'dunk') {
+      ball.x = owner.x + dir * 6 * X_PER_PX * (side ? 1 : 0.2);
+      ball.y = owner.y + (owner.view === 'back' ? -2 : 2);
+      ball.z = owner.z + 66 * Z_PER_PX;
+    } else {
+      const mechanics = getShotMechanics(owner.profile);
+      const phase = getShotPhase(owner.shot.elapsed, owner.shot.releaseAt, mechanics);
+      const handHeight = phase === 'dip'
+        ? mechanics.gatherHeight
+        : phase === 'set' ? mechanics.setPointHeight : mechanics.releaseHeight;
+      const handForward = phase === 'dip'
+        ? mechanics.gatherForward
+        : phase === 'set' ? mechanics.setPointForward : mechanics.releaseForward;
+      ball.x = owner.x + dir * handForward * X_PER_PX * (side ? 1 : 0.2);
+      ball.y = owner.y + (owner.view === 'back' ? -2 : 2);
+      ball.z = owner.z + handHeight * Z_PER_PX;
+    }
   } else {
     const handX = (side ? 10 : 13) * X_PER_PX;
     const handZ = 21 * Z_PER_PX;
