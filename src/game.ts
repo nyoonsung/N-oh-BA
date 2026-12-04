@@ -5,7 +5,7 @@ import {
 import type { PlayerProfile } from './players';
 import { choosePassTarget, estimateShotChance, getAIIntent, goalXForTeam, passIsSafe } from './ai';
 import {
-  attachBall, createActor, createBall, launchShot, makeLooseBall, moveActor, passBall, releaseOwner,
+  attachBall, createActor, createBall, launchShot, makeLooseBall, moveActor, passBall, releaseOwner, solveArc,
   separateActors, stepBall, updateHeldBall, type Actor, type Ball, type BoxScore
 } from './physics';
 import { playSfx } from './audio';
@@ -104,6 +104,11 @@ export class GameEngine {
   /** When true the CPU also drives the user's team (attract mode / testing). */
   demoMode = false;
   private cpuSkill = CPU_SKILL;
+  trainingMode: 'shoot' | 'block' | 'steal' | null = null;
+  trainingStats = { shots: 0, makes: 0, blocks: 0, steals: 0, stealAttempts: 0, reps: 1, opponentMakes: 0 };
+  private trainingShotInFlight = false;
+  private trainingResetTimer = 0;
+  private trainingResetAction: 'return' | 'rep' | null = null;
   lastScoreTeam: TeamId | null = null;
   private deadTimer = 0;
   private deadNext: { team: TeamId; hoopX: number | null } | null = null;
@@ -158,6 +163,65 @@ export class GameEngine {
     this.startInbound(0, null, true);
   }
 
+  /** Starts a focused practice drill without match clocks, teammates or match rewards. */
+  startTraining(mode: 'shoot' | 'block' | 'steal', player: PlayerProfile, opponent?: PlayerProfile): void {
+    this.trainingMode = mode;
+    this.trainingStats = { shots: 0, makes: 0, blocks: 0, steals: 0, stealAttempts: 0, reps: 1, opponentMakes: 0 };
+    this.trainingShotInFlight = false;
+    this.trainingResetTimer = 0;
+    this.trainingResetAction = null;
+    this.cpuSkill = 0.52;
+    this.actors = [];
+    this.score = [0, 0];
+    this.quarter = 1;
+    this.timeLeft = 999999;
+    this.shotClock = 999999;
+    this.state = 'playing';
+    this.onFireTeam = null;
+    this.onFireTimer = 0;
+    this.fireStreak = [0, 0];
+    this.particles = [];
+    this.texts = [];
+    this.cameraShake = 0;
+    this.cameraZoomPulse = 0;
+    this.shotMeter = null;
+    this.hitStop = 0;
+    this.gameTime = 0;
+    this.pendingQuarterEnd = false;
+    this.assistLinks = {};
+    this.result = null;
+    this.deadTimer = 0;
+    this.deadNext = null;
+    this.inboundTimer = 0;
+    this.inboundWait = 0;
+    this.inboundPlan = null;
+    this.autoSwitchCooldown = 0;
+    this.lastShotTeam = null;
+    this.lastScoreTeam = null;
+
+    const playerX = mode === 'shoot' ? 500 : mode === 'block' ? 350 : 720;
+    const trainee = createActor(player, 0, 0, playerX, 300);
+    this.actors.push(trainee);
+    this.controlledId = trainee.id;
+
+    if (mode === 'shoot') {
+      this.possession = 0;
+      this.ball = createBall(trainee);
+      this.announcement = '슛 연습 시작! 자유롭게 움직이며 슛을 쏘세요.';
+    } else {
+      if (!opponent) throw new Error('수비 훈련에는 상대 선수가 필요합니다.');
+      const attacker = createActor(opponent, 1, 0, 950, 300);
+      this.actors.push(attacker);
+      this.possession = 1;
+      this.ball = createBall(attacker);
+      this.announcement = mode === 'block'
+        ? '블록 연습 시작! 돌파해 오는 상대의 슛을 막으세요.'
+        : '스틸 연습 시작! 상대에게 접근해 Z로 공을 빼앗으세요.';
+      attacker.aiTimer = 0;
+    }
+    this.announcementTimer = 2.4;
+  }
+
   get controlledActor(): Actor | undefined {
     return this.actors.find((actor) => actor.id === this.controlledId);
   }
@@ -205,7 +269,7 @@ export class GameEngine {
     const live = ball.mode === 'held' || ball.mode === 'pass' || ball.mode === 'shot' || ball.mode === 'loose';
 
     // ---------------- clocks ----------------
-    if (live && !this.pendingQuarterEnd) {
+    if (live && !this.pendingQuarterEnd && !this.trainingMode) {
       this.timeLeft = Math.max(0, this.timeLeft - dt);
       if (this.timeLeft <= 0) {
         this.pendingQuarterEnd = true;
@@ -331,10 +395,17 @@ export class GameEngine {
         else if (events.out) {
           this.announce('아웃 오브 바운드', 0.9);
           this.stats.outs += 1;
-          this.killBall((1 - ball.lastTouchTeam) as TeamId, null, 0.6);
+          if (this.trainingMode === 'shoot') this.scheduleTrainingReset('return', 0.2);
+          else if (this.trainingMode) this.scheduleTrainingReset('rep', 0.65);
+          else this.killBall((1 - ball.lastTouchTeam) as TeamId, null, 0.6);
         }
       }
     }
+
+    if (this.trainingMode && this.trainingShotInFlight && ball.mode === 'loose') {
+      this.scheduleTrainingReset(this.trainingMode === 'shoot' ? 'return' : 'rep', 0.85);
+    }
+    this.updateTrainingFlow(dt);
 
     if (this.deadTimer > 0) {
       this.deadTimer = Math.max(0, this.deadTimer - dt);
@@ -360,6 +431,108 @@ export class GameEngine {
 
   // ===================================================================
   // helpers
+
+  private scheduleTrainingReset(action: 'return' | 'rep', delay: number): void {
+    if (!this.trainingMode || this.trainingResetAction) return;
+    this.trainingResetAction = action;
+    this.trainingResetTimer = delay;
+  }
+
+  private updateTrainingFlow(dt: number): void {
+    if (!this.trainingMode || !this.trainingResetAction) return;
+    this.trainingResetTimer = Math.max(0, this.trainingResetTimer - dt);
+    if (this.trainingResetTimer > 0) return;
+    const action = this.trainingResetAction;
+    this.trainingResetAction = null;
+    if (action === 'return') this.returnTrainingBall();
+    else this.resetTrainingRep();
+  }
+
+  /** A missed or made practice shot returns on a short, catchable pass arc. */
+  private returnTrainingBall(): void {
+    const ball = this.ball;
+    const trainee = this.actors.find((actor) => actor.team === 0);
+    if (!ball || !trainee) return;
+    releaseOwner(ball, this.actors);
+    for (const actor of this.actors) {
+      actor.shot = null;
+      if (actor.action === 'shoot' || actor.action === 'dunk') actor.action = 'idle';
+    }
+    const sx = clamp(ball.x, 24, WORLD_WIDTH - 24);
+    const sy = clamp(ball.y, 24, WORLD_HEIGHT - 24);
+    const sz = Math.max(36, Math.min(140, ball.z));
+    const travel = clamp(distance2D(sx, sy, trainee.x, trainee.y) / 720, 0.22, 0.72);
+    const velocity = solveArc(sx, sy, sz, trainee.x, trainee.y, 28, travel);
+    ball.x = sx; ball.y = sy; ball.z = sz;
+    ball.vx = velocity.vx; ball.vy = velocity.vy; ball.vz = velocity.vz;
+    ball.mode = 'pass';
+    ball.ownerId = null;
+    ball.shooterId = null;
+    ball.passerId = null;
+    ball.targetId = trainee.id;
+    ball.targetX = trainee.x;
+    ball.targetY = trainee.y;
+    ball.shotTeam = null;
+    ball.isDunk = false;
+    ball.isAlleyOop = false;
+    ball.lastTouchTeam = 0;
+    ball.age = 0;
+    ball.rimHits = 0;
+    ball.scoredHoop = null;
+    ball.passTime = travel;
+    ball.homing = 5;
+    this.trainingShotInFlight = false;
+    this.possession = 0;
+    this.announce('공이 돌아옵니다!', 0.7);
+    playSfx('pass', 0.65);
+  }
+
+  /** Resets only the one-on-one defensive rep; cumulative training counts stay. */
+  private resetTrainingRep(): void {
+    if (!this.trainingMode || this.trainingMode === 'shoot' || !this.ball) return;
+    const trainee = this.actors.find((actor) => actor.team === 0);
+    const attacker = this.actors.find((actor) => actor.team === 1);
+    if (!trainee || !attacker) return;
+    const playerX = this.trainingMode === 'block' ? 350 : 720;
+    for (const actor of this.actors) {
+      actor.x = actor.team === 0 ? playerX : 950;
+      actor.y = 300;
+      actor.vx = 0; actor.vy = 0; actor.vz = 0; actor.z = 0;
+      actor.stamina = 100;
+      actor.hasBall = false;
+      actor.shot = null;
+      actor.action = 'idle'; actor.actionTimer = 0; actor.cooldown = 0;
+      actor.stunned = 0; actor.aiTimer = 0;
+      actor.aiTargetX = actor.x; actor.aiTargetY = actor.y;
+      actor.facing = actor.team === 0 ? 1 : -1;
+      actor.view = 'side';
+    }
+    attachBall(this.ball, attacker);
+    this.ball.lastTouchTeam = 1;
+    this.ball.shotTeam = null;
+    this.ball.shooterId = null;
+    this.ball.isDunk = false;
+    this.ball.isAlleyOop = false;
+    this.possession = 1;
+    this.controlledId = trainee.id;
+    this.inboundTimer = 0;
+    this.deadTimer = 0;
+    this.deadNext = null;
+    this.shotMeter = null;
+    this.lastShotTeam = null;
+    this.trainingShotInFlight = false;
+    this.trainingResetTimer = 0;
+    this.trainingStats.reps += 1;
+    this.announce(this.trainingMode === 'block' ? '다시 돌파합니다! 이번에는 블록에 도전하세요.' : '다시 공격합니다! 이번에는 스틸에 도전하세요.', 1.0);
+  }
+
+  private recordTrainingShot(actor: Actor): void {
+    if (!this.trainingMode) return;
+    if ((this.trainingMode === 'shoot' && actor.team === 0) || (this.trainingMode !== 'shoot' && actor.team === 1)) {
+      this.trainingStats.shots += 1;
+      this.trainingShotInFlight = true;
+    }
+  }
 
   private announce(text: string, time: number): void {
     this.announcement = text;
@@ -550,6 +723,7 @@ export class GameEngine {
   private finishDunk(actor: Actor): void {
     const ball = this.ball!;
     const plan = actor.shot!;
+    this.recordTrainingShot(actor);
     actor.shot = null;
     actor.action = 'dunk';
     actor.actionTimer = 0.35;
@@ -655,6 +829,7 @@ export class GameEngine {
       aimY += (dirY / dl * along + dirX / dl * lateral) * err;
     }
     launchShot(ball, actor, aimX, aimY, RIM_Z, plan.value, plan.kind === 'layup');
+    this.recordTrainingShot(actor);
     const bucket = plan.kind === 'layup' ? this.stats.layup : plan.value === 3 ? this.stats.three : this.stats.jumper;
     bucket[0] += 1;
     this.lastShotKind = plan.kind === 'layup' ? 'layup' : plan.value === 3 ? 'three' : 'jumper';
@@ -731,6 +906,10 @@ export class GameEngine {
     this.lastShotTeam = null;
     def.box.blocks += 1;
     this.stats.blocks += 1;
+    if (this.trainingMode === 'block' && def.team === 0) {
+      this.trainingStats.blocks += 1;
+      this.scheduleTrainingReset('rep', 0.82);
+    }
     this.announce('슛 블록!', 0.9);
     this.popText(def, 'BLOCK!', '#a8e6ff');
     this.cameraShake = 0.16;
@@ -759,6 +938,7 @@ export class GameEngine {
     const carrier = this.actors.find((c) => c.hasBall && c.team !== actor.team && !c.shot);
     if (!carrier) return;
     const userControlled = !this.demoMode && actor.team === 0 && actor.id === this.controlledId;
+    if (this.trainingMode === 'steal' && userControlled) this.trainingStats.stealAttempts += 1;
     const d = distance2D(actor.x, actor.y, carrier.x, carrier.y);
     const reach = stealAttemptReach(userControlled);
     if (d > reach) {
@@ -783,6 +963,10 @@ export class GameEngine {
       carrier.stunned = userControlled ? 0.28 : 0.35;
       actor.box.steals += 1;
       this.stats.steals += 1;
+      if (this.trainingMode === 'steal' && userControlled) {
+        this.trainingStats.steals += 1;
+        this.scheduleTrainingReset('rep', 0.8);
+      }
       this.popText(actor, 'STEAL!', '#ffe36e');
       this.announce('스틸!', 0.7);
       playSfx('steal', 1.1);
@@ -867,6 +1051,13 @@ export class GameEngine {
 
   private handleCatch(actor: Actor, previousMode: string): void {
     const ball = this.ball!;
+    if (this.trainingMode === 'shoot' && actor.team === 0) {
+      this.trainingShotInFlight = false;
+      if (this.trainingResetAction === 'return') {
+        this.trainingResetAction = null;
+        this.trainingResetTimer = 0;
+      }
+    }
     const previousTouchTeam = ball.lastTouchTeam;
     const passer = ball.passerId;
     const wasPassToTarget = previousMode === 'pass' && ball.targetId === actor.id;
@@ -964,6 +1155,20 @@ export class GameEngine {
     this.hitStop = Math.max(this.hitStop, ball.isDunk ? 0.08 : 0.03);
     this.emit(hoopX, 300, RIM_Z - 8, '#fff1b6', 16, 170);
     playSfx(ball.isDunk ? 'dunk' : value === 3 ? 'score' : 'swish', value === 3 ? 1.25 : 1);
+    if (this.trainingMode) {
+      if (this.trainingMode === 'shoot' && team === 0) this.trainingStats.makes += 1;
+      if (this.trainingMode !== 'shoot' && team === 1) this.trainingStats.opponentMakes += 1;
+      releaseOwner(ball, this.actors);
+      for (const actor of this.actors) {
+        actor.shot = null;
+        if (actor.action === 'shoot' || actor.action === 'dunk') actor.action = 'idle';
+      }
+      ball.mode = 'dead';
+      ball.vx = 0; ball.vy = 0; ball.vz = 0;
+      this.trainingShotInFlight = false;
+      this.scheduleTrainingReset(this.trainingMode === 'shoot' ? 'return' : 'rep', 0.72);
+      return;
+    }
     this.killBall((1 - team) as TeamId, hoopX, 0.95);
     ball.mode = 'dead';
   }

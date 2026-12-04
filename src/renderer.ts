@@ -644,6 +644,20 @@ export function setControlHintMode(mode: 'keyboard' | 'touch'): void {
 }
 
 function drawBottomBar(ctx: CanvasRenderingContext2D, game: GameEngine): void {
+  if (game.trainingMode === 'shoot') {
+    const hint = controlHintMode === 'touch'
+      ? '조이스틱 이동 · 슛 버튼을 누르고 초록칸에서 떼기 · 성공/실패 후 공 자동 반환'
+      : '방향키/WASD 이동 · SHIFT 질주 · X 누르고 초록칸에서 떼기 · 성공/실패 후 공 자동 반환';
+    hangulText(ctx, hint, VIEW_WIDTH / 2, VIEW_HEIGHT - 6, '#aebbd6', 8);
+    return;
+  }
+  if (game.trainingMode === 'block' || game.trainingMode === 'steal') {
+    const hint = game.trainingMode === 'block'
+      ? (controlHintMode === 'touch' ? '상대 돌파를 따라가며 블록 버튼으로 점프 · 반복 수비 훈련' : '이동으로 상대 앞을 막기 · X 점프 블록 · SHIFT 질주')
+      : (controlHintMode === 'touch' ? '상대에게 접근해 스틸 버튼 · 성공하면 상대가 다시 돌파' : '이동으로 상대에게 접근 · Z 스틸 · SHIFT 질주');
+    hangulText(ctx, hint, VIEW_WIDTH / 2, VIEW_HEIGHT - 6, '#aebbd6', 8);
+    return;
+  }
   const offense = game.possession === 0;
   const hints = controlHintMode === 'touch'
     ? offense

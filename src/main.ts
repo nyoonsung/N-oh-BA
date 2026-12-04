@@ -40,6 +40,7 @@ app.innerHTML = `
         <div class="mode-switch-buttons">
           <button class="mode-switch-btn active" id="practice-mode-btn" type="button"><b>연습 경기</b><small>AI와 자유롭게 플레이</small></button>
           <button class="mode-switch-btn" id="league-mode-btn" type="button"><b>리그 모드</b><small>NBA 30개 구단 · 시즌 도전</small></button>
+          <button class="mode-switch-btn" id="training-mode-btn" type="button"><b>연습장</b><small>슛 · 블록 · 스틸 기술 훈련</small></button>
         </div>
       </div>
       <div class="player-select-window">
@@ -162,6 +163,34 @@ app.innerHTML = `
       </div>
     </section>
 
+    <section id="training-screen" class="screen training-screen">
+      <div class="training-shell">
+        <header class="training-heading">
+          <div><p>TRAINING COURT / PLAYER DEVELOPMENT</p><h2>연습장</h2><span>보유 선수 중 한 명을 선택하고 원하는 기술을 반복 연습하세요.</span></div>
+          <button class="hud-btn" id="training-back-btn" type="button">연습 경기로</button>
+        </header>
+        <section class="training-panel">
+          <div class="training-panel-heading"><div><p>SELECT YOUR PLAYER</p><h3>훈련할 선수 선택</h3></div><span id="training-selected-label">선수 선택 대기</span></div>
+          <input class="training-player-search" id="training-player-search" type="search" maxlength="40" placeholder="선수 이름 또는 포지션 검색" autocomplete="off">
+          <div class="training-player-grid" id="training-player-grid"></div>
+        </section>
+        <section class="training-drill-section">
+          <div class="training-panel-heading"><div><p>CHOOSE YOUR DRILL</p><h3>훈련 종류 선택</h3></div><span>원하는 훈련을 누르면 바로 시작합니다.</span></div>
+          <div class="training-drill-grid">
+            <button class="training-drill-card shoot" type="button" data-training-mode="shoot">
+              <span class="training-drill-icon">01</span><strong>슛 연습</strong><small>코트 어디서든 자유롭게 슛을 쏘세요. 득점하거나 놓치면 공이 자동으로 돌아옵니다.</small><b>자유 슈팅 · 반복 연습</b>
+            </button>
+            <button class="training-drill-card block" type="button" data-training-mode="block">
+              <span class="training-drill-icon">02</span><strong>블록 연습</strong><small>상대 한 명이 계속 돌파해 옵니다. 수비 위치를 잡고 X로 점프해 슛을 막으세요.</small><b>1 대 1 수비 · 블록 타이밍</b>
+            </button>
+            <button class="training-drill-card steal" type="button" data-training-mode="steal">
+              <span class="training-drill-icon">03</span><strong>스틸 연습</strong><small>상대가 공을 몰고 돌파합니다. 가까이 붙어 Z로 공을 빼앗는 타이밍을 익히세요.</small><b>1 대 1 수비 · 스틸 타이밍</b>
+            </button>
+          </div>
+        </section>
+      </div>
+    </section>
+
     <section id="game-screen" class="screen game-screen">
       <div class="game-topline" id="game-topline">
         <div class="game-topline-text">
@@ -169,6 +198,7 @@ app.innerHTML = `
           <span>2쿼터 · 쿼터당 2분 · 공격 제한 시간 24초</span>
         </div>
         <div class="game-topline-actions">
+          <button class="hud-btn" id="training-exit-btn" type="button" hidden>연습장 나가기</button>
           <button class="hud-btn" id="fullscreen-btn" type="button" hidden>전체화면</button>
           <button class="hud-btn" id="pause-btn" type="button">일시정지</button>
         </div>
@@ -272,6 +302,13 @@ const lobbyScreen = document.querySelector<HTMLElement>('#lobby-screen')!;
 const leagueScreen = document.querySelector<HTMLElement>('#league-screen')!;
 const practiceModeButton = document.querySelector<HTMLButtonElement>('#practice-mode-btn')!;
 const leagueModeButton = document.querySelector<HTMLButtonElement>('#league-mode-btn')!;
+const trainingModeButton = document.querySelector<HTMLButtonElement>('#training-mode-btn')!;
+const trainingScreen = document.querySelector<HTMLElement>('#training-screen')!;
+const trainingBackButton = document.querySelector<HTMLButtonElement>('#training-back-btn')!;
+const trainingPlayerGrid = document.querySelector<HTMLDivElement>('#training-player-grid')!;
+const trainingPlayerSearch = document.querySelector<HTMLInputElement>('#training-player-search')!;
+const trainingSelectedLabel = document.querySelector<HTMLElement>('#training-selected-label')!;
+const trainingExitButton = document.querySelector<HTMLButtonElement>('#training-exit-btn')!;
 const leagueTeamSelect = document.querySelector<HTMLDivElement>('#league-team-select')!;
 const leagueTeamGrid = document.querySelector<HTMLDivElement>('#league-team-grid')!;
 const leagueDashboard = document.querySelector<HTMLDivElement>('#league-dashboard')!;
@@ -286,7 +323,9 @@ const leagueActionNote = document.querySelector<HTMLParagraphElement>('#league-a
 const leagueActionButton = document.querySelector<HTMLButtonElement>('#league-action-btn')!;
 let leagueCareer: LeagueCareer = getLeagueCareer();
 let leagueConferenceFilter: Conference = 'Eastern';
-let matchMode: 'practice' | 'league' = 'practice';
+let matchMode: 'practice' | 'league' | 'training' = 'practice';
+let currentTrainingMode: 'shoot' | 'block' | 'steal' = 'shoot';
+let trainingPlayer: PlayerProfile = getSavedLineup()[0] ?? STARTER_PLAYERS[0];
 let currentLeagueOpponentId: string | null = null;
 const gameScreen = document.querySelector<HTMLElement>('#game-screen')!;
 const rosterGrid = document.querySelector<HTMLDivElement>('#roster-grid')!;
@@ -681,6 +720,9 @@ function showLobby(): void {
   lobbyScreen.classList.add('active');
   practiceModeButton.classList.add('active');
   leagueModeButton.classList.remove('active');
+  trainingModeButton.classList.remove('active');
+  trainingScreen.classList.remove('active');
+  trainingExitButton.hidden = true;
   document.body.classList.remove('in-game');
   showResult = false;
   matchMode = 'practice';
@@ -698,14 +740,120 @@ function showLeagueScreen(): void {
   gameScreen.classList.remove('active', 'overlay-open');
   lobbyScreen.classList.remove('active');
   leagueScreen.classList.add('active');
+  trainingScreen.classList.remove('active');
   practiceModeButton.classList.remove('active');
   leagueModeButton.classList.add('active');
+  trainingModeButton.classList.remove('active');
+  trainingExitButton.hidden = true;
   document.body.classList.remove('in-game');
   showResult = false;
   game = null;
   clearInputs();
   renderLeagueScreen();
   layoutStage();
+}
+
+function showTrainingScreen(): void {
+  setPaused(false);
+  resultOverlay.hidden = true;
+  gameScreen.classList.remove('active', 'overlay-open');
+  lobbyScreen.classList.remove('active');
+  leagueScreen.classList.remove('active');
+  trainingScreen.classList.add('active');
+  practiceModeButton.classList.remove('active');
+  leagueModeButton.classList.remove('active');
+  trainingModeButton.classList.add('active');
+  trainingExitButton.hidden = true;
+  document.body.classList.remove('in-game');
+  showResult = false;
+  game = null;
+  clearInputs();
+  renderTrainingPlayers();
+  layoutStage();
+}
+
+function renderTrainingPlayers(): void {
+  const owned = getOwnedPlayers();
+  const query = trainingPlayerSearch.value.trim().toLocaleLowerCase();
+  const visible = query ? owned.filter((player) =>
+    player.name.toLocaleLowerCase().includes(query) ||
+    localizePlayerName(player.name).toLocaleLowerCase().includes(query) ||
+    player.position.toLocaleLowerCase() === query
+  ) : owned;
+  trainingSelectedLabel.textContent = '선택 선수: ' + localizePlayerName(trainingPlayer.name) + ' · ' + trainingPlayer.position;
+  releaseCanvases(trainingPlayerGrid);
+  trainingPlayerGrid.innerHTML = visible.map((player) => `
+    <button class="training-player-card ${player.id === trainingPlayer.id ? 'selected' : ''}" type="button" data-training-player="${escapeText(player.id)}" aria-pressed="${player.id === trainingPlayer.id}">
+      <canvas width="48" height="58" data-training-portrait="${escapeText(player.id)}"></canvas>
+      <span><strong>${escapeText(localizePlayerName(player.name))}</strong><small>${player.position} · #${player.number}</small></span>
+    </button>
+  `).join('') || '<p class="training-empty">검색 결과가 없습니다.</p>';
+  trainingPlayerGrid.querySelectorAll<HTMLCanvasElement>('canvas[data-training-portrait]').forEach((canvas) => {
+    const player = findPlayer(canvas.dataset.trainingPortrait ?? '');
+    if (player) drawMiniPlayer(canvas, player, 0);
+  });
+}
+
+function startTrainingMatch(mode: 'shoot' | 'block' | 'steal'): void {
+  if (!getOwnedPlayers().some((player) => player.id === trainingPlayer.id)) {
+    trainingPlayer = getOwnedPlayers()[0] ?? STARTER_PLAYERS[0];
+  }
+  void unlockAudio();
+  matchMode = 'training';
+  currentTrainingMode = mode;
+  currentLeagueOpponentId = null;
+  const opponentPool = PLAYERS.filter((player) => player.id !== trainingPlayer.id);
+  const opponent = mode === 'shoot' ? undefined : opponentPool[Math.floor(Math.random() * opponentPool.length)];
+  trimPlayerSpriteCache([
+    { player: trainingPlayer, team: 0 as const },
+    ...(opponent ? [{ player: opponent, team: 1 as const }] : [])
+  ]);
+  prewarmPlayerSprites(trainingPlayer, 0);
+  if (opponent) prewarmPlayerSprites(opponent, 1);
+  game = new GameEngine();
+  game.startTraining(mode, trainingPlayer, opponent);
+  (window as unknown as { __nohba?: GameEngine }).__nohba = game;
+  lobbyScreen.classList.remove('active');
+  leagueScreen.classList.remove('active');
+  trainingScreen.classList.remove('active');
+  gameScreen.classList.add('active');
+  document.body.classList.add('in-game');
+  trainingExitButton.hidden = false;
+  resultOverlay.hidden = true;
+  gameScreen.classList.remove('overlay-open');
+  showResult = false;
+  setPaused(false);
+  clearInputs();
+  lastFrame = 0;
+  accumulator = 0;
+  lastLabelMode = '';
+  const titles = {
+    shoot: ['슛 연습 / TRAINING COURT', '방향키 이동 · X 누르고 초록칸에서 떼기 · 성공/실패 후 공 자동 반환'],
+    block: ['블록 연습 / DEFENSE DRILL', '상대 돌파를 따라가며 X로 점프 블록 · 수비 위치와 타이밍을 연습하세요'],
+    steal: ['스틸 연습 / DEFENSE DRILL', '상대에게 접근해 Z로 스틸 · 성공할 때마다 상대가 다시 돌파합니다']
+  } as const;
+  const title = gameTopline.querySelector('h2');
+  const subtitle = gameTopline.querySelector('span');
+  if (title) title.textContent = titles[mode][0];
+  if (subtitle) subtitle.textContent = titles[mode][1];
+  document.querySelector<HTMLButtonElement>('#quit-btn')!.textContent = '연습장 나가기';
+  document.querySelector<HTMLHeadingElement>('.pause-card .result-winner')!.textContent = '훈련을 잠시 멈췄습니다';
+  layoutStage();
+}
+
+function syncTrainingHud(): void {
+  if (!game || matchMode !== 'training') return;
+  const subtitle = gameTopline.querySelector('span');
+  if (!subtitle) return;
+  const stats = game.trainingStats;
+  const prefix = currentTrainingMode === 'shoot'
+    ? '성공 ' + stats.makes + ' / ' + stats.shots + '회'
+    : currentTrainingMode === 'block'
+      ? '블록 성공 ' + stats.blocks + '회 · 공격 ' + stats.reps + '회 · 허용 ' + stats.opponentMakes
+      : '스틸 성공 ' + stats.steals + '회 · 시도 ' + stats.stealAttempts + '회';
+  const instructions = currentTrainingMode === 'shoot' ? '슛 연습 중' : currentTrainingMode === 'block' ? 'X 점프 블록' : 'Z 스틸';
+  const nextText = prefix + ' · ' + instructions;
+  if (subtitle.textContent !== nextText) subtitle.textContent = nextText;
 }
 
 function renderLeagueScreen(): void {
@@ -880,6 +1028,23 @@ function startOrContinueLeague(): void {
 
 practiceModeButton.addEventListener('click', showLobby);
 leagueModeButton.addEventListener('click', showLeagueScreen);
+trainingModeButton.addEventListener('click', showTrainingScreen);
+trainingBackButton.addEventListener('click', showLobby);
+trainingPlayerSearch.addEventListener('input', renderTrainingPlayers);
+trainingPlayerGrid.addEventListener('click', (event) => {
+  const button = (event.target as Element).closest<HTMLButtonElement>('[data-training-player]');
+  const player = button?.dataset.trainingPlayer ? findPlayer(button.dataset.trainingPlayer) : undefined;
+  if (!player || !getOwnedPlayers().some((owned) => owned.id === player.id)) return;
+  trainingPlayer = player;
+  renderTrainingPlayers();
+});
+trainingScreen.querySelectorAll<HTMLButtonElement>('[data-training-mode]').forEach((button) => {
+  button.addEventListener('click', () => {
+    const mode = button.dataset.trainingMode;
+    if (mode === 'shoot' || mode === 'block' || mode === 'steal') startTrainingMatch(mode);
+  });
+});
+trainingExitButton.addEventListener('click', showTrainingScreen);
 document.querySelector<HTMLButtonElement>('#league-back-btn')!.addEventListener('click', showLobby);
 document.querySelector<HTMLButtonElement>('#league-east-btn')!.addEventListener('click', () => {
   leagueConferenceFilter = 'Eastern';
@@ -1119,8 +1284,12 @@ function setPaused(value: boolean): void {
 
 pauseButton.addEventListener('click', () => setPaused(!paused));
 document.querySelector<HTMLButtonElement>('#resume-btn')!.addEventListener('click', () => setPaused(false));
-document.querySelector<HTMLButtonElement>('#restart-btn')!.addEventListener('click', () => matchMode === 'league' ? startLeagueMatch() : startMatch());
-document.querySelector<HTMLButtonElement>('#quit-btn')!.addEventListener('click', () => matchMode === 'league' ? showLeagueScreen() : showLobby());
+document.querySelector<HTMLButtonElement>('#restart-btn')!.addEventListener('click', () =>
+  matchMode === 'league' ? startLeagueMatch() : matchMode === 'training' ? startTrainingMatch(currentTrainingMode) : startMatch()
+);
+document.querySelector<HTMLButtonElement>('#quit-btn')!.addEventListener('click', () =>
+  matchMode === 'league' ? showLeagueScreen() : matchMode === 'training' ? showTrainingScreen() : showLobby()
+);
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
@@ -1462,6 +1631,7 @@ function frame(timestamp: number): void {
     released.clear();
   }
   syncTouchLabels();
+  syncTrainingHud();
   renderGame(context!, game);
   if (game.state === 'result' && game.result) renderResult(game.result);
 }
