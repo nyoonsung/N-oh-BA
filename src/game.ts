@@ -607,7 +607,16 @@ export class GameEngine {
       const d = distance2D(foe.x, foe.y, actor.x, actor.y);
       if (d < 70 && foe.z > 8) chance -= (70 - d) * 0.004;
     }
-    if (timing === 'perfect' && plan.manual) chance = Math.max(chance, 0.86);
+    if (timing === 'perfect' && plan.manual) {
+      if (plan.value === 3) {
+        // Great shooters keep a higher perfect-release floor; weaker shooters
+        // still benefit from perfect timing without sharing the same fixed floor.
+        const threePointSkill = Math.min(10, actor.profile.stats.threePoint + (this.onFireTeam === actor.team ? 2 : 0));
+        chance = Math.max(chance, 0.58 + threePointSkill * 0.033);
+      } else {
+        chance = Math.max(chance, 0.86);
+      }
+    }
     // Three-pointers are intentionally harder than close and mid-range shots.
     // Apply this after timing bonuses (including the manual perfect-release floor).
     if (plan.value === 3) chance *= 0.70;
