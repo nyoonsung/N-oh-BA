@@ -500,15 +500,15 @@ export class Directory extends DurableObject<Env> {
     const userId = this.auth(token);
     const now = Date.now();
     const rows = this.sql.exec<{
-      username: string; nickname: string; owned: string; lineup: string; last_seen: number;
+      user_id: number; username: string; nickname: string; owned: string; lineup: string; last_seen: number;
     }>(
-      "SELECT u.username, u.nickname, COALESCE(s.owned, '[]') AS owned, " +
+      "SELECT u.id AS user_id, u.username, u.nickname, COALESCE(s.owned, '[]') AS owned, " +
       "COALESCE(s.lineup, '[]') AS lineup, MAX(ss.last_seen) AS last_seen " +
       'FROM users u JOIN saves s ON s.user_id = u.id ' +
       'JOIN sessions ss ON ss.user_id = u.id AND ss.expires > ? ' +
-      'WHERE u.id != ? GROUP BY u.id ' +
-      'HAVING MAX(ss.last_seen) >= ? ORDER BY MAX(ss.last_seen) DESC LIMIT 100',
-      now, userId, now - 90_000
+      'GROUP BY u.id HAVING MAX(ss.last_seen) >= ? ' +
+      'ORDER BY MAX(ss.last_seen) DESC LIMIT 100',
+      now, now - 90_000
     ).toArray();
     const users = rows.map((row) => {
       let owned: string[] = [];
@@ -518,7 +518,7 @@ export class Directory extends DurableObject<Env> {
       const playerIds = owned.filter((id) =>
         !!findPlayer(id) && !STARTER_IDS.includes(id) && !lineup.includes(id)
       );
-      return { username: row.username, nickname: row.nickname, last_seen: row.last_seen, playerIds };
+      return { username: row.username, nickname: row.nickname, last_seen: row.last_seen, playerIds, is_self: row.user_id === userId };
     });
     return { users };
   }
