@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { DRAW_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, rollDraw, type MatchOutcome } from '../src/economy';
+import { normalizeLeagueCareer, type LeagueCareer } from '../src/league';
 
 /**
  * N-OH-BA server: serves the built game and a small JSON API for accounts.
@@ -63,6 +64,7 @@ type SaveRow = {
   owned: string;
   lineup: string;
   draws: number;
+  league: string;
 };
 
 interface PublicSave {
@@ -70,6 +72,7 @@ interface PublicSave {
   owned: string[];
   lineup: string[];
   draws: number;
+  league: LeagueCareer;
 }
 
 export class Directory extends DurableObject<Env> {
@@ -99,6 +102,7 @@ export class Directory extends DurableObject<Env> {
         owned TEXT NOT NULL,
         lineup TEXT NOT NULL,
         draws INTEGER NOT NULL DEFAULT 0,
+        league TEXT NOT NULL DEFAULT '{}',
         wins INTEGER NOT NULL DEFAULT 0,
         losses INTEGER NOT NULL DEFAULT 0,
         ties INTEGER NOT NULL DEFAULT 0
@@ -109,6 +113,11 @@ export class Directory extends DurableObject<Env> {
         started INTEGER NOT NULL
       );
     `);
+    // Existing accounts were created before league mode. Add the column without resetting saves.
+    const saveColumns = this.sql.exec<{ name: string }>('PRAGMA table_info(saves)').toArray();
+    if (!saveColumns.some((column) => column.name === 'league')) {
+      this.sql.exec("ALTER TABLE saves ADD COLUMN league TEXT NOT NULL DEFAULT '{}' ");
+    }
   }
 
   // ---------------------------------------------------------------- helpers
@@ -120,9 +129,12 @@ export class Directory extends DurableObject<Env> {
   }
 
   private saveOf(userId: number): PublicSave {
-    const row = this.sql.exec<SaveRow>('SELECT gold, owned, lineup, draws FROM saves WHERE user_id = ?', userId).toArray()[0];
+    const row = this.sql.exec<SaveRow>('SELECT gold, owned, lineup, draws, league FROM saves WHERE user_id = ?', userId).toArray()[0];
     if (!row) throw new HttpError(500, '저장 데이터를 찾을 수 없습니다.');
-    return { gold: row.gold, owned: JSON.parse(row.owned), lineup: JSON.parse(row.lineup), draws: row.draws };
+    let league: LeagueCareer;
+    try { league = normalizeLeagueCareer(JSON.parse(row.league || '{}')); }
+    catch { league = normalizeLeagueCareer(null); }
+    return { gold: row.gold, owned: JSON.parse(row.owned), lineup: JSON.parse(row.lineup), draws: row.draws, league };
   }
 
   private newSession(userId: number): string {
@@ -149,6 +161,7 @@ export class Directory extends DurableObject<Env> {
         case 'logout': data = await this.logout(token); break;
         case 'me': data = await this.me(token); break;
         case 'lineup': data = await this.setLineup(token, body.lineup); break;
+        case 'league': data = await this.setLeague(token, body.league); break;
         case 'draw': data = await this.draw(token); break;
         case 'match/start': data = await this.startMatch(token); break;
         case 'match/finish': data = await this.finishMatch(token, body.ticket, body.outcome); break;
@@ -233,6 +246,13 @@ export class Directory extends DurableObject<Env> {
     return { save: { ...save, lineup } };
   }
 
+  private async setLeague(token: string | null, leagueRaw: unknown): Promise<Record<string, unknown>> {
+    const userId = this.auth(token);
+    const league = normalizeLeagueCareer(leagueRaw);
+    this.sql.exec('UPDATE saves SET league = ? WHERE user_id = ?', JSON.stringify(league), userId);
+    return { save: this.saveOf(userId) };
+  }
+
   private async draw(token: string | null): Promise<Record<string, unknown>> {
     const userId = this.auth(token);
     const save = this.saveOf(userId);
@@ -284,7 +304,7 @@ async function readBody(request: Request): Promise<Record<string, unknown>> {
   }
 }
 
-const POST_ACTIONS = new Set(['register', 'login', 'logout', 'lineup', 'draw', 'match/start', 'match/finish']);
+const POST_ACTIONS = new Set(['register', 'login', 'logout', 'lineup', 'league', 'draw', 'match/start', 'match/finish']);
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {

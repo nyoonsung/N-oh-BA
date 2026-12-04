@@ -12,7 +12,8 @@ import { GameEngine, type GameInput, type MatchResult } from './game';
 import { renderGame, setControlHintMode } from './renderer';
 import { unlockAudio } from './audio';
 import { ApiError, getProfile, hasStoredToken, isLoggedIn, login, logout, register, restoreSession, serverAvailable } from './account';
-import { beginMatch, useAccountSave, type SaveData } from './progress';
+import { beginMatch, getLeagueCareer, saveLeagueCareer, useAccountSave, type SaveData } from './progress';
+import { AI_LEVELS, NBA_TEAMS, getTeam, getTeamRoster, getCurrentLeagueRound, getLeagueOpponent, startLeagueSeason, startNextLeagueSeason, applyLeagueResult, type LeagueCareer, type Conference } from './league';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('앱을 표시할 #app 요소를 찾을 수 없습니다.');
@@ -34,11 +35,18 @@ app.innerHTML = `
     </header>
 
     <section id="lobby-screen" class="screen active">
+      <div class="mode-switch">
+        <div class="mode-switch-copy"><span>GAME MODES</span><strong>경기 모드 선택</strong></div>
+        <div class="mode-switch-buttons">
+          <button class="mode-switch-btn active" id="practice-mode-btn" type="button"><b>연습 경기</b><small>AI와 자유롭게 플레이</small></button>
+          <button class="mode-switch-btn" id="league-mode-btn" type="button"><b>리그 모드</b><small>NBA 30개 구단 · 시즌 도전</small></button>
+        </div>
+      </div>
       <div class="player-select-window">
         <header class="player-select-header">
           <div>
-            <p>ROSTER SELECTION / 01</p>
-            <h2>선수 선택</h2>
+            <p>PRACTICE MATCH / 자유 경기</p>
+            <h2>연습 경기</h2>
           </div>
           <div class="player-select-header-right">
             <span>홈팀 <b class="red-dot"></b></span>
@@ -113,6 +121,44 @@ app.innerHTML = `
             </div>
           </div>
         </footer>
+      </div>
+    </section>
+
+
+    <section id="league-screen" class="screen league-screen">
+      <div class="league-shell">
+        <header class="league-heading">
+          <div><p>NBA FRANCHISE MODE / 2026-27</p><h2>NBA 리그 모드</h2><span>30개 구단 · 동부 / 서부 콘퍼런스 · 14경기 정규시즌</span></div>
+          <button class="hud-btn" id="league-back-btn" type="button">연습 경기로</button>
+        </header>
+        <div id="league-team-select" class="league-team-select">
+          <div class="league-section-heading"><div><p>CHOOSE YOUR FRANCHISE</p><h3>응원하는 구단을 선택하세요</h3><span>선택한 구단의 콘퍼런스에서 한 시즌을 치릅니다.</span></div></div>
+          <div class="league-conference-tabs"><button class="tab active" id="league-east-btn" type="button">동부 콘퍼런스</button><button class="tab" id="league-west-btn" type="button">서부 콘퍼런스</button></div>
+          <div id="league-team-grid" class="league-team-grid"></div>
+        </div>
+        <div id="league-dashboard" class="league-dashboard" hidden>
+          <div id="league-team-banner" class="league-team-banner"></div>
+          <div id="league-metrics" class="league-metrics"></div>
+          <div class="league-main-grid">
+            <section class="league-panel league-standings-panel">
+              <div class="league-panel-heading"><div><p>CONFERENCE STANDINGS</p><h3>콘퍼런스 순위</h3></div><span>상위 6팀 직행 · 7~10위 플레이인</span></div>
+              <div class="league-table-wrap"><table class="league-table"><thead><tr><th>순위</th><th>구단</th><th>승</th><th>패</th><th>득실</th></tr></thead><tbody id="league-standings-body"></tbody></table></div>
+            </section>
+            <section class="league-panel league-roster-panel">
+              <div class="league-panel-heading"><div><p>ACTIVE FRANCHISE LINEUP</p><h3>우리 팀 현역 라인업</h3></div></div>
+              <div id="league-roster-list" class="league-roster-list"></div>
+              <p class="league-roster-note">현역 선수 구성은 2026-27 NBA 구단 로스터를 기준으로 반영합니다.</p>
+            </section>
+          </div>
+          <section class="league-panel league-schedule-panel">
+            <div class="league-panel-heading"><div><p>SEASON / POSTSEASON</p><h3 id="league-schedule-title">시즌 일정</h3></div><span id="league-schedule-count"></span></div>
+            <div id="league-schedule-list" class="league-schedule-list"></div>
+          </section>
+          <div class="league-action-bar">
+            <p id="league-action-note">다음 상대가 준비되어 있습니다.</p>
+            <button class="arcade-btn" id="league-action-btn" type="button">다음 경기 시작</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -223,6 +269,25 @@ app.innerHTML = `
 
 const root = document.documentElement;
 const lobbyScreen = document.querySelector<HTMLElement>('#lobby-screen')!;
+const leagueScreen = document.querySelector<HTMLElement>('#league-screen')!;
+const practiceModeButton = document.querySelector<HTMLButtonElement>('#practice-mode-btn')!;
+const leagueModeButton = document.querySelector<HTMLButtonElement>('#league-mode-btn')!;
+const leagueTeamSelect = document.querySelector<HTMLDivElement>('#league-team-select')!;
+const leagueTeamGrid = document.querySelector<HTMLDivElement>('#league-team-grid')!;
+const leagueDashboard = document.querySelector<HTMLDivElement>('#league-dashboard')!;
+const leagueTeamBanner = document.querySelector<HTMLDivElement>('#league-team-banner')!;
+const leagueMetrics = document.querySelector<HTMLDivElement>('#league-metrics')!;
+const leagueStandingsBody = document.querySelector<HTMLTableSectionElement>('#league-standings-body')!;
+const leagueRosterList = document.querySelector<HTMLDivElement>('#league-roster-list')!;
+const leagueScheduleTitle = document.querySelector<HTMLHeadingElement>('#league-schedule-title')!;
+const leagueScheduleCount = document.querySelector<HTMLElement>('#league-schedule-count')!;
+const leagueScheduleList = document.querySelector<HTMLDivElement>('#league-schedule-list')!;
+const leagueActionNote = document.querySelector<HTMLParagraphElement>('#league-action-note')!;
+const leagueActionButton = document.querySelector<HTMLButtonElement>('#league-action-btn')!;
+let leagueCareer: LeagueCareer = getLeagueCareer();
+let leagueConferenceFilter: Conference = 'Eastern';
+let matchMode: 'practice' | 'league' = 'practice';
+let currentLeagueOpponentId: string | null = null;
 const gameScreen = document.querySelector<HTMLElement>('#game-screen')!;
 const rosterGrid = document.querySelector<HTMLDivElement>('#roster-grid')!;
 const lineupList = document.querySelector<HTMLDivElement>('#lineup-list')!;
@@ -541,41 +606,85 @@ function clearInputs(): void {
   releaseTouchInputs();
 }
 
-function startMatch(): void {
-  if (selectedPlayers.length !== 3) return;
+function launchMatch(
+  userRoster: PlayerProfile[],
+  opponentRoster: PlayerProfile[],
+  cpuSkill = 0.62,
+  mode: 'practice' | 'league' = 'practice',
+  opponentId: string | null = null
+): void {
+  if (userRoster.length !== 3 || opponentRoster.length !== 3) return;
   void unlockAudio();
-  cpuPlayers = cpuPlayers.length === 3 ? cpuPlayers : makeCpuRoster();
+  matchMode = mode;
+  currentLeagueOpponentId = mode === 'league' ? opponentId : null;
   trimPlayerSpriteCache([
-    ...selectedPlayers.map((player) => ({ player, team: 0 as const })),
-    ...cpuPlayers.map((player) => ({ player, team: 1 as const }))
+    ...userRoster.map((player) => ({ player, team: 0 as const })),
+    ...opponentRoster.map((player) => ({ player, team: 1 as const }))
   ]);
-  for (const player of selectedPlayers) prewarmPlayerSprites(player, 0);
-  for (const player of cpuPlayers) prewarmPlayerSprites(player, 1);
+  for (const player of userRoster) prewarmPlayerSprites(player, 0);
+  for (const player of opponentRoster) prewarmPlayerSprites(player, 1);
   game = new GameEngine();
-  game.start(selectedPlayers, cpuPlayers);
+  game.start(userRoster, opponentRoster, cpuSkill);
   if (!new URLSearchParams(location.search).has('demo')) beginMatch();
   if (new URLSearchParams(location.search).has('demo')) game.demoMode = true;
   (window as unknown as { __nohba?: GameEngine }).__nohba = game;
   lobbyScreen.classList.remove('active');
+  leagueScreen.classList.remove('active');
   gameScreen.classList.add('active');
   document.body.classList.add('in-game');
   resultOverlay.hidden = true;
+  gameScreen.classList.remove('overlay-open');
   showResult = false;
   setPaused(false);
   clearInputs();
   lastFrame = 0;
   accumulator = 0;
   lastLabelMode = '';
+  const title = gameTopline.querySelector('h2');
+  const subtitle = gameTopline.querySelector('span');
+  if (mode === 'league' && opponentId) {
+    const home = getTeam(leagueCareer.season?.teamId);
+    const away = getTeam(opponentId);
+    if (title) title.textContent = (home?.name ?? '우리 팀') + ' vs ' + (away?.name ?? '상대 팀');
+    if (subtitle) subtitle.textContent = getCurrentLeagueRound(leagueCareer) + ' · ' + (AI_LEVELS[leagueCareer.aiLevel - 1]?.name ?? '초급 1') + ' AI';
+  } else {
+    if (title) title.textContent = '연습 경기 / 네온 체육관';
+    if (subtitle) subtitle.textContent = '쿼터당 2분 · 공격 제한 시간 24초 · 자유롭게 연습';
+  }
   layoutStage();
+}
+
+function startMatch(): void {
+  if (selectedPlayers.length !== 3) return;
+  cpuPlayers = cpuPlayers.length === 3 ? cpuPlayers : makeCpuRoster();
+  launchMatch(selectedPlayers, cpuPlayers, 0.62, 'practice');
+}
+
+function startLeagueMatch(): void {
+  leagueCareer = getLeagueCareer();
+  const season = leagueCareer.season;
+  const home = getTeam(season?.teamId);
+  const away = getLeagueOpponent(leagueCareer);
+  if (!season || !home || !away) {
+    showLeagueScreen();
+    return;
+  }
+  const level = AI_LEVELS[Math.max(0, Math.min(AI_LEVELS.length - 1, leagueCareer.aiLevel - 1))];
+  launchMatch(getTeamRoster(home.id), getTeamRoster(away.id), level.skill, 'league', away.id);
 }
 
 function showLobby(): void {
   setPaused(false);
   resultOverlay.hidden = true;
-  gameScreen.classList.remove('active');
+  gameScreen.classList.remove('active', 'overlay-open');
+  leagueScreen.classList.remove('active');
   lobbyScreen.classList.add('active');
+  practiceModeButton.classList.add('active');
+  leagueModeButton.classList.remove('active');
   document.body.classList.remove('in-game');
   showResult = false;
+  matchMode = 'practice';
+  currentLeagueOpponentId = null;
   cpuPlayers = [];
   game = null;
   clearInputs();
@@ -583,7 +692,218 @@ function showLobby(): void {
   layoutStage();
 }
 
+function showLeagueScreen(): void {
+  setPaused(false);
+  resultOverlay.hidden = true;
+  gameScreen.classList.remove('active', 'overlay-open');
+  lobbyScreen.classList.remove('active');
+  leagueScreen.classList.add('active');
+  practiceModeButton.classList.remove('active');
+  leagueModeButton.classList.add('active');
+  document.body.classList.remove('in-game');
+  showResult = false;
+  game = null;
+  clearInputs();
+  renderLeagueScreen();
+  layoutStage();
+}
+
+function renderLeagueScreen(): void {
+  leagueCareer = getLeagueCareer();
+  const favorite = getTeam(leagueCareer.favoriteTeamId);
+  leagueTeamSelect.hidden = !!favorite;
+  leagueDashboard.hidden = !favorite;
+  if (!favorite) {
+    const teams = NBA_TEAMS.filter((team) => team.conference === leagueConferenceFilter);
+    leagueTeamGrid.innerHTML = teams.map((team) =>
+      '<button class="league-team-card" type="button" data-team-id="' + team.id +
+      '" style="--franchise-color:' + team.colors[0] + ';--franchise-accent:' + team.colors[1] + '">' +
+      '<span class="league-team-mark">' + team.id + '</span><strong>' + escapeText(team.name) +
+      '</strong><small>' + team.division + ' Division</small></button>'
+    ).join('');
+    return;
+  }
+
+  const season = leagueCareer.season;
+  const ai = AI_LEVELS[leagueCareer.aiLevel - 1] ?? AI_LEVELS[0];
+  const teamRoster = getTeamRoster(favorite.id);
+  const userStanding = season?.standings.find((row) => row.teamId === favorite.id);
+  const played = season?.fixtures.filter((fixture) => fixture.played).length ?? 0;
+  const opponent = getLeagueOpponent(leagueCareer);
+  const record = userStanding ? userStanding.wins + '-' + userStanding.losses : '0-0';
+  const stageText = season ? getCurrentLeagueRound(leagueCareer) : '시즌 대기';
+  const seasonNumber = season?.number ?? (leagueCareer.seasonsPlayed || 1);
+  leagueTeamBanner.innerHTML =
+    '<div class="league-banner-mark" style="--franchise-color:' + favorite.colors[0] +
+    ';--franchise-accent:' + favorite.colors[1] + '">' + favorite.id + '</div>' +
+    '<div class="league-banner-copy"><span>' +
+    (favorite.conference === 'Eastern' ? 'EASTERN CONFERENCE' : 'WESTERN CONFERENCE') +
+    ' · ' + favorite.division.toUpperCase() + ' DIVISION</span><h3>' + escapeText(favorite.name) +
+    '</h3><small>' + stageText + ' · 시즌 ' + seasonNumber + '</small></div>' +
+    '<div class="league-banner-right"><span>우승 ' + leagueCareer.championships +
+    '회</span><b>' + ai.name + '</b><small>AI 난이도</small></div>';
+  const playoffLabel = season?.stage === 'playoffs' ? '진출'
+    : season?.stage === 'champion' ? '우승'
+    : season?.stage === 'eliminated' ? '탈락'
+    : season?.stage === 'playIn' ? '플레이인' : '진행 중';
+  leagueMetrics.innerHTML =
+    '<div class="league-metric"><span>시즌 성적</span><strong>' + record +
+    '</strong><small>' + (season?.stage === 'regular' ? played + ' / 14경기' : '정규시즌 기록') + '</small></div>' +
+    '<div class="league-metric"><span>AI 단계</span><strong>' + ai.name +
+    '</strong><small>우승할 때마다 한 단계 상승</small></div>' +
+    '<div class="league-metric"><span>플레이오프</span><strong>' + playoffLabel +
+    '</strong><small>상위 6팀 직행 · 7~10위 플레이인</small></div>';
+
+  if (season) {
+    const rows = [...season.standings].sort((a, b) => {
+      const gamesA = a.wins + a.losses;
+      const gamesB = b.wins + b.losses;
+      const percentageA = gamesA > 0 ? a.wins / gamesA : 0;
+      const percentageB = gamesB > 0 ? b.wins / gamesB : 0;
+      return percentageB - percentageA ||
+        (b.pointsFor - b.pointsAgainst) - (a.pointsFor - a.pointsAgainst) ||
+        b.pointsFor - a.pointsFor;
+    });
+    leagueStandingsBody.innerHTML = rows.map((row, index) => {
+      const club = getTeam(row.teamId);
+      const differential = row.pointsFor - row.pointsAgainst;
+      const playoffRange = index < 6 ? 'seed-direct' : index < 10 ? 'seed-playin' : '';
+      return '<tr class="' + (row.teamId === favorite.id ? 'user-standing' : '') + ' ' + playoffRange + '">' +
+        '<td>' + (index + 1) + '</td><td><b>' + (club?.id ?? row.teamId) + '</b> ' +
+        escapeText(club?.name ?? row.teamId) + '</td><td>' + row.wins + '</td><td>' +
+        row.losses + '</td><td>' + (differential > 0 ? '+' : '') + differential + '</td></tr>';
+    }).join('');
+  } else {
+    leagueStandingsBody.innerHTML = '<tr><td colspan="5">새 시즌을 시작하면 순위가 표시됩니다.</td></tr>';
+  }
+
+  leagueRosterList.innerHTML = teamRoster.map((rosterPlayer, index) =>
+    '<div class="league-roster-card"><span>' + (index + 1) + '</span><b>' +
+    escapeText(rosterPlayer.name) + '</b><small>#' + rosterPlayer.number + ' · ' +
+    rosterPlayer.position + '</small></div>'
+  ).join('');
+
+  if (season?.stage === 'regular') {
+    leagueScheduleTitle.textContent = '정규시즌 14경기 일정';
+    leagueScheduleCount.textContent = played + ' / 14 완료';
+    const nextId = season.fixtures.find((item) => !item.played)?.opponentId;
+    leagueScheduleList.innerHTML = season.fixtures.map((fixture, index) => {
+      const rival = getTeam(fixture.opponentId);
+      const isNext = !fixture.played && fixture.opponentId === nextId;
+      const result = fixture.played ? (fixture.won ? '승리' : '패배') : isNext ? 'NEXT' : '예정';
+      const score = fixture.score ? fixture.score[0] + ' : ' + fixture.score[1] : '—';
+      return '<div class="league-fixture ' + (fixture.played ? (fixture.won ? 'won' : 'lost') : '') +
+        ' ' + (isNext ? 'next' : '') + '"><span class="fixture-number">' +
+        String(index + 1).padStart(2, '0') + '</span><b>' + (rival?.id ?? fixture.opponentId) +
+        '</b><strong>' + escapeText(rival?.name ?? fixture.opponentId) + '</strong><span>' +
+        score + '</span><em>' + result + '</em></div>';
+    }).join('');
+  } else if (season?.stage === 'playIn' && season.playIn) {
+    leagueScheduleTitle.textContent = '플레이인 토너먼트';
+    leagueScheduleCount.textContent = '콘퍼런스 7~10위 결정';
+    const games = [
+      ['7-8위전', season.playIn.sevenEight],
+      ['9-10위전', season.playIn.nineTen],
+      ['8번 시드 결정전', season.playIn.eightSeed]
+    ] as const;
+    leagueScheduleList.innerHTML = games.map(([label, gameInfo]) => {
+      if (!gameInfo) return '';
+      const a = getTeam(gameInfo.teamAId);
+      const b = getTeam(gameInfo.teamBId);
+      return '<div class="league-fixture ' + (gameInfo.winnerId ? 'won' : '') +
+        '"><span class="fixture-number">PI</span><b>' + (a?.id ?? '') +
+        '</b><strong>' + label + ' · ' + escapeText(a?.name ?? '') + ' vs ' +
+        escapeText(b?.name ?? '') + '</strong><span>단판</span><em>' +
+        (gameInfo.winnerId ? '완료' : '대기') + '</em></div>';
+    }).join('');
+  } else if (season?.stage === 'playoffs') {
+    leagueScheduleTitle.textContent = stageText;
+    leagueScheduleCount.textContent = '3전 2선승 · NBA 파이널 5전 3선승';
+    leagueScheduleList.innerHTML = season.series.map((series) => {
+      const a = getTeam(series.teamAId);
+      const b = getTeam(series.teamBId);
+      return '<div class="league-fixture ' + (series.winnerId ? 'won' : '') +
+        '"><span class="fixture-number">PO</span><b>' + (a?.id ?? '') +
+        '</b><strong>' + escapeText(a?.name ?? '') + ' vs ' + escapeText(b?.name ?? '') +
+        '</strong><span>' + series.winsA + ' : ' + series.winsB + '</span><em>' +
+        (series.winnerId ? '종료' : '진행 중') + '</em></div>';
+    }).join('');
+  } else {
+    leagueScheduleTitle.textContent = season?.stage === 'champion' ? '시즌 우승'
+      : season?.stage === 'eliminated' ? '시즌 종료' : '시즌 준비';
+    leagueScheduleCount.textContent = season?.stage === 'champion' ? '챔피언' : '';
+    leagueScheduleList.innerHTML = '<div class="league-season-message">' +
+      (season?.stage === 'champion'
+        ? 'NBA 챔피언에 등극했습니다! AI 난이도가 상승했습니다.'
+        : season?.stage === 'eliminated'
+          ? '이번 시즌은 여기서 종료됩니다. 다음 시즌에 다시 도전하세요.'
+          : '새 시즌을 시작하면 정규시즌 일정이 생성됩니다.') +
+      '</div>';
+  }
+
+  if (season && ['regular','playIn','playoffs'].includes(season.stage) && opponent) {
+    leagueActionButton.disabled = false;
+    leagueActionButton.dataset.action = 'play';
+    leagueActionButton.textContent = getCurrentLeagueRound(leagueCareer) + ' · ' + opponent.name + ' 경기 시작';
+    leagueActionNote.textContent = '상대 구단의 현역 3인 라인업과 현재 AI 단계가 적용됩니다.';
+  } else {
+    leagueActionButton.disabled = false;
+    leagueActionButton.dataset.action = 'new-season';
+    leagueActionButton.textContent = season ? '다음 시즌 시작' : '정규시즌 시작';
+    leagueActionNote.textContent = season?.stage === 'champion'
+      ? '우승을 달성했습니다. 더 높은 AI 단계에서 새 시즌을 시작하세요.'
+      : season?.stage === 'eliminated'
+        ? '새 시즌에서 다시 플레이오프 진출을 노려보세요.'
+        : '14경기 정규시즌을 시작합니다.';
+  }
+}
+
+function startSelectedFranchise(teamId: string): void {
+  leagueCareer = startLeagueSeason(leagueCareer, teamId);
+  void saveLeagueCareer(leagueCareer).catch((error: unknown) => {
+    leagueActionNote.textContent = '리그 저장에 실패했습니다: ' + (error instanceof Error ? error.message : '서버 오류');
+  });
+  renderLeagueScreen();
+}
+
+function startOrContinueLeague(): void {
+  if (leagueActionButton.dataset.action === 'play') {
+    startLeagueMatch();
+    return;
+  }
+  leagueCareer = startNextLeagueSeason(leagueCareer);
+  void saveLeagueCareer(leagueCareer).catch((error: unknown) => {
+    leagueActionNote.textContent = '리그 저장에 실패했습니다: ' + (error instanceof Error ? error.message : '서버 오류');
+  });
+  renderLeagueScreen();
+}
+
+practiceModeButton.addEventListener('click', showLobby);
+leagueModeButton.addEventListener('click', showLeagueScreen);
+document.querySelector<HTMLButtonElement>('#league-back-btn')!.addEventListener('click', showLobby);
+document.querySelector<HTMLButtonElement>('#league-east-btn')!.addEventListener('click', () => {
+  leagueConferenceFilter = 'Eastern';
+  document.querySelector<HTMLButtonElement>('#league-east-btn')!.classList.add('active');
+  document.querySelector<HTMLButtonElement>('#league-west-btn')!.classList.remove('active');
+  renderLeagueScreen();
+});
+document.querySelector<HTMLButtonElement>('#league-west-btn')!.addEventListener('click', () => {
+  leagueConferenceFilter = 'Western';
+  document.querySelector<HTMLButtonElement>('#league-west-btn')!.classList.add('active');
+  document.querySelector<HTMLButtonElement>('#league-east-btn')!.classList.remove('active');
+  renderLeagueScreen();
+});
+leagueTeamGrid.addEventListener('click', (event) => {
+  const button = (event.target as Element).closest<HTMLButtonElement>('[data-team-id]');
+  if (button?.dataset.teamId) startSelectedFranchise(button.dataset.teamId);
+});
+leagueActionButton.addEventListener('click', startOrContinueLeague);
+
 function formatTeam(team: number): string {
+  if (matchMode === 'league') {
+    const teamId = team === 0 ? leagueCareer.season?.teamId : currentLeagueOpponentId;
+    return getTeam(teamId)?.name ?? (team === 0 ? '우리 팀' : '상대 팀');
+  }
   return team === 0 ? '홈팀' : '원정팀';
 }
 
@@ -592,8 +912,20 @@ function renderResult(result: MatchResult): void {
   showResult = true;
   setPaused(false);
   releaseTouchInputs();
-  const winnerText = result.winner === 'draw' ? '무승부' : result.winner === 0 ? '승리했습니다!' : '원정팀이 승리했습니다!';
   const demo = game?.demoMode ?? false;
+  let leagueMessage = '';
+  let leagueSavePromise: Promise<void> = Promise.resolve();
+  if (!demo && matchMode === 'league') {
+    const progress = applyLeagueResult(leagueCareer, result.score);
+    leagueCareer = progress.career;
+    leagueMessage = progress.message;
+    if (progress.recorded) {
+      leagueSavePromise = saveLeagueCareer(leagueCareer).catch((error: unknown) => {
+        leagueMessage += ' · 저장 실패: ' + (error instanceof Error ? error.message : '서버 오류');
+      });
+    }
+  }
+  const winnerText = result.winner === 'draw' ? '무승부' : result.winner === 0 ? '승리했습니다!' : '원정팀이 승리했습니다!';
   const rewardHtml = demo ? '' : `
       <div class="reward-box" id="reward-box">
         <b class="coin" aria-hidden="true"></b>
@@ -601,7 +933,7 @@ function renderResult(result: MatchResult): void {
       </div>`;
   if (!demo) {
     const outcome = result.winner === 'draw' ? 'draw' : result.winner === 0 ? 'win' : 'loss';
-    void awardMatchGold(outcome).then((reward) => {
+    void leagueSavePromise.then(() => awardMatchGold(outcome)).then((reward) => {
       const box = document.querySelector<HTMLDivElement>('#reward-box');
       if (!box) return;
       box.innerHTML = `<b class="coin" aria-hidden="true"></b><strong>+${reward} 골드</strong>
@@ -616,13 +948,15 @@ function renderResult(result: MatchResult): void {
       <td>${formatTeam(player.team)} · #${player.number} ${escapeText(localizePlayerName(player.name))}</td>
       <td>${player.box.points}</td><td>${player.box.rebounds}</td><td>${player.box.assists}</td><td>${player.box.steals}</td><td>${player.box.blocks}</td>
     </tr>`).join('');
+  const leagueSeasonDone = matchMode === 'league' &&
+    (leagueCareer.season?.stage === 'champion' || leagueCareer.season?.stage === 'eliminated');
   resultOverlay.innerHTML = `
     <div class="result-card">
       <div class="result-label">경기 종료 / 최종 결과</div>
       <div class="result-score">
         <strong style="color:#ff8b89">${result.score[0]}</strong><span>—</span><strong style="color:#8fc4ff">${result.score[1]}</strong>
       </div>
-      <h2 class="result-winner">${winnerText}</h2>${rewardHtml}
+      <h2 class="result-winner">${winnerText}</h2>${matchMode === "league" ? '<p class="league-result-note">' + escapeText(leagueMessage) + '</p>' : ''}${rewardHtml}
       <div class="mvp-box">
         <div class="mvp-star">★</div>
         <div><strong>오늘의 MVP — ${escapeText(localizePlayerName(result.mvp.name))}</strong><small>#${result.mvp.number} ${result.mvp.position} &nbsp;·&nbsp; 득점 ${result.mvp.box.points} / 리바운드 ${result.mvp.box.rebounds} / 어시스트 ${result.mvp.box.assists} / 블록 ${result.mvp.box.blocks}</small></div>
@@ -634,15 +968,19 @@ function renderResult(result: MatchResult): void {
         </table>
       </div>
       <div class="result-actions">
-        <button class="arcade-btn" id="rematch-btn" type="button">다시 경기</button>
-        <button class="arcade-btn secondary" id="roster-btn" type="button">선수 다시 선택</button>
+        <button class="arcade-btn" id="rematch-btn" type="button">${leagueSeasonDone ? "리그 일정 / 다음 시즌" : matchMode === "league" ? "다음 경기" : "다시 경기"}</button>
+        <button class="arcade-btn secondary" id="roster-btn" type="button">${matchMode === "league" ? "리그 일정" : "선수 다시 선택"}</button>
       </div>
     </div>`;
   resultOverlay.hidden = false;
   gameScreen.classList.add('overlay-open');
   pauseButton.disabled = true;
-  document.querySelector<HTMLButtonElement>('#rematch-btn')?.addEventListener('click', () => startMatch());
-  document.querySelector<HTMLButtonElement>('#roster-btn')?.addEventListener('click', showLobby);
+  document.querySelector<HTMLButtonElement>('#rematch-btn')?.addEventListener('click', () => {
+    if (matchMode !== 'league') { startMatch(); return; }
+    if (leagueSeasonDone) { showLeagueScreen(); return; }
+    startLeagueMatch();
+  });
+  document.querySelector<HTMLButtonElement>('#roster-btn')?.addEventListener('click', () => matchMode === 'league' ? showLeagueScreen() : showLobby());
 }
 
 document.querySelectorAll<HTMLButtonElement>('[data-position]').forEach((button) => {
@@ -781,8 +1119,8 @@ function setPaused(value: boolean): void {
 
 pauseButton.addEventListener('click', () => setPaused(!paused));
 document.querySelector<HTMLButtonElement>('#resume-btn')!.addEventListener('click', () => setPaused(false));
-document.querySelector<HTMLButtonElement>('#restart-btn')!.addEventListener('click', () => startMatch());
-document.querySelector<HTMLButtonElement>('#quit-btn')!.addEventListener('click', showLobby);
+document.querySelector<HTMLButtonElement>('#restart-btn')!.addEventListener('click', () => matchMode === 'league' ? startLeagueMatch() : startMatch());
+document.querySelector<HTMLButtonElement>('#quit-btn')!.addEventListener('click', () => matchMode === 'league' ? showLeagueScreen() : showLobby());
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
@@ -1163,6 +1501,7 @@ function syncAccountUi(): void {
 /** Re-reads the lobby after switching between the guest save and an account save. */
 function applySave(save: SaveData | null): void {
   useAccountSave(save);
+  leagueCareer = getLeagueCareer();
   selectedPlayers = getSavedLineup();
   focusedPlayer = selectedPlayers[0] ?? STARTER_PLAYERS[0];
   cpuPlayers = [];
