@@ -12,6 +12,7 @@ import { findPlayer } from '../src/players';
 interface Env {
   ASSETS: Fetcher;
   DIRECTORY: DurableObjectNamespace<Directory>;
+  PVP_ROOMS: DurableObjectNamespace<PvpRoom>;
 }
 
 const SESSION_DAYS = 30;
@@ -479,6 +480,195 @@ export class Directory extends DurableObject<Env> {
   }
 }
 
+
+type PvpRole = 'host' | 'guest';
+interface PvpRoomState {
+  hostToken: string;
+  guestToken: string | null;
+  seed: number;
+  createdAt: number;
+}
+interface PvpRoster {
+  ids: string[];
+  nickname: string;
+}
+interface PvpFrameInput {
+  moveX: number;
+  moveY: number;
+  turbo: boolean;
+  passPressed: boolean;
+  shootPressed: boolean;
+  shootHeld: boolean;
+  shootReleased: boolean;
+  switchPressed: boolean;
+}
+interface PvpFramePair {
+  home?: PvpFrameInput;
+  away?: PvpFrameInput;
+}
+
+/** Short-lived, invite-code room that relays paired fixed-step inputs to both players. */
+export class PvpRoom extends DurableObject<Env> {
+  private storage: DurableObjectStorage;
+  private sockets = new Map<WebSocket, PvpRole>();
+  private rosters: Partial<Record<PvpRole, PvpRoster>> = {};
+  private frames = new Map<number, PvpFramePair>();
+  private nextFrame = 0;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.storage = ctx.storage;
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (request.method === 'POST' && url.pathname === '/create') {
+      const existing = await this.storage.get<PvpRoomState>('room');
+      if (existing && Date.now() - existing.createdAt < 15 * 60_000) {
+        return json({ ok: false, error: '이미 사용 중인 방 코드입니다.' }, 409);
+      }
+      const state: PvpRoomState = {
+        hostToken: randomHex(24),
+        guestToken: null,
+        seed: Number.parseInt(randomHex(4), 16) || 1,
+        createdAt: Date.now()
+      };
+      await this.storage.put('room', state);
+      return json({ ok: true, token: state.hostToken });
+    }
+    if (request.method === 'POST' && url.pathname === '/join') {
+      const state = await this.storage.get<PvpRoomState>('room');
+      if (!state || Date.now() - state.createdAt >= 15 * 60_000) {
+        return json({ ok: false, error: '방을 찾을 수 없거나 만료되었습니다.' }, 404);
+      }
+      if (state.guestToken) return json({ ok: false, error: '이미 두 명이 참가한 방입니다.' }, 409);
+      state.guestToken = randomHex(24);
+      await this.storage.put('room', state);
+      return json({ ok: true, token: state.guestToken });
+    }
+    if (url.pathname !== '/connect' || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
+      return json({ ok: false, error: '잘못된 PVP 요청입니다.' }, 400);
+    }
+    const state = await this.storage.get<PvpRoomState>('room');
+    const token = url.searchParams.get('token') ?? '';
+    const role: PvpRole | null = state && token && token === state.hostToken
+      ? 'host'
+      : state && token && state.guestToken && token === state.guestToken ? 'guest' : null;
+    if (!state || !role || Date.now() - state.createdAt >= 15 * 60_000) {
+      return json({ ok: false, error: '방 참가 권한이 없거나 방이 만료되었습니다.' }, 403);
+    }
+
+    for (const [oldSocket, oldRole] of this.sockets) {
+      if (oldRole === role) {
+        this.sockets.delete(oldSocket);
+        try { oldSocket.close(1012, 'reconnected'); } catch { /* already closed */ }
+      }
+    }
+    const pair = new WebSocketPair();
+    const client = pair[0];
+    const server = pair[1];
+    server.accept();
+    this.sockets.set(server, role);
+    server.addEventListener('message', (event) => this.handleMessage(server, role, state, event.data));
+    server.addEventListener('close', () => this.handleClose(server, role));
+    server.addEventListener('error', () => this.handleClose(server, role));
+    server.send(JSON.stringify({ type: 'connected', role }));
+    if ([...this.sockets.values()].length === 2) this.broadcast({ type: 'peer-joined' });
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  private handleClose(socket: WebSocket, role: PvpRole): void {
+    if (!this.sockets.has(socket)) return;
+    this.sockets.delete(socket);
+    this.broadcast({ type: 'peer-left', role });
+    this.frames.clear();
+  }
+
+  private broadcast(message: Record<string, unknown>): void {
+    const encoded = JSON.stringify(message);
+    for (const socket of this.sockets.keys()) {
+      try { socket.send(encoded); } catch { /* closed socket is removed by its close event */ }
+    }
+  }
+
+  private cleanInput(raw: unknown): PvpFrameInput | null {
+    if (!raw || typeof raw !== 'object') return null;
+    const value = raw as Record<string, unknown>;
+    const moveX = Number(value.moveX), moveY = Number(value.moveY);
+    const flags = ['turbo', 'passPressed', 'shootPressed', 'shootHeld', 'shootReleased', 'switchPressed'];
+    if (!Number.isFinite(moveX) || !Number.isFinite(moveY) || flags.some((key) => typeof value[key] !== 'boolean')) return null;
+    return {
+      moveX: Math.max(-1, Math.min(1, moveX)),
+      moveY: Math.max(-1, Math.min(1, moveY)),
+      turbo: value.turbo as boolean,
+      passPressed: value.passPressed as boolean,
+      shootPressed: value.shootPressed as boolean,
+      shootHeld: value.shootHeld as boolean,
+      shootReleased: value.shootReleased as boolean,
+      switchPressed: value.switchPressed as boolean
+    };
+  }
+
+  private handleMessage(socket: WebSocket, role: PvpRole, state: PvpRoomState, raw: string | ArrayBuffer | Blob): void {
+    if (!this.sockets.has(socket)) return;
+    let message: Record<string, unknown>;
+    try {
+      const encoded = typeof raw === 'string' ? raw : raw instanceof ArrayBuffer ? new TextDecoder().decode(raw) : '';
+      if (!encoded || encoded.length > 4096) return;
+      message = JSON.parse(encoded) as Record<string, unknown>;
+    } catch { return; }
+
+    if (message.type === 'ready') {
+      const ids = Array.isArray(message.playerIds) ? message.playerIds.filter((id): id is string => typeof id === 'string') : [];
+      const roster = ids.map((id) => findPlayer(id));
+      if (ids.length !== 3 || new Set(ids).size !== 3 || roster.some((player) => !player)) {
+        socket.send(JSON.stringify({ type: 'error', message: '선발 선수 구성이 올바르지 않습니다.' }));
+        return;
+      }
+      const nickname = String(message.nickname ?? (role === 'host' ? '홈팀' : '원정팀')).trim().replace(/\s+/g, ' ').slice(0, 12);
+      this.rosters[role] = { ids, nickname: nickname || (role === 'host' ? '홈팀' : '원정팀') };
+      const home = this.rosters.host;
+      const away = this.rosters.guest;
+      if (home && away) {
+        const homePlayers = home.ids.map((id) => findPlayer(id)!);
+        const awayPlayers = away.ids.map((id) => findPlayer(id)!);
+        this.broadcast({
+          type: 'match-ready',
+          home: { nickname: home.nickname, players: homePlayers },
+          away: { nickname: away.nickname, players: awayPlayers },
+          seed: state.seed
+        });
+      }
+      return;
+    }
+    if (message.type === 'input') {
+      const frame = Number(message.frame);
+      const input = this.cleanInput(message.input);
+      if (!Number.isSafeInteger(frame) || frame < this.nextFrame || frame > this.nextFrame + 180 || !input) return;
+      let pair = this.frames.get(frame);
+      if (!pair) {
+        if (this.frames.size > 240) return;
+        pair = {};
+        this.frames.set(frame, pair);
+      }
+      if (role === 'host') pair.home = input;
+      else pair.away = input;
+      while (true) {
+        const ready = this.frames.get(this.nextFrame);
+        if (!ready?.home || !ready.away) break;
+        this.broadcast({ type: 'frame', frame: this.nextFrame, home: ready.home, away: ready.away });
+        this.frames.delete(this.nextFrame);
+        this.nextFrame += 1;
+      }
+      return;
+    }
+    if (message.type === 'leave') {
+      this.broadcast({ type: 'peer-left', role });
+      try { socket.close(1000, 'left'); } catch { /* already closed */ }
+    }
+  }
+}
+
 // -------------------------------------------------------------------- router
 
 async function readBody(request: Request): Promise<Record<string, unknown>> {
@@ -499,6 +689,30 @@ export default {
     const action = url.pathname.slice('/api/'.length);
     if (action === 'health') return json({ ok: true, service: 'n-oh-ba' });
     const post = request.method === 'POST';
+    if (action === 'pvp/connect') {
+      const room = (url.searchParams.get('room') ?? '').toUpperCase();
+      if (request.method !== 'GET' || !/^[A-F0-9]{6}$/.test(room)) return json({ ok: false, error: '방 코드가 올바르지 않습니다.' }, 400);
+      return env.PVP_ROOMS.get(env.PVP_ROOMS.idFromName(room)).fetch(request);
+    }
+    if (action === 'pvp/create' || action === 'pvp/join') {
+      if (!post) return json({ ok: false, error: '잘못된 요청입니다.' }, 405);
+      const body = await readBody(request);
+      const room = action === 'pvp/create' ? randomHex(3).toUpperCase() : String(body.room ?? '').trim().toUpperCase();
+      if (!/^[A-F0-9]{6}$/.test(room)) return json({ ok: false, error: '방 코드는 영문 A~F와 숫자 0~9로 된 6자리입니다.' }, 400);
+      const stub = env.PVP_ROOMS.get(env.PVP_ROOMS.idFromName(room));
+      const internalPath = action === 'pvp/create' ? '/create' : '/join';
+      const response = await stub.fetch('https://pvp.internal' + internalPath, { method: 'POST' });
+      if (action === 'pvp/create' && response.status === 409) {
+        const retryCode = randomHex(3).toUpperCase();
+        const retryStub = env.PVP_ROOMS.get(env.PVP_ROOMS.idFromName(retryCode));
+        return retryStub.fetch('https://pvp.internal/create', { method: 'POST' }).then(async (result) => {
+          const data = await result.json() as Record<string, unknown>;
+          return json({ ...data, room: retryCode }, result.status);
+        });
+      }
+      const data = await response.json() as Record<string, unknown>;
+      return json({ ...data, ...(response.ok ? { room } : {}) }, response.status);
+    }
     if (POST_ACTIONS.has(action) !== post && action !== 'me') return json({ ok: false, error: '없는 API입니다.' }, 404);
     const auth = request.headers.get('Authorization');
     const token = auth?.startsWith('Bearer ') ? auth.slice(7).trim() : null;
