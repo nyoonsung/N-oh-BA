@@ -26,7 +26,7 @@ export interface SaveData {
 const STORAGE_KEY = 'nohba-progress-v1';
 
 function defaultSave(): SaveData {
-  return { gold: 0, owned: [...STARTER_IDS], draws: 0, lineup: [...STARTER_IDS], league: createLeagueCareer() };
+  return { gold: 0, owned: [...STARTER_IDS], draws: 0, lineup: STARTER_IDS.slice(0, 3), league: createLeagueCareer() };
 }
 
 /** Cleans up data coming from storage or the network. */
