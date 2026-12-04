@@ -15,7 +15,7 @@ export const SHOT_AUTO_RELEASE = 0.78;
 export function getShotMeterZones(distance: number, skill = 7): ShotMeterZones {
   const distanceFactor = Math.max(0, Math.min(1, (distance - 90) / 420));
   const skillFactor = (skill - 5) / 5;
-  const greenHalf = Math.max(0.035, 0.11 - distanceFactor * 0.055 + skillFactor * 0.025);
+  const greenHalf = Math.max(0.035, 0.11 - distanceFactor * 0.055 + skillFactor * 0.04);
   return {
     center: 0.7,
     perfectHalf: greenHalf * 0.32,
