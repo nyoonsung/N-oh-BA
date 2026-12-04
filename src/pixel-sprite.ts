@@ -5,7 +5,7 @@ import {
   type RGB, type Ramp
 } from './pixel-color';
 import type { ShotMechanics, ShotStyle } from './shooting';
-import { getShotMechanics } from './shooting';
+import { getShotMechanics, SHOT_SPRITE_FRAMES } from './shooting';
 
 /**
  * Procedural pixel-sprite generator.
@@ -29,7 +29,7 @@ export const ANCHOR_X = 24;
 export const ANCHOR_Y = 77;
 
 export const POSE_FRAMES: Record<SpritePose, number> = {
-  idle: 2, run: 4, dribble: 4, dribbleIdle: 2, hold: 1, shoot: 8, shootRelease: 1,
+  idle: 2, run: 4, dribble: 4, dribbleIdle: 2, hold: 1, shoot: SHOT_SPRITE_FRAMES, shootRelease: 1,
   dunk: 1, jump: 1, block: 1, pass: 1, defend: 2
 };
 
