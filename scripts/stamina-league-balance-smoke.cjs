@@ -6,28 +6,28 @@ const physics = require(path.resolve(process.argv[2]));
 const league = require(path.resolve(process.argv[3]));
 const players = require(path.resolve(process.argv[4]));
 
-assert.equal(physics.STAMINA_TURBO_DRAIN_PER_SECOND, 28);
-assert.equal(physics.STAMINA_NORMAL_MOVE_DRAIN_PER_SECOND, 2);
-assert.equal(physics.STAMINA_IDLE_RECOVERY_PER_SECOND, 13);
-assert.equal(physics.STAMINA_TURBO_MINIMUM, 10);
-assert.equal(physics.getShotStaminaCost('jumper'), 7);
-assert.equal(physics.getShotStaminaCost('layup'), 10);
-assert.equal(physics.getShotStaminaCost('dunk'), 18);
+assert.equal(physics.STAMINA_TURBO_DRAIN_PER_SECOND, 22);
+assert.equal(physics.STAMINA_NORMAL_MOVE_DRAIN_PER_SECOND, 1);
+assert.equal(physics.STAMINA_IDLE_RECOVERY_PER_SECOND, 12);
+assert.equal(physics.STAMINA_TURBO_MINIMUM, 8);
+assert.equal(physics.getShotStaminaCost('jumper'), 5);
+assert.equal(physics.getShotStaminaCost('layup'), 8);
+assert.equal(physics.getShotStaminaCost('dunk'), 14);
 
 const idle = physics.createActor(players.STARTER_PLAYERS[0], 0, 0, 500, 300);
 idle.stamina = 50;
 physics.moveActor(idle, 0, 0, 1, false);
-assert.equal(idle.stamina, 63, 'Standing still should restore 13 stamina per second.');
+assert.equal(idle.stamina, 62, 'Standing still should restore 12 stamina per second.');
 
 const jogging = physics.createActor(players.STARTER_PLAYERS[0], 0, 0, 500, 300);
 jogging.stamina = 50;
 physics.moveActor(jogging, 1, 0, 1, false);
-assert.equal(jogging.stamina, 48, 'Ordinary movement should use 2 stamina per second.');
+assert.equal(jogging.stamina, 49, 'Ordinary movement should use 1 stamina per second.');
 
 const sprinting = physics.createActor(players.STARTER_PLAYERS[0], 0, 0, 500, 300);
 sprinting.stamina = 50;
 physics.moveActor(sprinting, 1, 0, 1, true);
-assert.equal(sprinting.stamina, 22, 'Turbo movement should drain 28 stamina per second.');
+assert.equal(sprinting.stamina, 28, 'Turbo movement should drain 22 stamina per second.');
 
 const inShot = physics.createActor(players.STARTER_PLAYERS[0], 0, 0, 500, 300);
 inShot.stamina = 50;
@@ -52,7 +52,7 @@ assert.ok(skills.every((skill, index) => index === 0 || skill > skills[index - 1
 const gameSource = fs.readFileSync(path.resolve('src/game.ts'), 'utf8');
 const mainSource = fs.readFileSync(path.resolve('src/main.ts'), 'utf8');
 assert.match(gameSource, /Math\.max\(0\.08, Math\.min\(1/);
-assert.match(gameSource, /actor\.stamina >= 22/);
+assert.match(gameSource, /actor\.stamina >= 18/);
 assert.match(gameSource, /getShotStaminaCost\(kind\)/);
 assert.match(gameSource, /chanceBase \+= \(actor\.stamina - 60\) \* 0\.0017/);
 assert.match(gameSource, /chanceBase -= \(1 - this\.cpuSkill\) \* 0\.16/);
