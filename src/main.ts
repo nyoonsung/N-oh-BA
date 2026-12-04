@@ -11,7 +11,7 @@ import { prewarmPlayerSprites, trimPlayerSpriteCache } from './pixel-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
 import { renderGame, setControlHintMode } from './renderer';
 import { unlockAudio } from './audio';
-import { ApiError, getProfile, hasStoredToken, isLoggedIn, login, logout, register, restoreSession, serverAvailable } from './account';
+import { ApiError, apiRequest, getProfile, hasAdminAccess, hasStoredToken, isLoggedIn, login, logout, register, restoreSession, serverAvailable } from './account';
 import { beginMatch, getLeagueCareer, saveLeagueCareer, useAccountSave, type SaveData } from './progress';
 import { AI_LEVELS, NBA_TEAMS, getTeam, getTeamRoster, getCurrentLeagueRound, getLeagueOpponent, startLeagueSeason, startNextLeagueSeason, applyLeagueResult, type LeagueCareer, type Conference } from './league';
 
@@ -30,6 +30,7 @@ app.innerHTML = `
         <div class="account-box" id="account-box" hidden>
           <span class="account-name" id="account-name">게스트</span>
           <button class="hud-btn" id="account-btn" type="button">로그인</button>
+          <button class="hud-btn gm-open-btn" id="gm-open-btn" type="button" hidden>GM 관리</button>
         </div>
       </div>
     </header>
@@ -240,6 +241,56 @@ app.innerHTML = `
           <button class="arcade-btn secondary" id="account-cancel" type="button">닫기</button>
         </div>
       </form>
+    </div>
+
+    <div id="gm-overlay" class="draw-overlay gm-overlay" hidden>
+      <section class="draw-card gm-card" role="dialog" aria-modal="true" aria-labelledby="gm-title">
+        <header class="gm-header">
+          <div><p class="result-label">ADMIN CONTROL / SERVER VERIFIED</p><h2 id="gm-title">GM 관리 센터</h2><p class="gm-subtitle">등록 계정 · 선수 보유 현황 · 골드 관리</p></div>
+          <button class="hud-btn" id="gm-close-btn" type="button" aria-label="GM 창 닫기">닫기 ×</button>
+        </header>
+        <div class="gm-layout">
+          <aside class="gm-account-panel">
+            <form id="gm-search-form" class="gm-search-form">
+              <label for="gm-search">플레이어 계정 검색</label>
+              <div><input id="gm-search" type="search" maxlength="40" placeholder="아이디 또는 닉네임" autocomplete="off"><button class="arcade-btn secondary" type="submit">검색</button></div>
+            </form>
+            <div class="gm-account-count" id="gm-account-count">계정 목록을 불러오는 중...</div>
+            <div class="gm-account-list" id="gm-account-list"><p class="gm-empty">계정 목록을 불러오는 중...</p></div>
+          </aside>
+          <section class="gm-detail-panel" id="gm-detail-panel" hidden>
+            <div class="gm-selected-heading">
+              <div><span class="gm-eyebrow">SELECTED ACCOUNT</span><h3 id="gm-selected-name">계정</h3><p id="gm-selected-meta"></p></div>
+              <div class="gm-balance"><small>보유 골드</small><strong id="gm-current-gold">0 G</strong><small id="gm-owned-count">선수 0명</small></div>
+            </div>
+            <section class="gm-section">
+              <h4>재화 관리</h4>
+              <p>입력한 금액을 지급하거나 회수하고, 보유량을 직접 설정할 수 있습니다.</p>
+              <div class="gm-gold-controls">
+                <label for="gm-gold-amount">골드 수량</label>
+                <input id="gm-gold-amount" type="number" min="0" step="1" inputmode="numeric" placeholder="예: 100000">
+                <div class="gm-action-row">
+                  <button class="arcade-btn" id="gm-gold-add" type="button">골드 지급 +</button>
+                  <button class="arcade-btn secondary" id="gm-gold-subtract" type="button">골드 회수 −</button>
+                  <button class="arcade-btn secondary" id="gm-gold-set" type="button">보유량 설정</button>
+                </div>
+              </div>
+            </section>
+            <section class="gm-section">
+              <h4>선수 관리</h4>
+              <p>선수 이름이나 포지션을 검색해 계정에 지급할 수 있습니다. 보유 선수는 아래 목록에서 회수할 수 있습니다.</p>
+              <label class="gm-player-search-label" for="gm-player-search">선수 검색</label>
+              <input id="gm-player-search" type="search" maxlength="50" autocomplete="off" placeholder="예: 스테픈 커리 / S. Curry / PG">
+              <div class="gm-player-choices" id="gm-player-choices"><p class="gm-empty">선수 이름을 검색해 주세요.</p></div>
+              <h5>현재 보유 선수</h5>
+              <div class="gm-owned-list" id="gm-owned-list"></div>
+            </section>
+            <p class="gm-status" id="gm-status" role="status" aria-live="polite"></p>
+          </section>
+          <section class="gm-detail-empty" id="gm-detail-empty"><strong>관리할 계정을 선택하세요.</strong><span>왼쪽 목록에서 계정을 선택하면 선수와 재화를 관리할 수 있습니다.</span></section>
+        </div>
+        <footer class="gm-footer"><span>모든 변경 사항은 서버 저장 데이터에 즉시 반영됩니다.</span><span>GM 전용 권한 확인됨</span></footer>
+      </section>
     </div>
 
     <div id="draw-overlay" class="draw-overlay" hidden>
@@ -1472,6 +1523,27 @@ function frame(timestamp: number): void {
 const accountBox = document.querySelector<HTMLDivElement>('#account-box')!;
 const accountName = document.querySelector<HTMLSpanElement>('#account-name')!;
 const accountButton = document.querySelector<HTMLButtonElement>('#account-btn')!;
+const gmOpenButton = document.querySelector<HTMLButtonElement>('#gm-open-btn')!;
+const gmOverlay = document.querySelector<HTMLDivElement>('#gm-overlay')!;
+const gmCloseButton = document.querySelector<HTMLButtonElement>('#gm-close-btn')!;
+const gmSearchForm = document.querySelector<HTMLFormElement>('#gm-search-form')!;
+const gmSearch = document.querySelector<HTMLInputElement>('#gm-search')!;
+const gmAccountCount = document.querySelector<HTMLElement>('#gm-account-count')!;
+const gmAccountList = document.querySelector<HTMLDivElement>('#gm-account-list')!;
+const gmDetailPanel = document.querySelector<HTMLElement>('#gm-detail-panel')!;
+const gmDetailEmpty = document.querySelector<HTMLElement>('#gm-detail-empty')!;
+const gmSelectedName = document.querySelector<HTMLElement>('#gm-selected-name')!;
+const gmSelectedMeta = document.querySelector<HTMLElement>('#gm-selected-meta')!;
+const gmCurrentGold = document.querySelector<HTMLElement>('#gm-current-gold')!;
+const gmOwnedCount = document.querySelector<HTMLElement>('#gm-owned-count')!;
+const gmGoldAmount = document.querySelector<HTMLInputElement>('#gm-gold-amount')!;
+const gmGoldAdd = document.querySelector<HTMLButtonElement>('#gm-gold-add')!;
+const gmGoldSubtract = document.querySelector<HTMLButtonElement>('#gm-gold-subtract')!;
+const gmGoldSet = document.querySelector<HTMLButtonElement>('#gm-gold-set')!;
+const gmPlayerSearch = document.querySelector<HTMLInputElement>('#gm-player-search')!;
+const gmPlayerChoices = document.querySelector<HTMLDivElement>('#gm-player-choices')!;
+const gmOwnedList = document.querySelector<HTMLDivElement>('#gm-owned-list')!;
+const gmStatus = document.querySelector<HTMLElement>('#gm-status')!;
 const accountOverlay = document.querySelector<HTMLDivElement>('#account-overlay')!;
 const accountForm = document.querySelector<HTMLFormElement>('#account-form')!;
 const accountUsername = document.querySelector<HTMLInputElement>('#account-username')!;
@@ -1493,6 +1565,7 @@ function setAccountMode(mode: 'login' | 'register'): void {
 
 function syncAccountUi(): void {
   const profile = getProfile();
+  gmOpenButton.hidden = !hasAdminAccess();
   accountName.textContent = profile ? profile.nickname : '게스트';
   accountName.title = profile ? '아이디: ' + profile.username : '로그인하지 않으면 이 기기에만 저장돼요';
   accountButton.textContent = isLoggedIn() ? '로그아웃' : '로그인';
@@ -1548,6 +1621,207 @@ accountForm.addEventListener('submit', (event) => {
     accountSubmit.disabled = false;
   });
 });
+
+type GmAccountSummary = {
+  username: string; nickname: string; created: number; gold: number; player_count: number; draws: number;
+};
+type GmAccountDetail = {
+  username: string; nickname: string; created: number; gold: number; owned: string[]; draws: number; lineup: string[];
+};
+type GmAccountListResponse = { accounts: GmAccountSummary[]; total: number; limit: number };
+type GmAccountResponse = { account: GmAccountDetail; save: SaveData; changed?: boolean };
+let gmSelectedAccount: GmAccountDetail | null = null;
+let gmAccountRows: GmAccountSummary[] = [];
+const GM_PLAYER_CATALOG = [...STARTER_PLAYERS, ...PLAYERS];
+
+function setGmStatus(message: string, isError = false): void {
+  gmStatus.textContent = message;
+  gmStatus.classList.toggle('error', isError);
+}
+
+function renderGmAccounts(): void {
+  if (!gmAccountRows.length) {
+    gmAccountList.innerHTML = '<p class="gm-empty">검색 결과가 없습니다.</p>';
+    return;
+  }
+  gmAccountList.innerHTML = gmAccountRows.map((account) => `
+    <button class="gm-account-row ${gmSelectedAccount?.username === account.username ? 'active' : ''}" type="button" data-gm-account="${escapeText(account.username)}">
+      <span class="gm-account-row-main"><strong>${escapeText(account.nickname)}</strong><small>@${escapeText(account.username)}</small></span>
+      <span class="gm-account-row-stats"><b>${account.gold.toLocaleString('ko-KR')} G</b><small>선수 ${account.player_count}명</small></span>
+    </button>
+  `).join('');
+}
+
+async function loadGmAccounts(query = ''): Promise<void> {
+  gmAccountCount.textContent = '계정 목록을 불러오는 중...';
+  gmAccountList.innerHTML = '<p class="gm-empty">검색 중...</p>';
+  try {
+    const data = await apiRequest<GmAccountListResponse>('/api/admin/accounts', { query });
+    gmAccountRows = data.accounts;
+    gmAccountCount.textContent = query
+      ? '검색 결과 ' + data.accounts.length + '명 / 전체 일치 ' + data.total + '명'
+      : '등록 계정 ' + data.total + '명 · 최근 ' + data.accounts.length + '명 표시';
+    renderGmAccounts();
+  } catch (error) {
+    gmAccountRows = [];
+    gmAccountCount.textContent = '계정 목록을 불러오지 못했습니다.';
+    gmAccountList.innerHTML = '<p class="gm-empty error">' + escapeText(error instanceof Error ? error.message : '권한을 확인해 주세요.') + '</p>';
+  }
+}
+
+function renderGmOwnedPlayers(): void {
+  if (!gmSelectedAccount) {
+    gmOwnedList.innerHTML = '';
+    return;
+  }
+  const ownedPlayers = gmSelectedAccount.owned
+    .map((id) => findPlayer(id))
+    .filter((player): player is PlayerProfile => !!player);
+  gmOwnedList.innerHTML = ownedPlayers.length ? ownedPlayers.map((player) => `
+    <div class="gm-owned-row">
+      <span><strong>${escapeText(localizePlayerName(player.name))}</strong><small>${player.position} · #${player.number}</small></span>
+      ${STARTER_PLAYERS.some((starter) => starter.id === player.id)
+        ? '<em>기본</em>'
+        : `<button type="button" class="gm-remove-player" data-gm-revoke-player="${escapeText(player.id)}">회수</button>`}
+    </div>
+  `).join('') : '<p class="gm-empty">보유 선수가 없습니다.</p>';
+}
+
+function renderGmPlayerChoices(): void {
+  const query = gmPlayerSearch.value.trim().toLowerCase();
+  if (!query) {
+    gmPlayerChoices.innerHTML = '<p class="gm-empty">선수 이름 또는 포지션을 입력해 검색하세요.</p>';
+    return;
+  }
+  const matches = GM_PLAYER_CATALOG.filter((player) =>
+    player.name.toLowerCase().includes(query) ||
+    localizePlayerName(player.name).toLowerCase().includes(query) ||
+    player.position.toLowerCase() === query
+  ).slice(0, 18);
+  gmPlayerChoices.innerHTML = matches.length ? matches.map((player) => {
+    const owned = !!gmSelectedAccount?.owned.includes(player.id);
+    return `
+      <div class="gm-player-choice">
+        <span><strong>${escapeText(localizePlayerName(player.name))}</strong><small>${player.position} · #${player.number} · 민첩 ${player.stats.speed.toFixed(1)} / 3점 ${player.stats.threePoint.toFixed(1)}</small></span>
+        <button type="button" class="gm-grant-player" data-gm-grant-player="${escapeText(player.id)}" ${owned ? 'disabled' : ''}>${owned ? '보유 중' : '선수 지급 +'}</button>
+      </div>`;
+  }).join('') : '<p class="gm-empty">일치하는 선수가 없습니다.</p>';
+}
+
+function renderGmSelectedAccount(): void {
+  const account = gmSelectedAccount;
+  gmDetailPanel.hidden = !account;
+  gmDetailEmpty.hidden = !!account;
+  if (!account) return;
+  gmSelectedName.textContent = account.nickname + ' (@' + account.username + ')';
+  gmSelectedMeta.textContent = '가입일 ' + new Date(account.created).toLocaleDateString('ko-KR') +
+    ' · 선수 뽑기 ' + account.draws.toLocaleString('ko-KR') + '회';
+  gmCurrentGold.textContent = account.gold.toLocaleString('ko-KR') + ' G';
+  gmOwnedCount.textContent = '보유 선수 ' + account.owned.length + '명';
+  renderGmOwnedPlayers();
+  renderGmPlayerChoices();
+  renderGmAccounts();
+}
+
+async function selectGmAccount(username: string): Promise<void> {
+  setGmStatus('');
+  try {
+    const data = await apiRequest<GmAccountResponse>('/api/admin/account', { username });
+    gmSelectedAccount = data.account;
+    renderGmSelectedAccount();
+  } catch (error) {
+    setGmStatus(error instanceof Error ? error.message : '계정 정보를 불러오지 못했습니다.', true);
+  }
+}
+
+async function refreshGmAfterMutation(data: GmAccountResponse, successMessage: string): Promise<void> {
+  gmSelectedAccount = data.account;
+  renderGmSelectedAccount();
+  if (getProfile()?.username === data.account.username) applySave(data.save);
+  setGmStatus(successMessage);
+  await loadGmAccounts(gmSearch.value.trim());
+}
+
+async function changeGmPlayer(playerId: string, grant: boolean): Promise<void> {
+  if (!gmSelectedAccount) return;
+  try {
+    const data = await apiRequest<GmAccountResponse>(
+      grant ? '/api/admin/player/grant' : '/api/admin/player/revoke',
+      { username: gmSelectedAccount.username, playerId }
+    );
+    const player = findPlayer(playerId);
+    await refreshGmAfterMutation(data, data.changed === false
+      ? '이미 보유 중인 선수입니다.'
+      : (player ? localizePlayerName(player.name) : '선수') + (grant ? ' 지급 완료!' : ' 회수 완료!'));
+  } catch (error) {
+    setGmStatus(error instanceof Error ? error.message : '선수 변경에 실패했습니다.', true);
+  }
+}
+
+async function changeGmGold(mode: 'add' | 'subtract' | 'set'): Promise<void> {
+  if (!gmSelectedAccount) {
+    setGmStatus('먼저 관리할 계정을 선택해 주세요.', true);
+    return;
+  }
+  const amount = Number(gmGoldAmount.value);
+  if (!Number.isSafeInteger(amount) || amount < 0 || (mode !== 'set' && amount === 0)) {
+    setGmStatus('골드 수량을 0 이상의 정수로 입력해 주세요. 지급·회수는 1 이상이어야 합니다.', true);
+    return;
+  }
+  try {
+    const data = await apiRequest<GmAccountResponse>('/api/admin/gold', {
+      username: gmSelectedAccount.username, mode, amount
+    });
+    const message = mode === 'set'
+      ? '보유 골드를 ' + amount.toLocaleString('ko-KR') + ' G로 설정했습니다.'
+      : amount.toLocaleString('ko-KR') + ' G ' + (mode === 'add' ? '지급' : '회수') + ' 완료!';
+    await refreshGmAfterMutation(data, message);
+  } catch (error) {
+    setGmStatus(error instanceof Error ? error.message : '골드 변경에 실패했습니다.', true);
+  }
+}
+
+gmOpenButton.addEventListener('click', () => {
+  if (!hasAdminAccess()) return;
+  gmOverlay.hidden = false;
+  gmSelectedAccount = null;
+  renderGmSelectedAccount();
+  setGmStatus('');
+  gmPlayerSearch.value = '';
+  void loadGmAccounts();
+  gmSearch.focus({ preventScroll: true });
+});
+gmCloseButton.addEventListener('click', () => { gmOverlay.hidden = true; });
+gmOverlay.addEventListener('click', (event) => {
+  if (event.target === gmOverlay) gmOverlay.hidden = true;
+});
+gmSearchForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  gmSelectedAccount = null;
+  renderGmSelectedAccount();
+  void loadGmAccounts(gmSearch.value.trim());
+});
+gmAccountList.addEventListener('click', (event) => {
+  const row = (event.target as Element).closest<HTMLButtonElement>('[data-gm-account]');
+  if (row?.dataset.gmAccount) void selectGmAccount(row.dataset.gmAccount);
+});
+gmPlayerSearch.addEventListener('input', renderGmPlayerChoices);
+gmPlayerChoices.addEventListener('click', (event) => {
+  const button = (event.target as Element).closest<HTMLButtonElement>('[data-gm-grant-player]');
+  if (button?.dataset.gmGrantPlayer && !button.disabled) void changeGmPlayer(button.dataset.gmGrantPlayer, true);
+});
+gmOwnedList.addEventListener('click', (event) => {
+  const button = (event.target as Element).closest<HTMLButtonElement>('[data-gm-revoke-player]');
+  if (!button?.dataset.gmRevokePlayer) return;
+  const player = findPlayer(button.dataset.gmRevokePlayer);
+  if (player && window.confirm(localizePlayerName(player.name) + ' 선수를 이 계정에서 회수할까요?')) {
+    void changeGmPlayer(player.id, false);
+  }
+});
+gmGoldAdd.addEventListener('click', () => { void changeGmGold('add'); });
+gmGoldSubtract.addEventListener('click', () => { void changeGmGold('subtract'); });
+gmGoldSet.addEventListener('click', () => { void changeGmGold('set'); });
+
 
 // The account features exist only where the N-OH-BA server runs (Cloudflare);
 // a static mirror such as GitHub Pages keeps the guest-only game.

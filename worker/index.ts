@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { DRAW_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, rollDraw, type MatchOutcome } from '../src/economy';
 import { normalizeLeagueCareer, type LeagueCareer } from '../src/league';
+import { findPlayer } from '../src/players';
 
 /**
  * N-OH-BA server: serves the built game and a small JSON API for accounts.
@@ -122,10 +123,10 @@ export class Directory extends DurableObject<Env> {
 
   // ---------------------------------------------------------------- helpers
 
-  private profileOf(userId: number): { username: string; nickname: string } {
+  private profileOf(userId: number): { username: string; nickname: string; isAdmin: boolean } {
     const row = this.sql.exec<{ username: string; nickname: string }>('SELECT username, nickname FROM users WHERE id = ?', userId).toArray()[0];
     if (!row) throw new HttpError(401, '계정을 찾을 수 없습니다. 다시 로그인해 주세요.');
-    return row;
+    return { ...row, isAdmin: userId === 1 };
   }
 
   private saveOf(userId: number): PublicSave {
@@ -165,6 +166,11 @@ export class Directory extends DurableObject<Env> {
         case 'draw': data = await this.draw(token); break;
         case 'match/start': data = await this.startMatch(token); break;
         case 'match/finish': data = await this.finishMatch(token, body.ticket, body.outcome); break;
+        case 'admin/accounts': data = this.adminAccounts(token, body.query); break;
+        case 'admin/account': data = this.adminAccount(token, body.username); break;
+        case 'admin/player/grant': data = this.adminChangePlayer(token, body.username, body.playerId, true); break;
+        case 'admin/player/revoke': data = this.adminChangePlayer(token, body.username, body.playerId, false); break;
+        case 'admin/gold': data = this.adminChangeGold(token, body.username, body.mode, body.amount); break;
         default: throw new HttpError(404, '없는 API입니다.');
       }
       return { status: 200, data: { ok: true, ...data } };
@@ -224,6 +230,108 @@ export class Directory extends DurableObject<Env> {
     const row = this.sql.exec<{ user_id: number; expires: number }>('SELECT user_id, expires FROM sessions WHERE token = ?', token).toArray()[0];
     if (!row || row.expires < Date.now()) throw new HttpError(401, '로그인이 만료되었습니다. 다시 로그인해 주세요.');
     return row.user_id;
+  }
+
+  /** GM actions are authorized by the server; account id 1 is the original owner account. */
+  private adminAuth(token: string | null): number {
+    const userId = this.auth(token);
+    if (userId !== 1) throw new HttpError(403, 'GM 권한이 있는 계정만 사용할 수 있습니다.');
+    return userId;
+  }
+
+  private adminTarget(usernameRaw: unknown): { id: number; username: string; nickname: string; created: number } {
+    const username = String(usernameRaw ?? '').trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,16}$/.test(username)) throw new HttpError(400, '대상 계정을 선택해 주세요.');
+    const row = this.sql.exec<{ id: number; username: string; nickname: string; created: number }>(
+      'SELECT id, username, nickname, created FROM users WHERE username = ?', username
+    ).toArray()[0];
+    if (!row) throw new HttpError(404, '해당 계정을 찾을 수 없습니다.');
+    return row;
+  }
+
+  private adminView(userId: number): Record<string, unknown> {
+    const profile = this.profileOf(userId);
+    const save = this.saveOf(userId);
+    const created = this.sql.exec<{ created: number }>('SELECT created FROM users WHERE id = ?', userId).one().created;
+    return { account: { ...profile, created, gold: save.gold, owned: save.owned, draws: save.draws, lineup: save.lineup }, save };
+  }
+
+  private adminAccounts(token: string | null, queryRaw: unknown): Record<string, unknown> {
+    this.adminAuth(token);
+    const query = String(queryRaw ?? '').trim().toLowerCase().slice(0, 40);
+    const pattern = '%' + query + '%';
+    const where = query ? 'WHERE instr(lower(u.username), ?) > 0 OR instr(lower(u.nickname), ?) > 0' : '';
+    const args = query ? [pattern.replaceAll('%', '\\%'), pattern.replaceAll('%', '\\%')] : [];
+    // instr() treats the search string literally, so wildcards are not needed.
+    const search = query ? 'WHERE instr(lower(u.username), ?) > 0 OR instr(lower(u.nickname), ?) > 0' : '';
+    const searchArgs = query ? [query, query] : [];
+    const rows = this.sql.exec<{
+      username: string; nickname: string; created: number; gold: number; player_count: number; draws: number;
+    }>(
+      `SELECT u.username, u.nickname, u.created, COALESCE(s.gold, 0) AS gold,
+        COALESCE(json_array_length(s.owned), 0) AS player_count, COALESCE(s.draws, 0) AS draws
+       FROM users u LEFT JOIN saves s ON s.user_id = u.id
+       ${search} ORDER BY u.created DESC LIMIT 250`,
+      ...searchArgs
+    ).toArray();
+    const total = this.sql.exec<{ count: number }>(
+      `SELECT COUNT(*) AS count FROM users u ${search}`, ...searchArgs
+    ).one().count;
+    return { accounts: rows, total, limit: 250 };
+  }
+
+  private adminAccount(token: string | null, usernameRaw: unknown): Record<string, unknown> {
+    this.adminAuth(token);
+    const target = this.adminTarget(usernameRaw);
+    return this.adminView(target.id);
+  }
+
+  private adminChangePlayer(token: string | null, usernameRaw: unknown, playerIdRaw: unknown, grant: boolean): Record<string, unknown> {
+    this.adminAuth(token);
+    const target = this.adminTarget(usernameRaw);
+    const playerId = String(playerIdRaw ?? '');
+    if (!findPlayer(playerId)) throw new HttpError(400, '선수 목록에서 유효한 선수를 선택해 주세요.');
+    const save = this.saveOf(target.id);
+    const alreadyOwned = save.owned.includes(playerId);
+    if (grant && !alreadyOwned) {
+      save.owned.push(playerId);
+    } else if (!grant && alreadyOwned) {
+      if (STARTER_IDS.includes(playerId)) throw new HttpError(400, '기본 선수는 회수할 수 없습니다.');
+      save.owned = save.owned.filter((id) => id !== playerId);
+      save.lineup = save.lineup.filter((id) => id !== playerId);
+    } else {
+      return { ...this.adminView(target.id), changed: false };
+    }
+    this.sql.exec(
+      'UPDATE saves SET owned = ?, lineup = ? WHERE user_id = ?',
+      JSON.stringify(save.owned), JSON.stringify(save.lineup), target.id
+    );
+    return { ...this.adminView(target.id), changed: true };
+  }
+
+  private adminChangeGold(token: string | null, usernameRaw: unknown, modeRaw: unknown, amountRaw: unknown): Record<string, unknown> {
+    this.adminAuth(token);
+    const target = this.adminTarget(usernameRaw);
+    const amount = Number(amountRaw);
+    const mode = String(modeRaw ?? '');
+    if (!Number.isSafeInteger(amount) || amount < 0) {
+      throw new HttpError(400, '골드는 0 이상의 안전한 정수로 입력해 주세요.');
+    }
+    const save = this.saveOf(target.id);
+    let nextGold: number;
+    if (mode === 'add') {
+      nextGold = save.gold + amount;
+      if (!Number.isSafeInteger(nextGold)) throw new HttpError(400, '골드가 안전한 숫자 범위를 넘습니다.');
+    } else if (mode === 'subtract') {
+      if (amount > save.gold) throw new HttpError(400, '보유 골드보다 많이 회수할 수 없습니다.');
+      nextGold = save.gold - amount;
+    } else if (mode === 'set') {
+      nextGold = amount;
+    } else {
+      throw new HttpError(400, '잘못된 골드 관리 방식입니다.');
+    }
+    this.sql.exec('UPDATE saves SET gold = ? WHERE user_id = ?', nextGold, target.id);
+    return this.adminView(target.id);
   }
 
   private async logout(token: string | null): Promise<Record<string, unknown>> {
@@ -304,7 +412,7 @@ async function readBody(request: Request): Promise<Record<string, unknown>> {
   }
 }
 
-const POST_ACTIONS = new Set(['register', 'login', 'logout', 'lineup', 'league', 'draw', 'match/start', 'match/finish']);
+const POST_ACTIONS = new Set(['register', 'login', 'logout', 'lineup', 'league', 'draw', 'match/start', 'match/finish', 'admin/accounts', 'admin/account', 'admin/player/grant', 'admin/player/revoke', 'admin/gold']);
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
