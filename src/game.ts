@@ -98,6 +98,7 @@ export class GameEngine {
   texts: FloatingText[] = [];
   cameraShake = 0;
   cameraZoomPulse = 0;
+  buzzerReplay: { phase: 'flight' | 'result' | 'return'; outcome: 'pending' | 'made' | 'missed'; elapsed: number; impactTimer: number } | null = null;
   shotMeter: ShotMeterState | null = null;
   hitStop = 0;
   gameTime = 0;
@@ -155,6 +156,7 @@ export class GameEngine {
     this.texts = [];
     this.cameraShake = 0;
     this.cameraZoomPulse = 0;
+    this.buzzerReplay = null;
     this.shotMeter = null;
     this.hitStop = 0;
     this.gameTime = 0;
@@ -198,6 +200,7 @@ export class GameEngine {
     this.texts = [];
     this.cameraShake = 0;
     this.cameraZoomPulse = 0;
+    this.buzzerReplay = null;
     this.shotMeter = null;
     this.hitStop = 0;
     this.gameTime = 0;
@@ -268,6 +271,7 @@ export class GameEngine {
     this.scoreFlash = Math.max(0, this.scoreFlash - dt);
     this.cameraShake = Math.max(0, this.cameraShake - dt);
     this.cameraZoomPulse = Math.max(0, this.cameraZoomPulse - dt * 0.7);
+    this.tickBuzzerReplay(dt);
     for (const key of Object.keys(this.netSway)) {
       const k = Number(key);
       this.netSway[k] = Math.max(0, this.netSway[k] - dt * 1.6);
@@ -300,8 +304,15 @@ export class GameEngine {
       if (this.timeLeft <= 0) {
         this.pendingQuarterEnd = true;
         playSfx('buzzer', 0.9);
-        this.announce('버저!', 1.3);
-        if (ball.mode !== 'shot' && !this.anyShotInProgress()) this.finishQuarter();
+        if (ball.mode === 'shot' && ball.shotTeam !== null) {
+          this.buzzerReplay = { phase: 'flight', outcome: 'pending', elapsed: 0, impactTimer: 0 };
+          this.announce('버저비터!', 1.5);
+          this.cameraShake = Math.max(this.cameraShake, 0.1);
+          this.emit(ball.x, ball.y, ball.z, '#ffe18a', 10, 130);
+        } else {
+          this.announce('버저!', 1.3);
+          if (!this.anyShotInProgress()) this.finishQuarter();
+        }
       }
       if (ball.mode !== 'shot' && !this.pendingQuarterEnd) {
         this.shotClock = Math.max(0, this.shotClock - dt);
@@ -401,6 +412,11 @@ export class GameEngine {
       const events = stepBall(ball, this.actors, dt);
       if (events.rim) {
         playSfx('rim', 0.72);
+        if (this.buzzerReplay?.phase === 'flight') {
+          this.buzzerReplay.impactTimer = 0.28;
+          this.cameraShake = Math.max(this.cameraShake, 0.12);
+          this.emit(ball.x, ball.y, ball.z, '#fff0ad', 12, 190);
+        }
         this.emit(ball.x, ball.y, ball.z, '#ffd18a', 5, 120);
         const hoop = ball.x < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
         this.rimShake[hoop.x] = 1;
@@ -412,7 +428,11 @@ export class GameEngine {
       if (events.ground && previousMode !== 'dead' && Math.abs(ball.vz) > 120) playSfx('dribble', 0.5);
       if (events.scored && previousMode !== 'dead') {
         this.handleScore();
+        this.resolveBuzzerReplay('made');
       } else if (previousMode !== 'dead') {
+        if (this.buzzerReplay?.phase === 'flight' && previousMode === 'shot' && ball.mode !== 'shot') {
+          this.resolveBuzzerReplay('missed');
+        }
         if (events.caught) this.handleCatch(events.caught, previousMode);
         else if (events.out) {
           this.announce('아웃 오브 바운드', 0.9);
@@ -434,12 +454,13 @@ export class GameEngine {
       if (this.deadTimer === 0 && this.deadNext) {
         const next = this.deadNext;
         this.deadNext = null;
-        if (this.pendingQuarterEnd) this.finishQuarter();
-        else this.startInbound(next.team, next.hoopX, false);
+        if (this.pendingQuarterEnd) {
+          if (!this.buzzerReplay) this.finishQuarter();
+        } else this.startInbound(next.team, next.hoopX, false);
       }
     }
 
-    if (this.pendingQuarterEnd && this.deadTimer <= 0 && ball.mode !== 'shot' && !this.anyShotInProgress()) {
+    if (this.pendingQuarterEnd && !this.buzzerReplay && this.deadTimer <= 0 && ball.mode !== 'shot' && !this.anyShotInProgress()) {
       if (ball.mode !== 'dead') this.finishQuarter();
     }
 
@@ -573,6 +594,38 @@ export class GameEngine {
   private announce(text: string, time: number): void {
     this.announcement = text;
     this.announcementTimer = time;
+  }
+
+  private tickBuzzerReplay(dt: number): void {
+    const replay = this.buzzerReplay;
+    if (!replay) return;
+    replay.elapsed += dt;
+    replay.impactTimer = Math.max(0, replay.impactTimer - dt);
+    if (replay.phase === 'result' && replay.elapsed >= 0.9) {
+      replay.phase = 'return';
+      replay.elapsed = 0;
+    } else if (replay.phase === 'return' && replay.elapsed >= 0.68) {
+      this.buzzerReplay = null;
+    }
+  }
+
+  private resolveBuzzerReplay(outcome: 'made' | 'missed'): void {
+    const replay = this.buzzerReplay;
+    if (!replay || replay.phase !== 'flight') return;
+    replay.phase = 'result';
+    replay.outcome = outcome;
+    replay.elapsed = 0;
+    replay.impactTimer = 0.32;
+    this.cameraShake = Math.max(this.cameraShake, outcome === 'made' ? 0.28 : 0.18);
+    this.hitStop = Math.max(this.hitStop, outcome === 'made' ? 0.1 : 0.06);
+    if (outcome === 'made') {
+      this.announce('버저비터 성공!', 1.7);
+      this.emit(this.ball?.x ?? HOOPS.left.x, this.ball?.y ?? 300, this.ball?.z ?? RIM_Z, '#ffe28a', 30, 250);
+      this.emit(this.ball?.x ?? HOOPS.left.x, this.ball?.y ?? 300, this.ball?.z ?? RIM_Z, '#ffffff', 14, 180);
+    } else {
+      this.announce('버저비터 실패!', 1.7);
+      this.emit(this.ball?.x ?? HOOPS.left.x, this.ball?.y ?? 300, this.ball?.z ?? RIM_Z, '#ffad75', 18, 170);
+    }
   }
 
   private anyShotInProgress(): boolean {
@@ -952,6 +1005,7 @@ export class GameEngine {
 
   private blockShot(def: Actor, shooter: Actor | null): void {
     const ball = this.ball!;
+    if (this.buzzerReplay?.phase === 'flight') this.resolveBuzzerReplay('missed');
     if (shooter) {
       shooter.shot = null;
       shooter.action = 'jump';
