@@ -30,8 +30,9 @@ export const RARITY_ODDS: Array<[DrawRarity, number]> = [
 export const STARTER_IDS = STARTER_PLAYERS.map((player) => player.id);
 const starterSet = new Set(STARTER_IDS);
 
+// Rounded to tenths: adding decimal ratings can give e.g. 31.099999… instead of 31.1.
 const statTotal = (player: PlayerProfile): number =>
-  player.stats.speed + player.stats.threePoint + player.stats.dunk + player.stats.defense;
+  Math.round((player.stats.speed + player.stats.threePoint + player.stats.dunk + player.stats.defense) * 10) / 10;
 
 /** Tier by tuned total rating: 33.1+ legend (12 players), 31.1–33.0 rare (34), the rest common (54). */
 export function rarityOf(player: PlayerProfile): Rarity {

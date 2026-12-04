@@ -1183,3 +1183,5 @@ html.immersive body {
 @media (max-width: 680px) {
   .topbar-right .topbar-tag { display: none; }
 }
+.account-title { display: none; margin: 6px 0 0; text-align: center; color: #f3e8ca; font: 900 26px monospace; letter-spacing: .12em; }
+.welcome .account-title { display: block; }
