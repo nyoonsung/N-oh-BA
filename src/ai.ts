@@ -49,7 +49,8 @@ export function estimateShotChance(shooter: Actor, opponents: Actor[], hoopX: nu
   if (distance < 70) chance = 0.62 + Math.min(10, stats.dunk + fire) * 0.025;
   else {
     const skill = value === 3 ? Math.min(10, stats.threePoint + fire) : Math.min(10, (stats.threePoint + stats.dunk) / 2 + 1 + fire);
-    chance = 0.62 - distance * 0.0011 + (skill - 5) * 0.025;
+    const skillImpact = value === 3 ? 0.04 : 0.025;
+    chance = 0.62 - distance * 0.0011 + (skill - 5) * skillImpact;
   }
   const contest = opponents.reduce((m, o) => Math.min(m, distance2D(shooter.x, shooter.y, o.x, o.y)), 999);
   if (contest < 80) chance -= (80 - contest) * 0.004;
