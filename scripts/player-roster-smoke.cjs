@@ -49,6 +49,6 @@ for (const [position, names] of Object.entries(featured)) {
 assert.equal(RARITY_ODDS.reduce((sum, [, odds]) => sum + odds, 0), 1, 'Draw odds must still add up to 100%.');
 const tierSizes = ['common', 'rare', 'legend'].map((tier) => poolSize(tier));
 assert.ok(tierSizes.every((size) => size > 0), 'Every draw rarity must have players.');
-assert.equal(tierSizes.reduce((sum, size) => sum + size, 0), 300, 'Rarity pools must include every draw player exactly once.');
+assert.equal(tierSizes.reduce((sum, size) => sum + size, 0), 350, 'Rarity pools must include every draw player exactly once.');
 
 console.log('Player roster tests passed: 350 players, 70 per position, stable existing IDs, unique names, valid profiles, and draw pools.');
