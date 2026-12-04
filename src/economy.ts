@@ -37,7 +37,7 @@ const starterSet = new Set(STARTER_IDS);
 type StatWeights = { speed: number; threePoint: number; dunk: number; defense: number };
 const POSITION_RATING_WEIGHTS: Record<Position, StatWeights> = {
   PG: { speed: 0.25, threePoint: 0.50, dunk: 0.05, defense: 0.20 },
-  SG: { speed: 0.24, threePoint: 0.36, dunk: 0.20, defense: 0.20 },
+  SG: { speed: 0.20, threePoint: 0.45, dunk: 0.15, defense: 0.20 },
   SF: { speed: 0.22, threePoint: 0.25, dunk: 0.25, defense: 0.28 },
   PF: { speed: 0.16, threePoint: 0.14, dunk: 0.34, defense: 0.36 },
   C:  { speed: 0.12, threePoint: 0.10, dunk: 0.38, defense: 0.40 }
