@@ -12,13 +12,13 @@ export const SHOT_METER_WINDOW = 0.62;
 /** Seconds after which a held shot releases automatically (late). */
 export const SHOT_AUTO_RELEASE = 0.78;
 
-export function getShotMeterZones(distance: number, skill = 7, threePoint = false): ShotMeterZones {
+export function getShotMeterZones(distance: number, skill = 7, threePoint = false, center = 0.7): ShotMeterZones {
   const distanceFactor = Math.max(0, Math.min(1, (distance - 90) / 420));
   const skillFactor = (skill - 5) / 5;
   const skillScale = threePoint ? 0.04 : 0.025;
   const greenHalf = Math.max(0.035, 0.11 - distanceFactor * 0.055 + skillFactor * skillScale);
   return {
-    center: 0.7,
+    center: Math.max(0.5, Math.min(0.9, center)),
     perfectHalf: greenHalf * 0.32,
     greenHalf,
     orangeHalf: greenHalf + 0.13 - distanceFactor * 0.03
@@ -29,8 +29,8 @@ export function getShotMeterPosition(elapsed: number): number {
   return Math.max(0, Math.min(1, elapsed / SHOT_METER_WINDOW));
 }
 
-export function getShotTiming(distance: number, position: number, skill = 7, threePoint = false): ShotTiming {
-  const zones = getShotMeterZones(distance, skill, threePoint);
+export function getShotTiming(distance: number, position: number, skill = 7, threePoint = false, center = 0.7): ShotTiming {
+  const zones = getShotMeterZones(distance, skill, threePoint, center);
   const offset = Math.abs(position - zones.center);
   if (offset <= zones.perfectHalf) return 'perfect';
   if (offset <= zones.greenHalf) return 'green';
