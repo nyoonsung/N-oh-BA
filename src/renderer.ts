@@ -9,6 +9,7 @@ import type { Actor } from './physics';
 import { localizePlayerName } from './localization';
 import { getShotMeterZones } from './shot-meter';
 import { getShotMechanics, getShotProgress, getShotSpriteFrame } from './shooting';
+import { DUNK_SPRITE_FRAMES, getDunkAnimationFrame } from './dunking';
 import { ANCHOR_X, ANCHOR_Y, BALL_ANCHOR, getBallSprite, getPlayerSprite, type SpritePose } from './pixel-sprite';
 
 // ---------------------------------------------------------------------------
@@ -399,14 +400,17 @@ function choosePose(actor: Actor, game: GameEngine): { pose: SpritePose; frame: 
   const speed = Math.hypot(actor.vx, actor.vy);
   const t = actor.animTime;
   if (actor.shot) {
-    if (actor.shot.kind === 'dunk') return { pose: 'dunk', frame: 0 };
+    if (actor.shot.kind === 'dunk') return {
+      pose: 'dunk',
+      frame: actor.shot.dunkStyle ? getDunkAnimationFrame(actor.shot.elapsed, actor.shot.releaseAt) : 0
+    };
     const mechanics = getShotMechanics(actor.profile);
     const progress = getShotProgress(actor.shot.elapsed, actor.shot.releaseAt, mechanics.meterCenter);
     return { pose: 'shoot', frame: getShotSpriteFrame(progress) };
   }
   switch (actor.action) {
     case 'shoot': return { pose: 'shootRelease', frame: 0 };
-    case 'dunk': return { pose: 'dunk', frame: 0 };
+    case 'dunk': return { pose: 'dunk', frame: actor.dunkStyle ? DUNK_SPRITE_FRAMES - 1 : 0 };
     case 'block': return { pose: 'block', frame: 0 };
     case 'jump': return { pose: 'jump', frame: 0 };
     case 'pass': return { pose: 'pass', frame: 0 };
@@ -445,7 +449,8 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   const sy = Math.round(worldY(actor.y, actor.z));
   const { pose, frame } = choosePose(actor, game);
   const shotStyle = pose === 'shoot' || pose === 'shootRelease' ? getShotMechanics(actor.profile).style : undefined;
-  const sprite = getPlayerSprite(actor.profile, actor.team, actor.view, pose, frame, shotStyle);
+  const dunkStyle = pose === 'dunk' ? (actor.shot?.kind === 'dunk' ? actor.shot.dunkStyle : actor.dunkStyle) : null;
+  const sprite = getPlayerSprite(actor.profile, actor.team, actor.view, pose, frame, shotStyle, dunkStyle);
   const flip = actor.view === 'side' && actor.facing < 0;
   ctx.save();
   if (flip) {
