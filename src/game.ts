@@ -99,6 +99,7 @@ export class GameEngine {
   stats = { jumper: [0, 0], three: [0, 0], layup: [0, 0], dunk: [0, 0], steals: 0, intercepts: 0, blocks: 0, rebounds: 0, outs: 0, violations: 0 };
   /** When true the CPU also drives the user's team (attract mode / testing). */
   demoMode = false;
+  private cpuSkill = CPU_SKILL;
   lastScoreTeam: TeamId | null = null;
   private deadTimer = 0;
   private deadNext: { team: TeamId; hoopX: number | null } | null = null;
@@ -114,10 +115,11 @@ export class GameEngine {
   private dribbleSoundPhase = 0;
   private lastShotKind: 'jumper' | 'three' | 'layup' | 'dunk' = 'jumper';
 
-  start(userRoster: PlayerProfile[], opponentRoster: PlayerProfile[]): void {
+  start(userRoster: PlayerProfile[], opponentRoster: PlayerProfile[], cpuSkill = CPU_SKILL): void {
     if (userRoster.length !== 3 || opponentRoster.length !== 3) {
       throw new Error('A 3v3 game requires exactly three players on each team.');
     }
+    this.cpuSkill = Math.max(0.4, Math.min(1, Number.isFinite(cpuSkill) ? cpuSkill : CPU_SKILL));
     this.actors = [];
     this.score = [0, 0];
     this.quarter = 1;
@@ -237,7 +239,7 @@ export class GameEngine {
     // ---------------- movement & AI ----------------
     const aiContextFor = (team: TeamId) => ({
       actors: this.actors, ball, quarter: this.quarter, shotClock: this.shotClock,
-      onFire: this.onFireTeam === team, skill: team === 1 ? CPU_SKILL : TEAMMATE_SKILL,
+      onFire: this.onFireTeam === team, skill: team === 1 ? this.cpuSkill : TEAMMATE_SKILL,
       inbound: ball.mode === 'inbound' ? this.inboundPlan : null
     });
     for (const actor of this.actors) {
