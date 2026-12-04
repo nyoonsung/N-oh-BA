@@ -1549,6 +1549,7 @@ html.immersive body {
 
 /* Global leaderboards */
 .leaderboard-overlay{position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:18px}
+.leaderboard-overlay[hidden]{display:none!important;}
 .leaderboard-backdrop{position:absolute;inset:0;background:rgba(3,8,18,.82);backdrop-filter:blur(7px)}
 .leaderboard-modal{position:relative;width:min(760px,100%);max-height:min(82vh,760px);display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(145deg,#1b2d45,#0d192a);border:1px solid #806d4b;box-shadow:0 24px 90px #000b}
 .leaderboard-header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:20px 22px;border-bottom:1px solid #40556f}
