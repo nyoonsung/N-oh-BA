@@ -707,7 +707,7 @@ export class GameEngine {
     else if (dist < 100) kind = 'layup';
     const value: 2 | 3 = kind === 'jumper' && isThreePointSpot(actor.x, actor.y, hoop.x) ? 3 : 2;
     const dunkStyle = kind === 'dunk'
-      ? chooseDunkStyle(actor.profile.stats.dunk, gameRandom, actor.dunkStyle)
+      ? chooseDunkStyle(actor.profile.stats.dunk, gameRandom, actor.lastDunkStyle)
       : null;
     let chanceBase = est.chance;
     const nearestFoe = opponents.reduce((m, o) => Math.min(m, distance2D(actor.x, actor.y, o.x, o.y) + Math.max(0, (o.x - hoop.x) * hoop.facing - (actor.x - hoop.x) * hoop.facing) * 0), 999);
@@ -779,6 +779,7 @@ export class GameEngine {
     const plan = actor.shot!;
     this.recordTrainingShot(actor);
     actor.dunkStyle = plan.dunkStyle;
+    if (plan.dunkStyle) actor.lastDunkStyle = plan.dunkStyle;
     actor.shot = null;
     actor.action = 'dunk';
     actor.actionTimer = 0.35;
