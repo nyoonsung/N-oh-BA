@@ -1,4 +1,4 @@
-type SfxName = 'dribble' | 'swish' | 'rim' | 'board' | 'dunk' | 'buzzer' | 'pass' | 'steal' | 'block' | 'score';
+export type SfxName = 'dribble' | 'swish' | 'rim' | 'board' | 'dunk' | 'buzzer' | 'pass' | 'steal' | 'block' | 'score';
 
 let context: AudioContext | null = null;
 let master: GainNode | null = null;

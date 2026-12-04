@@ -8,7 +8,7 @@ import {
   attachBall, createActor, createBall, launchShot, makeLooseBall, moveActor, passBall, releaseOwner,
   separateActors, stepBall, updateHeldBall, type Actor, type Ball, type BoxScore
 } from './physics';
-import { playSfx } from './audio';
+import { playSfx, type SfxName } from './audio';
 import { localizePlayerName } from './localization';
 import { SHOT_AUTO_RELEASE, getShotMeterPosition, getShotTiming, timingBonus, type ShotTiming } from './shot-meter';
 
@@ -21,7 +21,17 @@ export interface GameInput {
   shootHeld: boolean;
   shootReleased: boolean;
   switchPressed: boolean;
+  /**
+   * How long the shoot button was held, measured on the player's own device.
+   * Online matches use it so network delay never shifts the release timing.
+   */
+  shootHoldTime?: number;
 }
+
+/** Sound and particle effects recorded on the server and replayed by clients. */
+export type GameEvent =
+  | { k: 's'; n: SfxName; v: number }
+  | { k: 'f'; x: number; y: number; z: number; c: string; n: number; s: number };
 
 export interface Particle {
   x: number; y: number; z: number;
@@ -65,8 +75,8 @@ const EMPTY_INPUT: GameInput = {
   shootHeld: false, shootReleased: false, switchPressed: false
 };
 
-const CPU_SKILL = 0.62;
-const TEAMMATE_SKILL = 0.7;
+export const CPU_SKILL = 0.62;
+export const TEAMMATE_SKILL = 0.7;
 
 export class GameEngine {
   actors: Actor[] = [];
@@ -76,7 +86,17 @@ export class GameEngine {
   timeLeft = QUARTER_SECONDS;
   shotClock = SHOT_CLOCK_SECONDS;
   state: 'playing' | 'result' = 'playing';
-  controlledId = '';
+  /** The player each team's human is steering (unused for CPU teams). */
+  controlledIds: [string, string] = ['', ''];
+  /** Which teams are driven by a person. PVE: [true, false]; online PVP: [true, true]. */
+  humanTeams: [boolean, boolean] = [true, false];
+  /** The team whose point of view the renderer and HUD use. */
+  viewTeam: TeamId = 0;
+  /** Release-timing skill of AI-driven players, per team. */
+  aiSkill: [number, number] = [TEAMMATE_SKILL, CPU_SKILL];
+  /** When true, sounds and particles are recorded as events instead of played (server side). */
+  recordEvents = false;
+  events: GameEvent[] = [];
   possession: TeamId = 0;
   onFireTeam: TeamId | null = null;
   private onFireTimer = 0;
@@ -106,7 +126,7 @@ export class GameEngine {
   private inboundWait = 0;
   private inboundPlan: { receiverId: string; x: number; y: number } | null = null;
   /** Prevents the defensive auto-switch from flickering between players. */
-  private autoSwitchCooldown = 0;
+  private autoSwitchCooldown: [number, number] = [0, 0];
   private lastShotTeam: TeamId | null = null;
   private assistLinks: Record<string, { passerId: string; time: number }> = {};
   private pendingQuarterEnd = false;
@@ -142,17 +162,37 @@ export class GameEngine {
     this.deadNext = null;
     this.inboundPlan = null;
     this.inboundWait = 0;
-    this.autoSwitchCooldown = 0;
+    this.autoSwitchCooldown = [0, 0];
+    this.events = [];
 
     userRoster.forEach((profile, i) => this.actors.push(createActor(profile, 0, i, 320, 300)));
     opponentRoster.forEach((profile, i) => this.actors.push(createActor(profile, 1, i, 830, 300)));
-    this.controlledId = this.actors[0].id;
+    this.controlledIds = [this.actors[0].id, this.actors[3].id];
     this.ball = createBall(this.actors[0]);
     this.startInbound(0, null, true);
   }
 
+  /** The viewing team's controlled player id (what the renderer highlights). */
+  get controlledId(): string {
+    return this.controlledIds[this.viewTeam];
+  }
+
   get controlledActor(): Actor | undefined {
-    return this.actors.find((actor) => actor.id === this.controlledId);
+    return this.controlledFor(this.viewTeam);
+  }
+
+  controlledFor(team: TeamId): Actor | undefined {
+    const id = this.controlledIds[team];
+    return this.actors.find((actor) => actor.id === id);
+  }
+
+  isHuman(team: TeamId): boolean {
+    return !this.demoMode && this.humanTeams[team];
+  }
+
+  /** Online PVP: both teams are people. */
+  get isVersus(): boolean {
+    return this.humanTeams[0] && this.humanTeams[1];
   }
 
   get teamActors(): [Actor[], Actor[]] {
@@ -163,7 +203,7 @@ export class GameEngine {
     return goalXForTeam(team, this.quarter) < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
   }
 
-  update(delta: number, input: GameInput = EMPTY_INPUT): void {
+  update(delta: number, input: GameInput = EMPTY_INPUT, awayInput: GameInput = EMPTY_INPUT): void {
     if (this.state !== 'playing' || !this.ball) return;
     const dt = Math.min(delta, 0.05);
     this.gameTime += dt;
@@ -202,7 +242,7 @@ export class GameEngine {
       this.timeLeft = Math.max(0, this.timeLeft - dt);
       if (this.timeLeft <= 0) {
         this.pendingQuarterEnd = true;
-        playSfx('buzzer', 0.9);
+        this.sfx('buzzer', 0.9);
         this.announce('버저!', 1.3);
         if (ball.mode !== 'shot' && !this.anyShotInProgress()) this.finishQuarter();
       }
@@ -211,7 +251,7 @@ export class GameEngine {
         if (this.shotClock <= 0 && !this.anyShotInProgress()) {
           this.announce('공격 제한 시간 위반!', 1.2);
           this.stats.violations += 1;
-          playSfx('buzzer', 0.5);
+          this.sfx('buzzer', 0.5);
           this.killBall((1 - this.possession) as TeamId, null, 0.7);
         }
       }
@@ -219,24 +259,34 @@ export class GameEngine {
     if (this.state !== 'playing') return;
 
     // ---------------- user input ----------------
-    const me = this.demoMode ? undefined : this.controlledActor;
-    if (input.switchPressed && !this.demoMode) this.switchControlledPlayer();
-    if (me && input.passPressed && ball.mode === 'inbound' && me.hasBall && this.inboundTimer <= 0) {
-      this.throwInbound(me);
-    }
-    if (me && this.inboundTimer <= 0 && this.deadTimer <= 0) {
-      if (input.passPressed) this.handlePassOrSteal(me, input.moveX, input.moveY);
-      if (input.shootPressed) {
-        if (me.hasBall && ball.mode === 'held' && !me.shot && me.z <= 0 && me.cooldown <= 0) this.beginShot(me, true);
-        else if (!me.hasBall) this.jumpToBlock(me);
+    const inputs: [GameInput, GameInput] = [input, awayInput];
+    for (const team of [0, 1] as TeamId[]) {
+      if (!this.isHuman(team)) continue;
+      const command = inputs[team];
+      const me = this.controlledFor(team);
+      if (command.switchPressed) this.switchControlledPlayer(team);
+      if (me && command.passPressed && ball.mode === 'inbound' && me.hasBall && this.inboundTimer <= 0) {
+        this.throwInbound(me);
       }
-      if (me.shot && me.shot.manual && input.shootReleased && me.shot.kind === 'jumper') this.releaseShot(me);
+      if (me && this.inboundTimer <= 0 && this.deadTimer <= 0) {
+        if (command.passPressed) this.handlePassOrSteal(me, command.moveX, command.moveY);
+        if (command.shootPressed) {
+          if (me.hasBall && ball.mode === 'held' && !me.shot && me.z <= 0 && me.cooldown <= 0) this.beginShot(me, true);
+          else if (!me.hasBall) this.jumpToBlock(me);
+        }
+        if (me.shot && me.shot.manual && command.shootReleased && me.shot.kind === 'jumper') {
+          if (command.shootHoldTime !== undefined && Number.isFinite(command.shootHoldTime)) {
+            me.shot.elapsed = clamp(command.shootHoldTime, 0, SHOT_AUTO_RELEASE);
+          }
+          this.releaseShot(me);
+        }
+      }
     }
 
     // ---------------- movement & AI ----------------
     const aiContextFor = (team: TeamId) => ({
       actors: this.actors, ball, quarter: this.quarter, shotClock: this.shotClock,
-      onFire: this.onFireTeam === team, skill: team === 1 ? CPU_SKILL : TEAMMATE_SKILL,
+      onFire: this.onFireTeam === team, skill: this.aiSkill[team],
       inbound: ball.mode === 'inbound' ? this.inboundPlan : null
     });
     for (const actor of this.actors) {
@@ -245,8 +295,9 @@ export class GameEngine {
       let moveY = 0;
       let turbo = false;
       const frozen = (ball.mode === 'inbound' && actor.hasBall) || actor.shot !== null;
-      if (actor.id === this.controlledId && !this.demoMode) {
-        moveX = input.moveX; moveY = input.moveY; turbo = input.turbo;
+      if (this.isHuman(actor.team) && actor.id === this.controlledIds[actor.team]) {
+        const command = inputs[actor.team];
+        moveX = command.moveX; moveY = command.moveY; turbo = command.turbo;
       } else {
         const intent = getAIIntent(actor, aiContextFor(actor.team), this.gameTime);
         moveX = intent.moveX; moveY = intent.moveY; turbo = intent.turbo;
@@ -260,7 +311,7 @@ export class GameEngine {
     }
     separateActors(this.actors);
     for (const actor of this.actors) this.updateView(actor, dt);
-    this.autoSwitchDefender(dt);
+    for (const team of [0, 1] as TeamId[]) this.autoSwitchDefender(team, dt);
 
     // ---------------- shots in progress ----------------
     for (const actor of this.actors) {
@@ -283,7 +334,7 @@ export class GameEngine {
         const phase = Math.floor(owner.dribblePhase / Math.PI);
         if (phase !== this.dribbleSoundPhase) {
           this.dribbleSoundPhase = phase;
-          playSfx('dribble', 0.45 + owner.profile.stats.speed * 0.03);
+          this.sfx('dribble', 0.45 + owner.profile.stats.speed * 0.03);
         }
       }
     }
@@ -303,16 +354,16 @@ export class GameEngine {
       const previousMode = ball.mode;
       const events = stepBall(ball, this.actors, dt);
       if (events.rim) {
-        playSfx('rim', 0.72);
+        this.sfx('rim', 0.72);
         this.emit(ball.x, ball.y, ball.z, '#ffd18a', 5, 120);
         const hoop = ball.x < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
         this.rimShake[hoop.x] = 1;
       }
       if (events.board) {
-        playSfx('board', 0.75);
+        this.sfx('board', 0.75);
         this.emit(ball.x, ball.y, ball.z, '#e9fbff', 4, 90);
       }
-      if (events.ground && previousMode !== 'dead' && Math.abs(ball.vz) > 120) playSfx('dribble', 0.5);
+      if (events.ground && previousMode !== 'dead' && Math.abs(ball.vz) > 120) this.sfx('dribble', 0.5);
       if (events.scored && previousMode !== 'dead') {
         this.handleScore();
       } else if (previousMode !== 'dead') {
@@ -402,45 +453,47 @@ export class GameEngine {
     }
   }
 
-  private switchControlledPlayer(): void {
-    const team = this.actors.filter((actor) => actor.team === 0);
-    const me = this.controlledActor;
+  private switchControlledPlayer(teamId: TeamId): void {
+    const team = this.actors.filter((actor) => actor.team === teamId);
+    const me = this.controlledFor(teamId);
     if (me?.hasBall || me?.shot) return;
     const ball = this.ball!;
     const carrier = this.actors.find((a) => a.hasBall);
+    const currentId = this.controlledIds[teamId];
     let next: Actor | undefined;
-    if (!carrier || carrier.team === 1) {
+    if (!carrier || carrier.team !== teamId) {
       // On defense: grab the teammate closest to the ball.
-      next = team.filter((a) => a.id !== this.controlledId)
+      next = team.filter((a) => a.id !== currentId)
         .sort((a, b) => distance2D(a.x, a.y, ball.x, ball.y) - distance2D(b.x, b.y, ball.x, ball.y))[0];
     } else {
-      const current = team.findIndex((actor) => actor.id === this.controlledId);
+      const current = team.findIndex((actor) => actor.id === currentId);
       next = team[(current + 1) % team.length];
     }
     if (next) {
-      this.controlledId = next.id;
-      this.autoSwitchCooldown = 1.2;
-      this.announce('조작: ' + localizePlayerName(next.profile.name), 0.5);
+      this.controlledIds[teamId] = next.id;
+      this.autoSwitchCooldown[teamId] = 1.2;
+      // In PVP both players share the announcement banner, so keep it for PVE.
+      if (!this.isVersus) this.announce('조작: ' + localizePlayerName(next.profile.name), 0.5);
     }
   }
 
-  /** On defense, hand the user whichever teammate is closest to the ball. */
-  private autoSwitchDefender(dt: number): void {
-    this.autoSwitchCooldown = Math.max(0, this.autoSwitchCooldown - dt);
-    if (this.demoMode || this.autoSwitchCooldown > 0) return;
+  /** On defense, hand the team's human whichever teammate is closest to the ball. */
+  private autoSwitchDefender(teamId: TeamId, dt: number): void {
+    this.autoSwitchCooldown[teamId] = Math.max(0, this.autoSwitchCooldown[teamId] - dt);
+    if (!this.isHuman(teamId) || this.autoSwitchCooldown[teamId] > 0) return;
     const ball = this.ball!;
-    const me = this.controlledActor;
+    const me = this.controlledFor(teamId);
     if (!me || me.hasBall || me.shot) return;
     // Don't yank control away mid-jump or mid reach-in.
     if (me.z > 0 || me.action === 'block' || me.action === 'jump' || me.action === 'pass') return;
     const carrier = this.actors.find((a) => a.hasBall);
-    const defending = (carrier !== undefined && carrier.team === 1 && (ball.mode === 'held' || ball.mode === 'inbound'))
-      || (ball.mode === 'pass' && ball.lastTouchTeam === 1);
+    const defending = (carrier !== undefined && carrier.team !== teamId && (ball.mode === 'held' || ball.mode === 'inbound'))
+      || (ball.mode === 'pass' && ball.lastTouchTeam !== teamId);
     if (!defending) return;
     // For a pass in flight, the spot that matters is where it's going.
     const px = ball.mode === 'pass' && ball.targetX !== null ? ball.targetX : ball.x;
     const py = ball.mode === 'pass' && ball.targetY !== null ? ball.targetY : ball.y;
-    const mine = this.actors.filter((a) => a.team === 0 && !a.shot);
+    const mine = this.actors.filter((a) => a.team === teamId && !a.shot);
     let best = me;
     let bestD = distance2D(me.x, me.y, px, py);
     const myD = bestD;
@@ -449,8 +502,8 @@ export class GameEngine {
       if (d < bestD) { best = a; bestD = d; }
     }
     if (best !== me && bestD + 30 < myD) {
-      this.controlledId = best.id;
-      this.autoSwitchCooldown = 0.45;
+      this.controlledIds[teamId] = best.id;
+      this.autoSwitchCooldown[teamId] = 0.45;
     }
   }
 
@@ -507,7 +560,7 @@ export class GameEngine {
       actor.vz = (58 + 0.5 * 980 * travel * travel) / travel;
       actor.z = 0.01;
       this.cameraZoomPulse = Math.max(this.cameraZoomPulse, 0.06);
-      if (actor.team === 0) this.announce('덩크 시도!', 0.6);
+      if (this.isHuman(actor.team)) this.announce('덩크 시도!', 0.6);
     }
     if (manual && kind === 'jumper') {
       this.shotMeter = {
@@ -516,7 +569,7 @@ export class GameEngine {
         result: null, resultTimer: 0
       };
     }
-    playSfx('pass', 0.35);
+    this.sfx('pass', 0.35);
   }
 
   private driveDunk(actor: Actor, dt: number): void {
@@ -564,7 +617,7 @@ export class GameEngine {
       this.cameraShake = 0.22;
       this.hitStop = 0.07;
       this.rimShake[hoop.x] = 1.4;
-      playSfx('dunk', 1);
+      this.sfx('dunk', 1);
     } else {
       // Rattled out: slam the front rim and bounce away.
       ball.mode = 'loose';
@@ -576,7 +629,7 @@ export class GameEngine {
       ball.vz = 260;
       this.rimShake[hoop.x] = 1.6;
       this.cameraShake = 0.14;
-      playSfx('rim', 1);
+      this.sfx('rim', 1);
       this.announce('덩크 실패!', 0.8);
     }
   }
@@ -596,7 +649,7 @@ export class GameEngine {
     } else if (plan.kind === 'layup') {
       timing = 'green';
     } else {
-      const skill = actor.team === 1 ? CPU_SKILL : TEAMMATE_SKILL;
+      const skill = this.aiSkill[actor.team];
       const r = Math.random();
       timing = r < 0.04 ? 'perfect' : r < 0.3 + skill * 0.15 ? 'green' : r < 0.88 ? 'orange' : 'gray';
     }
@@ -634,11 +687,11 @@ export class GameEngine {
     actor.action = 'shoot';
     actor.actionTimer = 0.32;
     actor.cooldown = 0.5;
-    if (actor.team === 0 && plan.manual) {
+    if (plan.manual) {
       const label = timing === 'perfect' ? '퍼펙트!' : timing === 'green' ? '굿 릴리스' : timing === 'orange' ? '살짝 아쉬움' : '타이밍 실패';
       this.popText(actor, label, timing === 'perfect' ? '#7dffa0' : timing === 'green' ? '#b6f29b' : timing === 'orange' ? '#ffbe6a' : '#c8ccd2');
     }
-    playSfx('pass', 0.5);
+    this.sfx('pass', 0.5);
   }
 
   private jumpToBlock(actor: Actor): void {
@@ -703,7 +756,7 @@ export class GameEngine {
     this.popText(def, 'BLOCK!', '#a8e6ff');
     this.cameraShake = 0.16;
     this.hitStop = 0.08;
-    playSfx('block', 1.2);
+    this.sfx('block', 1.2);
     this.emit(ball.x, ball.y, ball.z, '#d6f4ff', 12, 200);
   }
 
@@ -748,7 +801,7 @@ export class GameEngine {
       this.stats.steals += 1;
       this.popText(actor, 'STEAL!', '#ffe36e');
       this.announce('스틸!', 0.7);
-      playSfx('steal', 1.1);
+      this.sfx('steal', 1.1);
       this.emit(ball.x, ball.y, 30, '#ffe36e', 8, 150);
     } else {
       actor.stunned = 0.28;
@@ -763,7 +816,7 @@ export class GameEngine {
     const alley = nearRim && runningToRim && Math.random() < 0.85;
     passBall(ball, actor, target, alley);
     actor.cooldown = 0.35;
-    playSfx('pass', 0.9);
+    this.sfx('pass', 0.9);
   }
 
   private throwInbound(inbounder: Actor): void {
@@ -796,8 +849,8 @@ export class GameEngine {
     inbounder.cooldown = 0.3;
     this.inboundPlan = null;
     this.inboundWait = 0;
-    playSfx('pass', 0.6);
-    if (inbounder.team === 0) this.controlledId = target.id;
+    this.sfx('pass', 0.6);
+    if (this.humanTeams[inbounder.team]) this.controlledIds[inbounder.team] = target.id;
   }
 
   private executeAIAction(actor: Actor, action: 'shoot' | 'pass' | 'steal' | 'block' | 'rebound'): void {
@@ -850,7 +903,7 @@ export class GameEngine {
       this.breakFire(previousTouchTeam);
       this.announce('패스 차단!', 0.9);
       this.popText(actor, 'STEAL!', '#ffe36e');
-      playSfx('steal', 0.9);
+      this.sfx('steal', 0.9);
       this.emit(actor.x, actor.y, 28, '#ffe36e', 8, 155);
     } else if (actor.team !== this.possession) {
       this.shotClock = SHOT_CLOCK_SECONDS;
@@ -863,8 +916,8 @@ export class GameEngine {
     attachBall(ball, actor);
     this.possession = actor.team;
     ball.lastTouchTeam = actor.team;
-    if (actor.team === 0) this.controlledId = actor.id;
-    else if (changed) this.pickDefender();
+    if (this.humanTeams[actor.team]) this.controlledIds[actor.team] = actor.id;
+    if (changed) this.pickDefender((1 - actor.team) as TeamId);
     if (wasAlleyOop && actor.z <= 40) {
       actor.cooldown = 0;
       this.beginShot(actor, false);
@@ -873,16 +926,17 @@ export class GameEngine {
         this.announce('앨리웁!', 1.0);
       }
     } else if (previousMode === 'pass') {
-      playSfx('pass', 0.35);
+      this.sfx('pass', 0.35);
     }
   }
 
-  /** On a turnover, hand the user the defender nearest to the ball. */
-  private pickDefender(): void {
+  /** On a turnover, hand the defending team's human the defender nearest to the ball. */
+  private pickDefender(teamId: TeamId): void {
+    if (!this.humanTeams[teamId]) return;
     const ball = this.ball!;
-    const mine = this.actors.filter((a) => a.team === 0);
+    const mine = this.actors.filter((a) => a.team === teamId);
     const best = mine.sort((a, b) => distance2D(a.x, a.y, ball.x, ball.y) - distance2D(b.x, b.y, ball.x, ball.y))[0];
-    if (best) this.controlledId = best.id;
+    if (best) this.controlledIds[teamId] = best.id;
   }
 
   private breakFire(team: TeamId): void {
@@ -926,7 +980,7 @@ export class GameEngine {
     this.cameraZoomPulse = Math.max(this.cameraZoomPulse, ball.isDunk ? 0.14 : value === 3 ? 0.08 : 0.04);
     this.hitStop = Math.max(this.hitStop, ball.isDunk ? 0.08 : 0.03);
     this.emit(hoopX, 300, RIM_Z - 8, '#fff1b6', 16, 170);
-    playSfx(ball.isDunk ? 'dunk' : value === 3 ? 'score' : 'swish', value === 3 ? 1.25 : 1);
+    this.sfx(ball.isDunk ? 'dunk' : value === 3 ? 'score' : 'swish', value === 3 ? 1.25 : 1);
     this.killBall((1 - team) as TeamId, hoopX, 0.95);
     ball.mode = 'dead';
   }
@@ -1001,8 +1055,8 @@ export class GameEngine {
     ball.passerId = null;
     ball.lastTouchTeam = team;
     this.inboundTimer = formation ? 1.1 : 0.75;
-    if (team === 0) this.controlledId = inbounder.id;
-    else this.pickDefender();
+    if (this.humanTeams[team]) this.controlledIds[team] = inbounder.id;
+    this.pickDefender((1 - team) as TeamId);
   }
 
   private finishQuarter(): void {
@@ -1021,7 +1075,7 @@ export class GameEngine {
       this.quarter += 1;
       this.timeLeft = 60;
       this.announce('동점! 1분 연장전', 1.8);
-      playSfx('buzzer', 0.6);
+      this.sfx('buzzer', 0.6);
       this.startInbound((this.quarter % 2) as TeamId, null, true);
       return;
     }
@@ -1040,10 +1094,38 @@ export class GameEngine {
       mvp: players[0],
       players
     };
-    this.announce(this.result.winner === 'draw' ? '경기 종료 — 무승부' : this.result.winner === 0 ? '경기 종료 — 승리!' : '경기 종료 — 패배', 3);
+    if (this.isVersus) {
+      this.announce(this.result.winner === 'draw' ? '경기 종료 — 무승부' : this.result.winner === 0 ? '경기 종료 — 홈팀 승리' : '경기 종료 — 원정팀 승리', 3);
+    } else {
+      this.announce(this.result.winner === 'draw' ? '경기 종료 — 무승부' : this.result.winner === 0 ? '경기 종료 — 승리!' : '경기 종료 — 패배', 3);
+    }
+  }
+
+  private sfx(name: SfxName, intensity = 1): void {
+    if (this.recordEvents) this.events.push({ k: 's', n: name, v: Math.round(intensity * 100) / 100 });
+    else playSfx(name, intensity);
   }
 
   private emit(x: number, y: number, z: number, color: string, count: number, speed: number): void {
+    if (this.recordEvents) {
+      this.events.push({ k: 'f', x: Math.round(x), y: Math.round(y), z: Math.round(z), c: color, n: count, s: speed });
+      return;
+    }
+    this.spawnParticles(x, y, z, color, count, speed);
+  }
+
+  /** Replays an effect recorded by the match server. */
+  playEvent(event: GameEvent): void {
+    if (event.k === 's') playSfx(event.n, event.v);
+    else this.spawnParticles(event.x, event.y, event.z, event.c, event.n, event.s);
+  }
+
+  /** Advances particles and floating texts only (online clients do not simulate). */
+  tickCosmetics(dt: number): void {
+    this.updateParticles(dt);
+  }
+
+  private spawnParticles(x: number, y: number, z: number, color: string, count: number, speed: number): void {
     for (let i = 0; i < count; i += 1) {
       const angle = Math.random() * Math.PI * 2;
       const velocity = speed * (0.25 + Math.random() * 0.85);

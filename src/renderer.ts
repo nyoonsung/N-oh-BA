@@ -431,10 +431,15 @@ function drawActorShadow(ctx: CanvasRenderingContext2D, actor: Actor, game: Game
   ctx.fill();
   // Team ring and the user's selection ring.
   const controlled = actor.id === game.controlledId;
-  ctx.lineWidth = controlled ? 2 : 1;
-  ctx.strokeStyle = controlled ? '#ffe45c' : actor.team === 0 ? 'rgba(255,110,110,0.55)' : 'rgba(120,170,255,0.55)';
+  // In PVP the opponent's player is marked too, in their team colour.
+  const rival = !controlled && game.isVersus && actor.id === game.controlledIds[1 - game.viewTeam];
+  const big = controlled || rival;
+  ctx.lineWidth = big ? 2 : 1;
+  ctx.strokeStyle = controlled ? '#ffe45c' : rival
+    ? (actor.team === 0 ? '#ff8b89' : '#8fc4ff')
+    : actor.team === 0 ? 'rgba(255,110,110,0.55)' : 'rgba(120,170,255,0.55)';
   ctx.beginPath();
-  ctx.ellipse(Math.round(x), Math.round(y), controlled ? 18 : 15, controlled ? 6 : 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(Math.round(x), Math.round(y), big ? 18 : 15, big ? 6 : 5, 0, 0, Math.PI * 2);
   ctx.stroke();
 }
 
@@ -644,7 +649,7 @@ export function setControlHintMode(mode: 'keyboard' | 'touch'): void {
 }
 
 function drawBottomBar(ctx: CanvasRenderingContext2D, game: GameEngine): void {
-  const offense = game.possession === 0;
+  const offense = game.possession === game.viewTeam;
   const hints = controlHintMode === 'touch'
     ? offense
       ? '패스: 조이스틱 방향의 동료 · 슛 버튼 누르고 초록칸에서 떼기 · 골밑에서 슛 = 덩크'
