@@ -33,12 +33,12 @@ const starterSet = new Set(STARTER_IDS);
 const statTotal = (player: PlayerProfile): number =>
   player.stats.speed + player.stats.threePoint + player.stats.dunk + player.stats.defense;
 
-/** Tier by total rating: 34+ legend (12 players), 32–33 rare (34), the rest common (54). */
+/** Tier by tuned total rating: 33.1+ legend (12 players), 31.1–33.0 rare (34), the rest common (54). */
 export function rarityOf(player: PlayerProfile): Rarity {
   if (starterSet.has(player.id)) return 'starter';
   const total = statTotal(player);
-  if (total >= 34) return 'legend';
-  if (total >= 32) return 'rare';
+  if (total >= 33.1) return 'legend';
+  if (total >= 31.1) return 'rare';
   return 'common';
 }
 
