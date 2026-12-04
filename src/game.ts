@@ -749,7 +749,7 @@ export class GameEngine {
         actorId: actor.id, position: 0, distance: dist,
         skill: value === 3 ? actor.profile.stats.threePoint : (actor.profile.stats.threePoint + actor.profile.stats.dunk) / 2 + 1,
         threePoint: value === 3,
-        result: null, resultTimer: 0
+        result: null, resultTimer: 0, releaseAt: mechanics.releaseAt, center: mechanics.meterCenter
       };
     }
     playSfx('pass', 0.35);
