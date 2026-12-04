@@ -56,6 +56,7 @@ export interface ShotMeterState {
   position: number;
   distance: number;
   skill: number;
+  threePoint: boolean;
   result: ShotTiming | null;
   resultTimer: number;
 }
@@ -513,6 +514,7 @@ export class GameEngine {
       this.shotMeter = {
         actorId: actor.id, position: 0, distance: dist,
         skill: value === 3 ? actor.profile.stats.threePoint : Math.round((actor.profile.stats.threePoint + actor.profile.stats.dunk) / 2 + 1),
+        threePoint: value === 3,
         result: null, resultTimer: 0
       };
     }
@@ -589,7 +591,7 @@ export class GameEngine {
     const hoop = plan.hoopX < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
     let timing: ShotTiming;
     if (plan.manual && this.shotMeter?.actorId === actor.id) {
-      timing = getShotTiming(this.shotMeter.distance, getShotMeterPosition(plan.elapsed), this.shotMeter.skill);
+      timing = getShotTiming(this.shotMeter.distance, getShotMeterPosition(plan.elapsed), this.shotMeter.skill, this.shotMeter.threePoint);
       this.shotMeter.result = timing;
       this.shotMeter.resultTimer = 0.7;
       this.shotMeter.position = getShotMeterPosition(plan.elapsed);
