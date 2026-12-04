@@ -4,6 +4,8 @@ import {
   BALL_RAMP, SKIN_RAMPS, SOLE_RAMP, WHITE_RAMP, hairRamp, hexToRgb, makeRamp, mix,
   type RGB, type Ramp
 } from './pixel-color';
+import type { ShotStyle } from './shooting';
+import { getShotMechanics } from './shooting';
 
 /**
  * Procedural pixel-sprite generator.
@@ -19,7 +21,7 @@ import {
 export type SpriteView = 'front' | 'back' | 'side';
 export type SpritePose =
   | 'idle' | 'run' | 'dribble' | 'dribbleIdle' | 'hold' | 'shoot' | 'shootRelease'
-  | 'dunk' | 'jump' | 'block' | 'pass' | 'defend';
+  | 'shootDip' | 'dunk' | 'jump' | 'block' | 'pass' | 'defend';
 
 export const SPRITE_W = 48;
 export const SPRITE_H = 80;
@@ -27,7 +29,7 @@ export const ANCHOR_X = 24;
 export const ANCHOR_Y = 77;
 
 export const POSE_FRAMES: Record<SpritePose, number> = {
-  idle: 2, run: 4, dribble: 4, dribbleIdle: 2, hold: 1, shoot: 1, shootRelease: 1,
+  idle: 2, run: 4, dribble: 4, dribbleIdle: 2, hold: 1, shootDip: 1, shoot: 1, shootRelease: 1,
   dunk: 1, jump: 1, block: 1, pass: 1, defend: 2
 };
 
@@ -310,7 +312,7 @@ const rest = (): PoseSpec => ({
   torsoDrop: 0, lean: 0
 });
 
-function poseSpec(view: SpriteView, pose: SpritePose, frame: number): PoseSpec {
+function poseSpec(view: SpriteView, pose: SpritePose, frame: number, shotStyle: ShotStyle = 'one-motion'): PoseSpec {
   const s = rest();
   const side = view === 'side';
   const runLegs = (k: number): void => {
@@ -369,17 +371,101 @@ function poseSpec(view: SpriteView, pose: SpritePose, frame: number): PoseSpec {
       if (side) { s.armA = { upper: 24, fore: 70 }; }
       else { s.armB = { upper: 26, fore: 12 }; }
       break;
+    case 'shootDip':
+      s.torsoDrop = shotStyle === 'fadeaway' ? 2 : 4;
+      s.legA = { thigh: 22, calf: -8 }; s.legB = { thigh: -16, calf: -15 };
+      s.frontA = { lift: 1, spread: 1.1 }; s.frontB = { lift: 1, spread: 1.1 };
+      if (side) {
+        s.armA = { upper: 24, fore: 112 };
+        s.armB = { upper: 20, fore: 106 };
+      } else {
+        s.armA = { upper: 22, fore: -98 };
+        s.armB = { upper: 22, fore: -98 };
+      }
+      if (shotStyle === 'push-release') {
+        if (side) { s.armA = { upper: 42, fore: 118 }; s.armB = { upper: 34, fore: 114 }; }
+        else { s.armA = { upper: 38, fore: -92 }; s.armB = { upper: 38, fore: -92 }; }
+      } else if (shotStyle === 'hook') {
+        if (side) { s.armA = { upper: 52, fore: 124 }; s.armB = { upper: 28, fore: 112 }; }
+        else { s.armA = { upper: 42, fore: -98 }; s.armB = { upper: 18, fore: -112 }; }
+      }
+      break;
     case 'shoot':
-      s.torsoDrop = 1;
+      s.torsoDrop = shotStyle === 'fadeaway' ? 0 : 1;
       s.legA = { thigh: 16, calf: -6 }; s.legB = { thigh: -8, calf: -14 };
       s.frontA = { lift: 1, spread: 0.8 }; s.frontB = { lift: 1, spread: 0.8 };
       if (side) { s.armA = { upper: 44, fore: 150 }; s.armB = { upper: 36, fore: 140 }; }
       else { s.armA = { upper: 26, fore: -118 }; s.armB = { upper: 26, fore: -118 }; }
+      switch (shotStyle) {
+        case 'one-motion':
+          if (side) { s.armA = { upper: 52, fore: 154 }; s.armB = { upper: 42, fore: 146 }; }
+          else { s.armA = { upper: 42, fore: -124 }; s.armB = { upper: 42, fore: -124 }; }
+          break;
+        case 'high-release':
+          if (side) { s.armA = { upper: 72, fore: 158 }; s.armB = { upper: 58, fore: 150 }; }
+          else { s.armA = { upper: 48, fore: -136 }; s.armB = { upper: 48, fore: -136 }; }
+          break;
+        case 'two-motion':
+          if (side) { s.armA = { upper: 88, fore: 154 }; s.armB = { upper: 74, fore: 146 }; }
+          else { s.armA = { upper: 70, fore: -138 }; s.armB = { upper: 70, fore: -138 }; }
+          break;
+        case 'push-release':
+          if (side) { s.armA = { upper: 48, fore: 128 }; s.armB = { upper: 40, fore: 122 }; }
+          else { s.armA = { upper: 55, fore: -100 }; s.armB = { upper: 55, fore: -100 }; }
+          break;
+        case 'compact-set':
+          if (side) { s.armA = { upper: 62, fore: 148 }; s.armB = { upper: 50, fore: 140 }; }
+          else { s.armA = { upper: 58, fore: -126 }; s.armB = { upper: 58, fore: -126 }; }
+          break;
+        case 'fadeaway':
+          s.lean = -2;
+          if (side) { s.armA = { upper: 78, fore: 158 }; s.armB = { upper: 68, fore: 150 }; }
+          else { s.armA = { upper: 84, fore: -140 }; s.armB = { upper: 84, fore: -140 }; }
+          break;
+        case 'hook':
+          if (side) { s.armA = { upper: 104, fore: 166 }; s.armB = { upper: 42, fore: 126 }; }
+          else { s.armA = { upper: 98, fore: -148 }; s.armB = { upper: 34, fore: -110 }; }
+          break;
+      }
       break;
     case 'shootRelease':
       s.legA = { thigh: 8, calf: 2 }; s.legB = { thigh: -4, calf: -10 };
       if (side) { s.armA = { upper: 160, fore: 174 }; s.armB = { upper: 142, fore: 168 }; }
       else { s.armA = { upper: 150, fore: 176 }; s.armB = { upper: 168, fore: 182 }; }
+      switch (shotStyle) {
+        case 'one-motion':
+          if (side) { s.armA = { upper: 168, fore: 178 }; s.armB = { upper: 150, fore: 174 }; }
+          else { s.armA = { upper: 162, fore: 178 }; s.armB = { upper: 174, fore: 184 }; }
+          break;
+        case 'high-release':
+          if (side) { s.armA = { upper: 178, fore: 184 }; s.armB = { upper: 164, fore: 178 }; }
+          else { s.armA = { upper: 174, fore: 186 }; s.armB = { upper: 180, fore: 186 }; }
+          break;
+        case 'two-motion':
+          if (side) { s.armA = { upper: 172, fore: 180 }; s.armB = { upper: 162, fore: 178 }; }
+          else { s.armA = { upper: 172, fore: 184 }; s.armB = { upper: 178, fore: 184 }; }
+          break;
+        case 'push-release':
+          if (side) { s.armA = { upper: 132, fore: 160 }; s.armB = { upper: 118, fore: 148 }; }
+          else { s.armA = { upper: 116, fore: 158 }; s.armB = { upper: 132, fore: 164 }; }
+          break;
+        case 'compact-set':
+          if (side) { s.armA = { upper: 158, fore: 172 }; s.armB = { upper: 146, fore: 166 }; }
+          else { s.armA = { upper: 154, fore: 174 }; s.armB = { upper: 168, fore: 178 }; }
+          break;
+        case 'fadeaway':
+          s.lean = -3;
+          s.legA = { thigh: 30, calf: -20 }; s.legB = { thigh: -7, calf: -30 };
+          s.frontA = { lift: 3, spread: 1.4 }; s.frontB = { lift: 1, spread: 1.0 };
+          if (side) { s.armA = { upper: 178, fore: 184 }; s.armB = { upper: 166, fore: 180 }; }
+          else { s.armA = { upper: 176, fore: 184 }; s.armB = { upper: 180, fore: 184 }; }
+          break;
+        case 'hook':
+          s.lean = -1;
+          if (side) { s.armA = { upper: 178, fore: 188 }; s.armB = { upper: 72, fore: 128 }; }
+          else { s.armA = { upper: 180, fore: 188 }; s.armB = { upper: 74, fore: 118 }; }
+          break;
+      }
       break;
     case 'dunk':
       s.legA = { thigh: 64, calf: -18 }; s.legB = { thigh: -22, calf: -70 };
@@ -428,13 +514,14 @@ export function buildPlayerSprite(
   teamIndex: TeamId,
   view: SpriteView,
   pose: SpritePose,
-  frame: number
+  frame: number,
+  shotStyle?: ShotStyle
 ): HTMLCanvasElement {
   const app = player.appearance;
   const team = TEAM_COLORS[teamIndex];
   const side = view === 'side';
   const back = view === 'back';
-  const spec = poseSpec(view, pose, frame);
+  const spec = poseSpec(view, pose, frame, shotStyle);
 
   const skin = SKIN_RAMPS[app.skinTone];
   const hair = hairRamp(app.hairColor, app.hairAccentColor);
@@ -1054,13 +1141,14 @@ export function buildBallSprite(frame: number): HTMLCanvasElement {
 const playerCache = new Map<string, HTMLCanvasElement>();
 const ballCache: HTMLCanvasElement[] = [];
 
-export function getPlayerSprite(player: PlayerProfile, team: TeamId, view: SpriteView, pose: SpritePose, frame: number): HTMLCanvasElement {
+export function getPlayerSprite(player: PlayerProfile, team: TeamId, view: SpriteView, pose: SpritePose, frame: number, shotStyle?: ShotStyle): HTMLCanvasElement {
   const frames = POSE_FRAMES[pose];
   const f = ((Math.floor(frame) % frames) + frames) % frames;
-  const key = player.id + '|' + team + '|' + view + '|' + pose + '|' + f;
+  const styleKey = pose === 'shootDip' || pose === 'shoot' || pose === 'shootRelease' ? (shotStyle ?? 'one-motion') : '';
+  const key = player.id + '|' + team + '|' + view + '|' + pose + '|' + f + '|' + styleKey;
   let sprite = playerCache.get(key);
   if (!sprite) {
-    sprite = buildPlayerSprite(player, team, view, pose, f);
+    sprite = buildPlayerSprite(player, team, view, pose, f, shotStyle);
     playerCache.set(key, sprite);
   }
   return sprite;
@@ -1101,9 +1189,11 @@ export function trimPlayerSpriteCache(keep: Array<{ player: PlayerProfile; team:
 
 /** Builds every pose of a player ahead of time so the first frames never hitch. */
 export function prewarmPlayerSprites(player: PlayerProfile, team: TeamId): void {
+  const shotStyle = getShotMechanics(player).style;
   for (const view of ['front', 'back', 'side'] as SpriteView[]) {
     for (const pose of Object.keys(POSE_FRAMES) as SpritePose[]) {
-      for (let f = 0; f < POSE_FRAMES[pose]; f += 1) getPlayerSprite(player, team, view, pose, f);
+      const style = pose === 'shootDip' || pose === 'shoot' || pose === 'shootRelease' ? shotStyle : undefined;
+      for (let f = 0; f < POSE_FRAMES[pose]; f += 1) getPlayerSprite(player, team, view, pose, f, style);
     }
   }
 }
