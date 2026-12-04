@@ -380,6 +380,8 @@ export function applyLeagueResult(
   careerRaw: LeagueCareer, score: [number,number]
 ): {career:LeagueCareer;recorded:boolean;message:string;champion:boolean} {
   const career=normalizeLeagueCareer(careerRaw);
+  const championshipsBefore = career.championships;
+  const aiLevelBefore = career.aiLevel;
   const season=career.season;
   if(!season || (season.stage!=='regular'&&season.stage!=='playIn'&&season.stage!=='playoffs')) {
     return {career,recorded:false,message:'진행 중인 리그 경기가 없습니다.',champion:false};
@@ -417,6 +419,10 @@ export function applyLeagueResult(
     if(series.winnerId) advancePlayerPlayoffs(career,season);
   }
   season.lastResult={opponentId,won,score:[...score]};
-  const champion=season.stage==='champion';
-  return {career,recorded:true,message:champion?'NBA 파이널 우승! 다음 AI 단계가 해금됐습니다.':won?'경기 승리!':'경기 패배',champion};
+  const champion = career.championships > championshipsBefore;
+  const advanced = career.aiLevel > aiLevelBefore;
+  const message = champion
+    ? advanced ? 'NBA 파이널 우승! 다음 AI 단계가 해금됐습니다.' : 'NBA 파이널 우승! 마스터 난이도를 유지합니다.'
+    : won ? '경기 승리!' : '경기 패배';
+  return {career,recorded:true,message,champion};
 }
