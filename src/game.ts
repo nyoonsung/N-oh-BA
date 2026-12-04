@@ -16,7 +16,7 @@ import {
   stealAttemptChance, stealAttemptCooldown, stealAttemptReach, stealFailureStun
 } from './defense';
 import { getShotMeterPosition, getShotTiming, timingBonus, type ShotTiming } from './shot-meter';
-import { getShotAutoReleaseTime, getShotMechanics, getShotPhase } from './shooting';
+import { getShotAutoReleaseTime, getShotMechanics } from './shooting';
 
 export interface GameInput {
   moveX: number;
