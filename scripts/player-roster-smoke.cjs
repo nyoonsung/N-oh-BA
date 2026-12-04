@@ -51,4 +51,4 @@ const tierSizes = ['common', 'rare', 'legend'].map((tier) => poolSize(tier));
 assert.ok(tierSizes.every((size) => size > 0), 'Every draw rarity must have players.');
 assert.equal(tierSizes.reduce((sum, size) => sum + size, 0), 300, 'Rarity pools must include every draw player exactly once.');
 
-console.log('Player roster tests passed: 300 players, 40 per position, stable existing IDs, unique names, valid profiles, and draw pools.');
+console.log('Player roster tests passed: 300 players, 60 per position, stable existing IDs, unique names, valid profiles, and draw pools.');
