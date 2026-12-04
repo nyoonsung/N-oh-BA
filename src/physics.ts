@@ -4,7 +4,9 @@ import {
   PLAYER_RADIUS, RIM_RADIUS, RIM_TUBE, WORLD_HEIGHT, WORLD_WIDTH, clamp, distance2D, type TeamId
 } from './constants';
 import type { PlayerProfile } from './players';
-import { getShotBallHandOffset, type SpriteView } from './pixel-sprite';
+import type { DunkStyle } from './dunking';
+import { getDunkAnimationFrame } from './dunking';
+import { getDunkBallHandOffset, getShotBallHandOffset, type SpriteView } from './pixel-sprite';
 import { getShotMechanics, getShotProgress, getShotSpriteFrame } from './shooting';
 
 export const STAMINA_TURBO_DRAIN_PER_SECOND = 20;
@@ -24,6 +26,7 @@ export type ActorAction = 'idle' | 'run' | 'dribble' | 'shoot' | 'dunk' | 'jump'
 export interface ShotPlan {
   kind: 'jumper' | 'layup' | 'dunk';
   elapsed: number;
+  dunkStyle: DunkStyle | null;
   /** Seconds until the ball leaves the hands (jumpers / layups). */
   releaseAt: number;
   /** Player-controlled release: wait for the button instead of releaseAt. */
@@ -64,6 +67,7 @@ export interface Actor {
   aiTargetY: number;
   aiMode: string;
   shot: ShotPlan | null;
+  dunkStyle: DunkStyle | null;
   stunned: number;
   box: BoxScore;
 }
@@ -115,7 +119,7 @@ export function createActor(profile: PlayerProfile, team: TeamId, index: number,
     profile, team, index, x, y, z: 0, vx: 0, vy: 0, vz: 0,
     stamina: 100, hasBall: false, facing: team === 0 ? 1 : -1, view: 'side', viewHold: 0,
     animTime: gameRandom() * 5, dribblePhase: 0, action: 'idle', actionTimer: 0, cooldown: 0, aiTimer: gameRandom() * 0.3,
-    aiTargetX: x, aiTargetY: y, aiMode: '', shot: null, stunned: 0,
+    aiTargetX: x, aiTargetY: y, aiMode: '', shot: null, dunkStyle: null, stunned: 0,
     box: { points: 0, rebounds: 0, assists: 0, steals: 0, blocks: 0 }
   };
 }
@@ -162,9 +166,12 @@ export function updateHeldBall(ball: Ball, owner: Actor): void {
   const dir = side ? owner.facing : 1;
   if (owner.shot) {
     if (owner.shot.kind === 'dunk') {
-      ball.x = owner.x + dir * 6 * X_PER_PX * (side ? 1 : 0.2);
+      const frame = getDunkAnimationFrame(owner.shot.elapsed, owner.shot.releaseAt);
+      const hand = getDunkBallHandOffset(owner.profile, owner.view, frame, owner.shot.dunkStyle);
+      const handX = side ? hand.x * dir : hand.x;
+      ball.x = owner.x + handX * X_PER_PX;
       ball.y = owner.y + (owner.view === 'back' ? -2 : 2);
-      ball.z = owner.z + 66 * Z_PER_PX;
+      ball.z = owner.z + hand.y * Z_PER_PX;
     } else {
       const mechanics = getShotMechanics(owner.profile);
       const progress = getShotProgress(owner.shot.elapsed, owner.shot.releaseAt, mechanics.meterCenter);
@@ -486,7 +493,9 @@ export function moveActor(actor: Actor, moveX: number, moveY: number, dt: number
   actor.stunned = Math.max(0, actor.stunned - dt);
   actor.actionTimer = Math.max(0, actor.actionTimer - dt);
   if (actor.actionTimer === 0 && !actor.shot && actor.z <= 0 && ['shoot', 'dunk', 'pass', 'block', 'jump'].includes(actor.action)) {
+    const completedDunk = actor.action === 'dunk';
     actor.action = moving ? 'run' : 'idle';
+    if (completedDunk) actor.dunkStyle = null;
   }
   const drain = turbo && moving ? -STAMINA_TURBO_DRAIN_PER_SECOND
     : moving ? STAMINA_MOVING_RECOVERY_PER_SECOND : STAMINA_IDLE_RECOVERY_PER_SECOND;
