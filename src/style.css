@@ -1660,3 +1660,8 @@ html.immersive body {
   .trade-card>p{grid-template-columns:75px minmax(0,1fr)}
   .trade-layout{gap:9px}
 }
+
+.trade-user-card:disabled{opacity:.72;cursor:default;transform:none}
+.trade-user-card.is-self{border-style:dashed;border-color:#68816f;background:linear-gradient(135deg,#20382f,#1b2c3d)}
+.trade-user-card.is-self .trade-user-dot{background:#8bc8a3;box-shadow:0 0 8px #8bc8a355}
+.trade-user-card.is-self>b{color:#a8d7b7}
