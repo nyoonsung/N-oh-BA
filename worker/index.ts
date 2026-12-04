@@ -105,7 +105,8 @@ export class Directory extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS sessions (
         token TEXT PRIMARY KEY,
         user_id INTEGER NOT NULL,
-        expires INTEGER NOT NULL
+        expires INTEGER NOT NULL,
+        last_seen INTEGER NOT NULL DEFAULT 0
       );
       CREATE TABLE IF NOT EXISTS saves (
         user_id INTEGER PRIMARY KEY,
@@ -116,7 +117,9 @@ export class Directory extends DurableObject<Env> {
         league TEXT NOT NULL DEFAULT '{}',
         wins INTEGER NOT NULL DEFAULT 0,
         losses INTEGER NOT NULL DEFAULT 0,
-        ties INTEGER NOT NULL DEFAULT 0
+        ties INTEGER NOT NULL DEFAULT 0,
+        pvp_wins INTEGER NOT NULL DEFAULT 0,
+        league_wins INTEGER NOT NULL DEFAULT 0
       );
       CREATE TABLE IF NOT EXISTS tickets (
         ticket TEXT PRIMARY KEY,
@@ -134,11 +137,38 @@ export class Directory extends DurableObject<Env> {
         expires INTEGER NOT NULL
       );
     `);
-    // Existing accounts were created before league mode. Add the column without resetting saves.
+    // Safe additive migrations: preserve all existing accounts and saves.
     const saveColumns = this.sql.exec<{ name: string }>('PRAGMA table_info(saves)').toArray();
     if (!saveColumns.some((column) => column.name === 'league')) {
       this.sql.exec("ALTER TABLE saves ADD COLUMN league TEXT NOT NULL DEFAULT '{}' ");
     }
+    if (!saveColumns.some((column) => column.name === 'pvp_wins')) {
+      this.sql.exec('ALTER TABLE saves ADD COLUMN pvp_wins INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!saveColumns.some((column) => column.name === 'league_wins')) {
+      this.sql.exec('ALTER TABLE saves ADD COLUMN league_wins INTEGER NOT NULL DEFAULT 0');
+    }
+    const sessionColumns = this.sql.exec<{ name: string }>('PRAGMA table_info(sessions)').toArray();
+    if (!sessionColumns.some((column) => column.name === 'last_seen')) {
+      this.sql.exec('ALTER TABLE sessions ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0');
+    }
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS pvp_matches (
+        match_id TEXT PRIMARY KEY,
+        home_user_id INTEGER,
+        away_user_id INTEGER,
+        home_score INTEGER,
+        away_score INTEGER,
+        verified INTEGER NOT NULL DEFAULT 0,
+        created INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS pvp_match_records (
+        match_id TEXT NOT NULL,
+        user_id INTEGER NOT NULL,
+        created INTEGER NOT NULL,
+        PRIMARY KEY (match_id, user_id)
+      );
+    `);
   }
 
   // ---------------------------------------------------------------- helpers
@@ -162,7 +192,7 @@ export class Directory extends DurableObject<Env> {
     const token = randomHex(32);
     const now = Date.now();
     this.sql.exec('DELETE FROM sessions WHERE expires < ?', now);
-    this.sql.exec('INSERT INTO sessions (token, user_id, expires) VALUES (?, ?, ?)', token, userId, now + SESSION_DAYS * 86_400_000);
+    this.sql.exec('INSERT INTO sessions (token, user_id, expires, last_seen) VALUES (?, ?, ?, ?)', token, userId, now + SESSION_DAYS * 86_400_000, now);
     return token;
   }
 
@@ -181,8 +211,12 @@ export class Directory extends DurableObject<Env> {
         case 'login': data = await this.login(body.username, body.password); break;
         case 'logout': data = await this.logout(token); break;
         case 'me': data = await this.me(token); break;
+        case 'presence/heartbeat': data = this.heartbeat(token); break;
+        case 'leaderboard/pvp': data = this.leaderboardPvp(); break;
+        case 'leaderboard/league': data = this.leaderboardLeague(); break;
+        case 'pvp/record': data = this.recordPvpWin(token, body.matchId); break;
         case 'lineup': data = await this.setLineup(token, body.lineup); break;
-        case 'league': data = await this.setLeague(token, body.league); break;
+        case 'league': data = await this.setLeague(token, body.league, body.won); break;
         case 'draw': data = await this.draw(token); break;
         case 'match/start': data = await this.startMatch(token); break;
         case 'match/finish': data = await this.finishMatch(token, body.ticket, body.outcome); break;
@@ -253,6 +287,7 @@ export class Directory extends DurableObject<Env> {
     if (!token) throw new HttpError(401, '로그인이 필요합니다.');
     const row = this.sql.exec<{ user_id: number; expires: number }>('SELECT user_id, expires FROM sessions WHERE token = ?', token).toArray()[0];
     if (!row || row.expires < Date.now()) throw new HttpError(401, '로그인이 만료되었습니다. 다시 로그인해 주세요.');
+    this.sql.exec('UPDATE sessions SET last_seen = ? WHERE token = ?', Date.now(), token);
     return row.user_id;
   }
 
@@ -331,8 +366,14 @@ export class Directory extends DurableObject<Env> {
   private adminView(userId: number): Record<string, unknown> {
     const profile = this.profileOf(userId);
     const save = this.saveOf(userId);
-    const created = this.sql.exec<{ created: number }>('SELECT created FROM users WHERE id = ?', userId).one().created;
-    return { account: { ...profile, created, gold: save.gold, owned: save.owned, draws: save.draws, lineup: save.lineup }, save };
+    const row = this.sql.exec<{ created: number; last_seen: number }>(
+      `SELECT u.created, COALESCE(MAX(s.last_seen), 0) AS last_seen
+       FROM users u LEFT JOIN sessions s ON s.user_id = u.id AND s.expires > ?
+       WHERE u.id = ? GROUP BY u.id`, Date.now(), userId
+    ).one();
+    return { account: { ...profile, created: row.created, last_seen: row.last_seen,
+      is_online: row.last_seen >= Date.now() - 90_000,
+      gold: save.gold, owned: save.owned, draws: save.draws, lineup: save.lineup }, save };
   }
 
   private adminAccounts(gmToken: string | null, queryRaw: unknown): Record<string, unknown> {
@@ -344,15 +385,18 @@ export class Directory extends DurableObject<Env> {
     // instr() treats the search string literally, so wildcards are not needed.
     const search = query ? 'WHERE instr(lower(u.username), ?) > 0 OR instr(lower(u.nickname), ?) > 0' : '';
     const searchArgs = query ? [query, query] : [];
+    const now = Date.now();
     const rows = this.sql.exec<{
-      username: string; nickname: string; created: number; gold: number; player_count: number; draws: number;
+      username: string; nickname: string; created: number; gold: number; player_count: number; draws: number; last_seen: number;
     }>(
       `SELECT u.username, u.nickname, u.created, COALESCE(s.gold, 0) AS gold,
-        COALESCE(json_array_length(s.owned), 0) AS player_count, COALESCE(s.draws, 0) AS draws
+        COALESCE(json_array_length(s.owned), 0) AS player_count, COALESCE(s.draws, 0) AS draws,
+        COALESCE(MAX(ss.last_seen), 0) AS last_seen
        FROM users u LEFT JOIN saves s ON s.user_id = u.id
-       ${search} ORDER BY u.created DESC LIMIT 250`,
-      ...searchArgs
-    ).toArray();
+       LEFT JOIN sessions ss ON ss.user_id = u.id AND ss.expires > ?
+       ${search} GROUP BY u.id ORDER BY u.created DESC LIMIT 250`,
+      now, ...searchArgs
+    ).toArray().map((row) => ({ ...row, is_online: row.last_seen >= now - 90_000 }));
     const total = this.sql.exec<{ count: number }>(
       `SELECT COUNT(*) AS count FROM users u ${search}`, ...searchArgs
     ).one().count;
@@ -413,6 +457,123 @@ export class Directory extends DurableObject<Env> {
     return this.adminView(target.id);
   }
 
+  private heartbeat(token: string | null): Record<string, unknown> {
+    this.auth(token);
+    return { online: true, last_seen: Date.now() };
+  }
+
+  private leaderboardPvp(): Record<string, unknown> {
+    const entries = this.sql.exec<{
+      username: string; nickname: string; wins: number;
+    }>(
+      `SELECT u.username, u.nickname, COALESCE(s.pvp_wins, 0) AS wins
+       FROM users u JOIN saves s ON s.user_id = u.id
+       WHERE COALESCE(s.pvp_wins, 0) > 0
+       ORDER BY wins DESC, u.created ASC LIMIT 100`
+    ).toArray();
+    return { entries };
+  }
+
+  private leaderboardLeague(): Record<string, unknown> {
+    const rows = this.sql.exec<{
+      username: string; nickname: string; league: string; league_wins: number;
+    }>(
+      `SELECT u.username, u.nickname, COALESCE(s.league, '{}') AS league,
+        COALESCE(s.league_wins, 0) AS league_wins
+       FROM users u JOIN saves s ON s.user_id = u.id
+       WHERE COALESCE(s.league_wins, 0) > 0
+         OR COALESCE(json_extract(s.league, '$.championships'), 0) > 0
+       ORDER BY league_wins DESC, u.created ASC LIMIT 250`
+    ).toArray();
+    const entries = rows.map((row) => {
+      let career: LeagueCareer;
+      try { career = normalizeLeagueCareer(JSON.parse(row.league || '{}')); }
+      catch { career = normalizeLeagueCareer(null); }
+      return {
+        username: row.username,
+        nickname: row.nickname,
+        wins: row.league_wins,
+        championships: career.championships,
+        ai_level: career.aiLevel,
+        seasons: career.seasonsPlayed
+      };
+    }).sort((a, b) =>
+      b.wins - a.wins ||
+      b.championships - a.championships ||
+      b.ai_level - a.ai_level ||
+      b.seasons - a.seasons ||
+      a.username.localeCompare(b.username)
+    ).slice(0, 100);
+    return { entries };
+  }
+
+  private recordPvpWin(token: string | null, matchIdRaw: unknown): Record<string, unknown> {
+    const userId = this.auth(token);
+    const matchId = String(matchIdRaw ?? '').trim().toLowerCase();
+    if (!/^[a-f0-9]{32}$/.test(matchId)) throw new HttpError(400, '유효하지 않은 대전 기록입니다.');
+    const match = this.sql.exec<{
+      home_user_id: number | null; away_user_id: number | null;
+      home_score: number | null; away_score: number | null; verified: number;
+    }>('SELECT home_user_id, away_user_id, home_score, away_score, verified FROM pvp_matches WHERE match_id = ?', matchId).toArray()[0];
+    if (!match || !match.verified || match.home_score === null || match.away_score === null) {
+      throw new HttpError(409, '양쪽 플레이어의 경기 결과 확인이 아직 끝나지 않았습니다.');
+    }
+    if (match.home_score === match.away_score) throw new HttpError(400, '무승부는 승리 횟수에 포함되지 않습니다.');
+    const winnerId = match.home_score > match.away_score ? match.home_user_id : match.away_user_id;
+    if (winnerId !== userId) throw new HttpError(403, '이 계정의 승리로 확인된 경기가 아닙니다.');
+    const already = this.sql.exec('SELECT 1 FROM pvp_match_records WHERE match_id = ? AND user_id = ?', matchId, userId).toArray().length > 0;
+    if (!already) {
+      this.sql.exec('INSERT INTO pvp_match_records (match_id, user_id, created) VALUES (?, ?, ?)', matchId, userId, Date.now());
+      this.sql.exec('UPDATE saves SET pvp_wins = pvp_wins + 1 WHERE user_id = ?', userId);
+    }
+    const wins = this.sql.exec<{ pvp_wins: number }>('SELECT pvp_wins FROM saves WHERE user_id = ?', userId).one().pvp_wins;
+    return { recorded: !already, wins };
+  }
+
+  /** Internal-only room relay callbacks, reached through a Durable Object binding. */
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (request.method !== 'POST') return json({ ok: false, error: '허용되지 않은 요청입니다.' }, 405);
+    const body = await readBody(request);
+    if (url.pathname === '/internal/pvp/register') {
+      const matchId = String(body.matchId ?? '').trim().toLowerCase();
+      if (!/^[a-f0-9]{32}$/.test(matchId)) return json({ ok: false, error: '잘못된 경기 ID입니다.' }, 400);
+      const userIdFor = (value: unknown): number | null => {
+        const username = String(value ?? '').trim().toLowerCase();
+        if (!/^[a-z0-9_]{3,16}$/.test(username)) return null;
+        return this.sql.exec<{ id: number }>('SELECT id FROM users WHERE username = ?', username).toArray()[0]?.id ?? null;
+      };
+      const homeId = userIdFor(body.homeUsername);
+      const awayId = userIdFor(body.awayUsername);
+      this.sql.exec(
+        'INSERT OR IGNORE INTO pvp_matches (match_id, home_user_id, away_user_id, created) VALUES (?, ?, ?, ?)',
+        matchId, homeId, awayId, Date.now()
+      );
+      return json({ ok: true });
+    }
+    if (url.pathname === '/internal/pvp/verify') {
+      const matchId = String(body.matchId ?? '').trim().toLowerCase();
+      const score = body.score;
+      if (!/^[a-f0-9]{32}$/.test(matchId) || !Array.isArray(score) || score.length !== 2 ||
+          !score.every((value) => Number.isInteger(value) && value >= 0 && value <= 300)) {
+        return json({ ok: false, error: '잘못된 경기 결과입니다.' }, 400);
+      }
+      const existing = this.sql.exec<{ home_score: number | null; away_score: number | null; verified: number }>(
+        'SELECT home_score, away_score, verified FROM pvp_matches WHERE match_id = ?', matchId
+      ).toArray()[0];
+      if (!existing) return json({ ok: false, error: '등록되지 않은 경기입니다.' }, 404);
+      if (existing.verified) {
+        return json({ ok: existing.home_score === score[0] && existing.away_score === score[1] });
+      }
+      this.sql.exec(
+        'UPDATE pvp_matches SET home_score = ?, away_score = ?, verified = 1 WHERE match_id = ? AND verified = 0',
+        score[0], score[1], matchId
+      );
+      return json({ ok: true });
+    }
+    return json({ ok: false, error: '없는 내부 경로입니다.' }, 404);
+  }
+
   private async logout(token: string | null): Promise<Record<string, unknown>> {
     if (token) this.sql.exec('DELETE FROM sessions WHERE token = ?', token);
     return {};
@@ -433,10 +594,11 @@ export class Directory extends DurableObject<Env> {
     return { save: { ...save, lineup } };
   }
 
-  private async setLeague(token: string | null, leagueRaw: unknown): Promise<Record<string, unknown>> {
+  private async setLeague(token: string | null, leagueRaw: unknown, wonRaw?: unknown): Promise<Record<string, unknown>> {
     const userId = this.auth(token);
     const league = normalizeLeagueCareer(leagueRaw);
-    this.sql.exec('UPDATE saves SET league = ? WHERE user_id = ?', JSON.stringify(league), userId);
+    const won = wonRaw === true ? 1 : 0;
+    this.sql.exec('UPDATE saves SET league = ?, league_wins = league_wins + ? WHERE user_id = ?', JSON.stringify(league), won, userId);
     return { save: this.saveOf(userId) };
   }
 
@@ -680,7 +842,7 @@ async function readBody(request: Request): Promise<Record<string, unknown>> {
   }
 }
 
-const POST_ACTIONS = new Set(['register', 'login', 'logout', 'lineup', 'league', 'draw', 'match/start', 'match/finish', 'gm/setup', 'gm/login', 'gm/logout', 'admin/accounts', 'admin/account', 'admin/player/grant', 'admin/player/revoke', 'admin/gold']);
+const POST_ACTIONS = new Set(['register', 'login', 'logout', 'lineup', 'league', 'draw', 'match/start', 'match/finish', 'gm/setup', 'gm/login', 'gm/logout', 'admin/accounts', 'admin/account', 'admin/player/grant', 'admin/player/revoke', 'admin/gold', 'pvp/record']);
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -716,7 +878,8 @@ export default {
       const data = await response.json() as Record<string, unknown>;
       return json({ ...data, ...(response.ok ? { room } : {}) }, response.status);
     }
-    if (POST_ACTIONS.has(action) !== post && action !== 'me') return json({ ok: false, error: '없는 API입니다.' }, 404);
+    const GET_ACTIONS = new Set(['me', 'leaderboard/pvp', 'leaderboard/league']);
+    if (post ? !POST_ACTIONS.has(action) : !GET_ACTIONS.has(action)) return json({ ok: false, error: '없는 API입니다.' }, 404);
     const auth = request.headers.get('Authorization');
     const token = auth?.startsWith('Bearer ') ? auth.slice(7).trim() : null;
     const gmToken = request.headers.get('X-GM-Session');
