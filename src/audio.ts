@@ -17,10 +17,37 @@ function audioContext(): AudioContext | null {
   return context;
 }
 
+let primed = false;
+
+/**
+ * Resumes the audio context from a user gesture. iOS / iPadOS Safari only
+ * allows this from gestures such as touchend, click or keydown, and can put a
+ * running context into the non-standard 'interrupted' state (calls, Siri,
+ * switching apps), so any state other than 'running' is resumed again.
+ */
 export async function unlockAudio(): Promise<void> {
   const ctx = audioContext();
   if (!ctx) return;
-  if (ctx.state === 'suspended') await ctx.resume();
+  if (!primed) {
+    // Playing a silent one-sample buffer inside the gesture fully unlocks
+    // output on older iOS versions.
+    primed = true;
+    try {
+      const source = ctx.createBufferSource();
+      source.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+      source.connect(ctx.destination);
+      source.start(0);
+    } catch {
+      primed = false;
+    }
+  }
+  if ((ctx.state as string) !== 'running') {
+    try {
+      await ctx.resume();
+    } catch {
+      return;
+    }
+  }
   unlocked = true;
 }
 

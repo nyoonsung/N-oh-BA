@@ -3,9 +3,9 @@ import { FIXED_DT } from './constants';
 import { PLAYERS, type PlayerProfile, type Position } from './players';
 import { localizePlayerName } from './localization';
 import { drawPlayerPortrait } from './player-sprite';
-import { prewarmPlayerSprites } from './pixel-sprite';
+import { prewarmPlayerSprites, trimPlayerSpriteCache } from './pixel-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
-import { renderGame } from './renderer';
+import { renderGame, setControlHintMode } from './renderer';
 import { unlockAudio } from './audio';
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -101,26 +101,45 @@ app.innerHTML = `
     </section>
 
     <section id="game-screen" class="screen game-screen">
-      <div class="game-topline">
-        <h2>코트 01 / 네온 체육관</h2>
-        <span>2쿼터 · 쿼터당 2분 · 공격 제한 시간 24초</span>
+      <div class="game-topline" id="game-topline">
+        <div class="game-topline-text">
+          <h2>코트 01 / 네온 체육관</h2>
+          <span>2쿼터 · 쿼터당 2분 · 공격 제한 시간 24초</span>
+        </div>
+        <div class="game-topline-actions">
+          <button class="hud-btn" id="fullscreen-btn" type="button" hidden>전체화면</button>
+          <button class="hud-btn" id="pause-btn" type="button">일시정지</button>
+        </div>
       </div>
-      <div class="game-stage">
-        <canvas id="game-canvas" width="640" height="360" aria-label="N-oh-BA 픽셀 아케이드 농구 게임"></canvas>
-        <div id="result-overlay" class="result-overlay" hidden></div>
+      <div class="stage-wrap" id="stage-wrap">
+        <div class="game-stage" id="game-stage">
+          <canvas id="game-canvas" width="640" height="360" aria-label="N-oh-BA 픽셀 아케이드 농구 게임"></canvas>
+          <div id="pause-overlay" class="result-overlay pause-overlay" hidden>
+            <div class="result-card pause-card">
+              <div class="result-label">일시정지 / PAUSED</div>
+              <h2 class="result-winner">잠시 멈췄습니다</h2>
+              <div class="result-actions">
+                <button class="arcade-btn" id="resume-btn" type="button">계속하기</button>
+                <button class="arcade-btn secondary" id="restart-btn" type="button">처음부터 다시</button>
+                <button class="arcade-btn secondary" id="quit-btn" type="button">선수 다시 선택</button>
+              </div>
+            </div>
+          </div>
+          <div id="result-overlay" class="result-overlay" hidden></div>
+        </div>
       </div>
-      <div class="touch-controls" id="touch-controls" aria-label="터치 게임 조작 버튼">
-        <div class="touch-dpad" aria-label="이동 조작">
-          <button class="touch-key up" type="button" data-touch-key="arrowup" aria-label="위로 이동">▲</button>
-          <button class="touch-key left" type="button" data-touch-key="arrowleft" aria-label="왼쪽으로 이동">◀</button>
-          <button class="touch-key down" type="button" data-touch-key="arrowdown" aria-label="아래로 이동">▼</button>
-          <button class="touch-key right" type="button" data-touch-key="arrowright" aria-label="오른쪽으로 이동">▶</button>
+      <div class="touch-controls" id="touch-controls" aria-label="터치 게임 조작">
+        <div class="touch-stick" id="touch-stick" aria-label="이동 조이스틱: 끌어서 이동, 끝까지 밀면 질주">
+          <div class="stick-base" id="stick-base">
+            <div class="stick-knob" id="stick-knob"></div>
+          </div>
+          <span class="stick-caption">끝까지 밀면 질주</span>
         </div>
         <div class="touch-actions">
-          <button class="touch-key turbo" type="button" data-touch-key="shift">질주</button>
-          <button class="touch-key pass" type="button" data-touch-key="z">패스 / 스틸</button>
-          <button class="touch-key shoot" type="button" data-touch-key="x">슛 게이지</button>
-          <button class="touch-key switch" type="button" data-touch-key="c">선수 교체</button>
+          <button class="touch-key switch" type="button" data-touch-key="c" aria-label="선수 교체"><b>교체</b></button>
+          <button class="touch-key turbo" type="button" data-touch-key="shift" aria-label="질주"><b>질주</b></button>
+          <button class="touch-key pass" type="button" data-touch-key="z" aria-label="패스 또는 스틸"><b id="touch-pass-label">패스</b></button>
+          <button class="touch-key shoot" type="button" data-touch-key="x" aria-label="슛 또는 블록"><b id="touch-shoot-label">슛</b><small id="touch-shoot-sub">누르고 떼기</small></button>
         </div>
       </div>
       <div class="controls-bar">
@@ -129,6 +148,7 @@ app.innerHTML = `
         <span><b class="keycap">Z</b> 패스 / 스틸</span>
         <span><b class="keycap">X</b> 누르기: 게이지 · 놓기: 슛</span>
         <span><b class="keycap">C</b> 선수 교체</span>
+        <span><b class="keycap">ESC</b> 일시정지</span>
       </div>
     </section>
 
@@ -137,6 +157,7 @@ app.innerHTML = `
   </div>
 `;
 
+const root = document.documentElement;
 const lobbyScreen = document.querySelector<HTMLElement>('#lobby-screen')!;
 const gameScreen = document.querySelector<HTMLElement>('#game-screen')!;
 const rosterGrid = document.querySelector<HTMLDivElement>('#roster-grid')!;
@@ -147,6 +168,20 @@ const hint = document.querySelector<HTMLParagraphElement>('#selection-hint')!;
 const startButton = document.querySelector<HTMLButtonElement>('#start-btn')!;
 const randomButton = document.querySelector<HTMLButtonElement>('#random-btn')!;
 const resultOverlay = document.querySelector<HTMLDivElement>('#result-overlay')!;
+const pauseOverlay = document.querySelector<HTMLDivElement>('#pause-overlay')!;
+const pauseButton = document.querySelector<HTMLButtonElement>('#pause-btn')!;
+const fullscreenButton = document.querySelector<HTMLButtonElement>('#fullscreen-btn')!;
+const gameTopline = document.querySelector<HTMLDivElement>('#game-topline')!;
+const stageWrap = document.querySelector<HTMLDivElement>('#stage-wrap')!;
+const gameStage = document.querySelector<HTMLDivElement>('#game-stage')!;
+const touchControls = document.querySelector<HTMLDivElement>('#touch-controls')!;
+const stickZone = document.querySelector<HTMLDivElement>('#touch-stick')!;
+const stickBase = document.querySelector<HTMLDivElement>('#stick-base')!;
+const stickKnob = document.querySelector<HTMLDivElement>('#stick-knob')!;
+const touchPassLabel = document.querySelector<HTMLElement>('#touch-pass-label')!;
+const touchShootLabel = document.querySelector<HTMLElement>('#touch-shoot-label')!;
+const touchShootSub = document.querySelector<HTMLElement>('#touch-shoot-sub')!;
+const focusPanel = document.querySelector<HTMLElement>('.player-focus-panel')!;
 const focusPlayerCanvas = document.querySelector<HTMLCanvasElement>('#focus-player-canvas')!;
 const focusPlayerName = document.querySelector<HTMLElement>('#focus-player-name')!;
 const focusPositionTag = document.querySelector<HTMLElement>('#focus-position-tag')!;
@@ -168,11 +203,55 @@ let activePosition: Position | 'ALL' = 'ALL';
 let focusedPlayer: PlayerProfile = PLAYERS[0];
 let game: GameEngine | null = null;
 let showResult = false;
+let paused = false;
+/** Keys held on a hardware keyboard. */
 const keys = new Set<string>();
+/** Keys held through the on-screen touch buttons. */
+const touchHeld = new Set<string>();
+/**
+ * Edge-triggered presses / releases. They stay queued until a fixed physics
+ * step has consumed them, so a quick tap is never lost on a frame that happens
+ * to run zero steps (120 Hz ProMotion displays, frame-timing jitter).
+ */
 const pressed = new Set<string>();
 const released = new Set<string>();
 let lastFrame = 0;
 let accumulator = 0;
+
+const isHeld = (key: string): boolean => keys.has(key) || touchHeld.has(key);
+const isGameActive = (): boolean => gameScreen.classList.contains('active');
+
+// ---------------------------------------------------------------------------
+// Touch device detection (iPadOS Safari reports a desktop "Macintosh" user
+// agent, so feature detection is used instead of user-agent sniffing).
+
+const coarsePointer = window.matchMedia('(any-pointer: coarse)');
+let touchMode = false;
+
+function detectTouchDevice(): boolean {
+  return navigator.maxTouchPoints > 0 || coarsePointer.matches || 'ontouchstart' in window;
+}
+
+function updateControlHints(): void {
+  setControlHintMode(touchMode && !root.classList.contains('keyboard-play') ? 'touch' : 'keyboard');
+}
+
+function setTouchMode(enabled: boolean): void {
+  if (touchMode === enabled) return;
+  touchMode = enabled;
+  root.classList.toggle('touch-mode', enabled);
+  updateControlHints();
+  scheduleLayout();
+}
+
+/** A hardware keyboard (e.g. Magic Keyboard on an iPad) hides the on-screen pad. */
+function setKeyboardPlay(enabled: boolean): void {
+  if (root.classList.contains('keyboard-play') === enabled) return;
+  root.classList.toggle('keyboard-play', enabled);
+  if (enabled) releaseTouchInputs();
+  updateControlHints();
+  scheduleLayout();
+}
 
 const HTML_ENTITIES: Record<string, string> = {
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -183,6 +262,14 @@ function escapeText(value: string): string {
 
 function drawMiniPlayer(target: HTMLCanvasElement, player: PlayerProfile, teamIndex = 0): void {
   drawPlayerPortrait(target, player, teamIndex === 1 ? 1 : 0, { framing: 'bust', background: '#d9a86c' });
+}
+
+/** Lets WebKit release a discarded canvas' backing store immediately. */
+function releaseCanvases(container: HTMLElement): void {
+  container.querySelectorAll('canvas').forEach((element) => {
+    element.width = 0;
+    element.height = 0;
+  });
 }
 
 function renderFocusedPlayer(): void {
@@ -233,15 +320,19 @@ function toggleFocusedPlayer(): void {
   renderLobby();
 }
 
+/**
+ * Builds the roster cards. Only needed when the position filter changes;
+ * selection and focus changes just update classes (syncRoster), which keeps
+ * taps responsive and avoids re-creating 100 portrait canvases per tap.
+ */
 function renderRoster(): void {
   const visible = activePosition === 'ALL' ? PLAYERS : PLAYERS.filter((player) => player.position === activePosition);
   rosterCount.textContent = visible.length.toString().padStart(3, '0') + '명';
+  releaseCanvases(rosterGrid);
   rosterGrid.innerHTML = visible.map((player) => {
-    const selected = selectedPlayers.some((entry) => entry.id === player.id);
-    const focused = focusedPlayer.id === player.id;
     const stats = [player.stats.speed, player.stats.threePoint, player.stats.dunk, player.stats.defense];
     return `
-      <button class="player-card ${selected ? 'selected' : ''} ${focused ? 'focused' : ''}" data-player-id="${player.id}" type="button" aria-pressed="${selected}">
+      <button class="player-card" data-player-id="${player.id}" type="button" aria-pressed="false">
         <canvas width="48" height="60" data-card-player="${player.id}"></canvas>
         <span class="player-card-info">
           <span class="player-name">${escapeText(localizePlayerName(player.name))}</span>
@@ -255,18 +346,37 @@ function renderRoster(): void {
     const profile = PLAYERS.find((player) => player.id === portrait.dataset.cardPlayer);
     if (profile) drawMiniPlayer(portrait, profile, 0);
   });
-  rosterGrid.querySelectorAll<HTMLButtonElement>('.player-card').forEach((button) => {
-    button.addEventListener('click', () => {
-      const player = PLAYERS.find((entry) => entry.id === button.dataset.playerId);
-      if (!player) return;
-      focusedPlayer = player;
-      renderLobby();
-    });
+  rosterGrid.scrollTop = 0;
+  syncRoster();
+}
+
+function syncRoster(): void {
+  rosterGrid.querySelectorAll<HTMLButtonElement>('.player-card').forEach((card) => {
+    const id = card.dataset.playerId;
+    const selected = selectedPlayers.some((entry) => entry.id === id);
+    card.classList.toggle('selected', selected);
+    card.classList.toggle('focused', focusedPlayer.id === id);
+    card.setAttribute('aria-pressed', String(selected));
   });
 }
 
+rosterGrid.addEventListener('click', (event) => {
+  const card = (event.target as Element).closest<HTMLButtonElement>('.player-card');
+  if (!card) return;
+  const player = PLAYERS.find((entry) => entry.id === card.dataset.playerId);
+  if (!player) return;
+  focusedPlayer = player;
+  renderLobby();
+  // In the single-column (phone) layout the preview sits above the roster.
+  if (window.matchMedia('(max-width: 700px)').matches) {
+    const top = focusPanel.getBoundingClientRect().top;
+    if (top < 0) focusPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+});
+
 function renderLineup(): void {
   pickCount.textContent = String(selectedPlayers.length).padStart(2, '0') + ' / 03';
+  releaseCanvases(lineupList);
   lineupList.innerHTML = [0, 1, 2].map((index) => {
     const player = selectedPlayers[index];
     if (!player) return '<div class="lineup-card empty">빈 자리</div>';
@@ -281,17 +391,18 @@ function renderLineup(): void {
     const profile = selectedPlayers.find((player) => player.id === portrait.dataset.lineupPlayer);
     if (profile) drawMiniPlayer(portrait, profile, 0);
   });
-  lineupList.querySelectorAll<HTMLButtonElement>('[data-remove-player]').forEach((button) => {
-    button.addEventListener('click', () => {
-      selectedPlayers = selectedPlayers.filter((player) => player.id !== button.dataset.removePlayer);
-      renderLobby();
-    });
-  });
 }
+
+lineupList.addEventListener('click', (event) => {
+  const button = (event.target as Element).closest<HTMLButtonElement>('[data-remove-player]');
+  if (!button) return;
+  selectedPlayers = selectedPlayers.filter((player) => player.id !== button.dataset.removePlayer);
+  renderLobby();
+});
 
 function renderLobby(): void {
   renderFocusedPlayer();
-  renderRoster();
+  syncRoster();
   renderLineup();
   startButton.disabled = selectedPlayers.length !== 3;
   hint.textContent = selectedPlayers.length === 3
@@ -327,10 +438,21 @@ function makeCpuRoster(): PlayerProfile[] {
   return randomSelection(PLAYERS, 3, exclude);
 }
 
+function clearInputs(): void {
+  keys.clear();
+  pressed.clear();
+  released.clear();
+  releaseTouchInputs();
+}
+
 function startMatch(): void {
   if (selectedPlayers.length !== 3) return;
   void unlockAudio();
   cpuPlayers = cpuPlayers.length === 3 ? cpuPlayers : makeCpuRoster();
+  trimPlayerSpriteCache([
+    ...selectedPlayers.map((player) => ({ player, team: 0 as const })),
+    ...cpuPlayers.map((player) => ({ player, team: 1 as const }))
+  ]);
   for (const player of selectedPlayers) prewarmPlayerSprites(player, 0);
   for (const player of cpuPlayers) prewarmPlayerSprites(player, 1);
   game = new GameEngine();
@@ -339,13 +461,29 @@ function startMatch(): void {
   (window as unknown as { __nohba?: GameEngine }).__nohba = game;
   lobbyScreen.classList.remove('active');
   gameScreen.classList.add('active');
+  document.body.classList.add('in-game');
   resultOverlay.hidden = true;
   showResult = false;
-  keys.clear();
-  pressed.clear();
-  released.clear();
+  setPaused(false);
+  clearInputs();
   lastFrame = 0;
   accumulator = 0;
+  lastLabelMode = '';
+  layoutStage();
+}
+
+function showLobby(): void {
+  setPaused(false);
+  resultOverlay.hidden = true;
+  gameScreen.classList.remove('active');
+  lobbyScreen.classList.add('active');
+  document.body.classList.remove('in-game');
+  showResult = false;
+  cpuPlayers = [];
+  game = null;
+  clearInputs();
+  renderLobby();
+  layoutStage();
 }
 
 function formatTeam(team: number): string {
@@ -355,6 +493,8 @@ function formatTeam(team: number): string {
 function renderResult(result: MatchResult): void {
   if (showResult) return;
   showResult = true;
+  setPaused(false);
+  releaseTouchInputs();
   const winnerText = result.winner === 'draw' ? '무승부' : result.winner === 0 ? '승리했습니다!' : '원정팀이 승리했습니다!';
   const rows = result.players.map((player) => `
     <tr class="${player.team === 0 ? 'user-team' : 'cpu-team'}">
@@ -379,20 +519,14 @@ function renderResult(result: MatchResult): void {
         </table>
       </div>
       <div class="result-actions">
-        <button class="arcade-btn" id="rematch-btn">다시 경기</button>
-        <button class="arcade-btn secondary" id="roster-btn">선수 다시 선택</button>
+        <button class="arcade-btn" id="rematch-btn" type="button">다시 경기</button>
+        <button class="arcade-btn secondary" id="roster-btn" type="button">선수 다시 선택</button>
       </div>
     </div>`;
   resultOverlay.hidden = false;
+  pauseButton.disabled = true;
   document.querySelector<HTMLButtonElement>('#rematch-btn')?.addEventListener('click', () => startMatch());
-  document.querySelector<HTMLButtonElement>('#roster-btn')?.addEventListener('click', () => {
-    resultOverlay.hidden = true;
-    gameScreen.classList.remove('active');
-    lobbyScreen.classList.add('active');
-    showResult = false;
-    cpuPlayers = [];
-    renderLobby();
-  });
+  document.querySelector<HTMLButtonElement>('#roster-btn')?.addEventListener('click', showLobby);
 }
 
 document.querySelectorAll<HTMLButtonElement>('[data-position]').forEach((button) => {
@@ -411,57 +545,337 @@ randomButton.addEventListener('click', () => {
 });
 startButton.addEventListener('click', startMatch);
 
+// ---------------------------------------------------------------------------
+// Pause
+
+function canPause(): boolean {
+  return !!game && isGameActive() && game.state === 'playing' && !showResult;
+}
+
+function setPaused(value: boolean): void {
+  const next = value && canPause();
+  paused = next;
+  pauseOverlay.hidden = !next;
+  pauseButton.textContent = next ? '계속하기' : '일시정지';
+  pauseButton.setAttribute('aria-pressed', String(next));
+  pauseButton.disabled = !next && !canPause();
+  clearInputs();
+  if (!next) {
+    lastFrame = 0;
+    accumulator = 0;
+  }
+}
+
+pauseButton.addEventListener('click', () => setPaused(!paused));
+document.querySelector<HTMLButtonElement>('#resume-btn')!.addEventListener('click', () => setPaused(false));
+document.querySelector<HTMLButtonElement>('#restart-btn')!.addEventListener('click', () => startMatch());
+document.querySelector<HTMLButtonElement>('#quit-btn')!.addEventListener('click', showLobby);
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    // Switching apps, opening the iPad app switcher or locking the screen.
+    if (canPause()) setPaused(true);
+    else clearInputs();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Keyboard
+
+const GAME_KEYS = new Set(['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'w', 'a', 's', 'd', 'shift', 'z', 'x', 'c']);
+
 window.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
-  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) event.preventDefault();
+  const inGame = isGameActive();
+  if (inGame && (key === 'escape' || key === 'p')) {
+    if (!event.repeat && (paused || canPause())) {
+      event.preventDefault();
+      setPaused(!paused);
+    }
+    return;
+  }
+  if (inGame && ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) event.preventDefault();
+  if (inGame && paused) return;
+  if (inGame && touchMode && GAME_KEYS.has(key)) setKeyboardPlay(true);
   if (!keys.has(key)) pressed.add(key);
   keys.add(key);
-  if (gameScreen.classList.contains('active')) void unlockAudio();
+  if (inGame) void unlockAudio();
 });
 window.addEventListener('keyup', (event) => {
   const key = event.key.toLowerCase();
-  if (keys.has(key)) released.add(key);
+  if (keys.has(key) && !touchHeld.has(key)) released.add(key);
   keys.delete(key);
 });
 window.addEventListener('blur', () => {
   if (keys.has('x') || keys.has(' ')) { released.add('x'); released.add(' '); }
-  keys.clear(); pressed.clear();
+  keys.clear();
+  for (const key of [...pressed]) if (!touchHeld.has(key)) pressed.delete(key);
 });
 
-document.querySelectorAll<HTMLButtonElement>('[data-touch-key]').forEach((button) => {
+// ---------------------------------------------------------------------------
+// Touch buttons
+
+const touchButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-touch-key]')];
+const buttonPointers = new Map<HTMLButtonElement, number>();
+
+function releaseTouchButton(button: HTMLButtonElement): void {
   const key = button.dataset.touchKey;
-  if (!key) return;
+  buttonPointers.delete(button);
+  button.classList.remove('pressed');
+  if (!key || !touchHeld.has(key)) return;
+  touchHeld.delete(key);
+  if (!keys.has(key)) released.add(key);
+}
+
+for (const button of touchButtons) {
+  const key = button.dataset.touchKey;
+  if (!key) continue;
   button.addEventListener('pointerdown', (event) => {
     event.preventDefault();
-    if (!keys.has(key)) pressed.add(key);
-    keys.add(key);
+    if (buttonPointers.has(button) || paused) return;
+    buttonPointers.set(button, event.pointerId);
+    if (!isHeld(key)) pressed.add(key);
+    touchHeld.add(key);
     button.classList.add('pressed');
-    button.setPointerCapture(event.pointerId);
-    void unlockAudio();
+    try { button.setPointerCapture(event.pointerId); } catch { /* pointer already gone */ }
   });
   const release = (event: PointerEvent) => {
+    if (buttonPointers.get(button) !== event.pointerId) return;
     event.preventDefault();
-    if (keys.has(key)) released.add(key);
-    keys.delete(key);
-    button.classList.remove('pressed');
+    releaseTouchButton(button);
   };
   button.addEventListener('pointerup', release);
   button.addEventListener('pointercancel', release);
-  button.addEventListener('lostpointercapture', () => {
-    if (keys.has(key)) released.add(key);
-    keys.delete(key);
-    button.classList.remove('pressed');
-  });
+  button.addEventListener('lostpointercapture', release);
+  // A long press must never open the iOS callout / context menu.
+  button.addEventListener('contextmenu', (event) => event.preventDefault());
+}
+
+// ---------------------------------------------------------------------------
+// Virtual joystick (analog, any direction; pushing past the rim = sprint)
+
+const STICK_DEAD_ZONE = 0.14;
+const STICK_FULL_SPEED = 0.72;
+const STICK_SPRINT = 1.08;
+const stick = { pointerId: null as number | null, x: 0, y: 0, sprint: false };
+
+function updateStick(clientX: number, clientY: number): void {
+  const rect = stickBase.getBoundingClientRect();
+  const radius = rect.width / 2;
+  if (radius <= 0) return;
+  const dx = (clientX - (rect.left + radius)) / radius;
+  const dy = (clientY - (rect.top + rect.height / 2)) / radius;
+  const dist = Math.hypot(dx, dy);
+  if (dist < STICK_DEAD_ZONE) {
+    stick.x = 0;
+    stick.y = 0;
+  } else {
+    const magnitude = Math.min(1, (dist - STICK_DEAD_ZONE) / (STICK_FULL_SPEED - STICK_DEAD_ZONE));
+    stick.x = dx / dist * magnitude;
+    stick.y = dy / dist * magnitude;
+  }
+  stick.sprint = dist > STICK_SPRINT;
+  const travel = Math.max(0, radius - stickKnob.offsetWidth / 2);
+  const visual = dist > 0 ? Math.min(dist, 1) / dist : 0;
+  stickKnob.style.transform = `translate(${dx * visual * travel}px, ${dy * visual * travel}px)`;
+  stickZone.classList.toggle('sprint', stick.sprint);
+}
+
+function resetStick(): void {
+  stick.pointerId = null;
+  stick.x = 0;
+  stick.y = 0;
+  stick.sprint = false;
+  stickKnob.style.transform = '';
+  stickZone.classList.remove('active', 'sprint');
+}
+
+stickZone.addEventListener('pointerdown', (event) => {
+  event.preventDefault();
+  if (stick.pointerId !== null || paused) return;
+  stick.pointerId = event.pointerId;
+  try { stickZone.setPointerCapture(event.pointerId); } catch { /* pointer already gone */ }
+  stickZone.classList.add('active');
+  updateStick(event.clientX, event.clientY);
+});
+stickZone.addEventListener('pointermove', (event) => {
+  if (event.pointerId !== stick.pointerId) return;
+  event.preventDefault();
+  updateStick(event.clientX, event.clientY);
+});
+const endStick = (event: PointerEvent) => {
+  if (event.pointerId !== stick.pointerId) return;
+  resetStick();
+};
+stickZone.addEventListener('pointerup', endStick);
+stickZone.addEventListener('pointercancel', endStick);
+stickZone.addEventListener('lostpointercapture', endStick);
+stickZone.addEventListener('contextmenu', (event) => event.preventDefault());
+
+function releaseTouchInputs(): void {
+  for (const button of touchButtons) releaseTouchButton(button);
+  touchHeld.clear();
+  resetStick();
+}
+
+// Context-sensitive labels: shoot / pass on offense, block / steal on defense.
+let lastLabelMode = '';
+function syncTouchLabels(): void {
+  if (!touchMode || !game) return;
+  const mode = game.controlledActor?.hasBall ? 'offense' : 'defense';
+  if (mode === lastLabelMode) return;
+  lastLabelMode = mode;
+  touchControls.dataset.mode = mode;
+  touchPassLabel.textContent = mode === 'offense' ? '패스' : '스틸';
+  touchShootLabel.textContent = mode === 'offense' ? '슛' : '블록';
+  touchShootSub.textContent = mode === 'offense' ? '누르고 떼기' : '점프';
+}
+
+// Any touch brings the on-screen pad back after keyboard play, and a touch on
+// a device that was not detected as touch-capable switches touch mode on.
+window.addEventListener('pointerdown', (event) => {
+  if (event.pointerType !== 'touch') return;
+  if (!touchMode) setTouchMode(true);
+  setKeyboardPlay(false);
+}, { capture: true, passive: true });
+
+// iOS only unlocks Web Audio from touchend / click / keydown, not touchstart,
+// and resumes it after interruptions (calls, Siri, app switching).
+for (const type of ['touchend', 'click'] as const) {
+  window.addEventListener(type, () => {
+    if (isGameActive()) void unlockAudio();
+  }, { capture: true, passive: true });
+}
+
+// Keep pinch-zoom, double-tap zoom, rubber-band scrolling and text selection
+// from hijacking the game while a match is on screen.
+document.addEventListener('gesturestart', (event) => {
+  if (isGameActive()) event.preventDefault();
+});
+document.addEventListener('touchmove', (event) => {
+  if (!isGameActive() || !touchMode) return;
+  const target = event.target as Element | null;
+  if (target?.closest('.result-card')) return;
+  event.preventDefault();
+}, { passive: false });
+gameScreen.addEventListener('contextmenu', (event) => {
+  if (touchMode) event.preventDefault();
 });
 
+// ---------------------------------------------------------------------------
+// Full-screen and layout
+
+type FullscreenDocument = Document & {
+  webkitFullscreenEnabled?: boolean;
+  webkitFullscreenElement?: Element | null;
+  webkitExitFullscreen?: () => Promise<void> | void;
+};
+type FullscreenElement = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
+const fsDocument = document as FullscreenDocument;
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches
+  || window.matchMedia('(display-mode: fullscreen)').matches
+  || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+const fullscreenSupported = !isStandalone && !!(document.fullscreenEnabled || fsDocument.webkitFullscreenEnabled);
+fullscreenButton.hidden = !fullscreenSupported;
+root.classList.toggle('standalone', isStandalone);
+
+const fullscreenElement = (): Element | null => document.fullscreenElement ?? fsDocument.webkitFullscreenElement ?? null;
+
+async function toggleFullscreen(): Promise<void> {
+  try {
+    if (fullscreenElement()) {
+      if (document.exitFullscreen) await document.exitFullscreen();
+      else await fsDocument.webkitExitFullscreen?.();
+    } else {
+      const target = root as FullscreenElement;
+      if (target.requestFullscreen) await target.requestFullscreen();
+      else await target.webkitRequestFullscreen?.();
+    }
+  } catch {
+    // The browser refused (e.g. not triggered by a user gesture); ignore.
+  }
+}
+
+function syncFullscreenButton(): void {
+  fullscreenButton.textContent = fullscreenElement() ? '전체화면 종료' : '전체화면';
+  scheduleLayout();
+}
+fullscreenButton.addEventListener('click', () => { void toggleFullscreen(); });
+document.addEventListener('fullscreenchange', syncFullscreenButton);
+document.addEventListener('webkitfullscreenchange', syncFullscreenButton);
+
+/**
+ * On touch devices a match fills the whole viewport. The 16:9 court is fitted
+ * inside the space left by the top bar; the pad sits below the court when
+ * there is room (portrait iPad), otherwise it floats over the court's corners
+ * (landscape iPad / phones).
+ */
+function layoutStage(): void {
+  const immersive = touchMode && isGameActive();
+  root.classList.toggle('immersive', immersive);
+  if (!immersive) {
+    gameStage.style.width = '';
+    gameStage.style.height = '';
+    gameScreen.classList.remove('controls-below', 'controls-overlay');
+    return;
+  }
+  const padVisible = !root.classList.contains('keyboard-play');
+  gameScreen.classList.add('controls-below');
+  gameScreen.classList.remove('controls-overlay');
+  const padHeight = padVisible ? touchControls.offsetHeight : 0;
+  const style = getComputedStyle(gameScreen);
+  const px = (value: string): number => {
+    const parsed = parseFloat(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+  const contentHeight = gameScreen.clientHeight - px(style.paddingTop) - px(style.paddingBottom)
+    - gameTopline.offsetHeight - px(style.rowGap) * (padVisible ? 2 : 1);
+  const width = stageWrap.clientWidth;
+  const border = gameStage.offsetWidth - canvas.clientWidth || 8;
+  const fullWidthHeight = (width - border) * 9 / 16 + border;
+  if (padVisible && contentHeight - padHeight < fullWidthHeight * 0.92) {
+    gameScreen.classList.remove('controls-below');
+    gameScreen.classList.add('controls-overlay');
+  }
+  const availableWidth = stageWrap.clientWidth;
+  const availableHeight = stageWrap.clientHeight;
+  const innerWidth = Math.max(160, Math.min(availableWidth - border, (availableHeight - border) * 16 / 9));
+  gameStage.style.width = Math.floor(innerWidth + border) + 'px';
+  gameStage.style.height = Math.floor(innerWidth * 9 / 16 + border) + 'px';
+}
+
+let layoutQueued = false;
+function scheduleLayout(): void {
+  if (layoutQueued) return;
+  layoutQueued = true;
+  requestAnimationFrame(() => {
+    layoutQueued = false;
+    layoutStage();
+  });
+}
+window.addEventListener('resize', scheduleLayout);
+window.addEventListener('orientationchange', () => {
+  scheduleLayout();
+  // iOS reports the final size a little after the rotation event.
+  window.setTimeout(scheduleLayout, 300);
+});
+window.visualViewport?.addEventListener('resize', scheduleLayout);
+if ('ResizeObserver' in window) new ResizeObserver(scheduleLayout).observe(gameScreen);
+
+// ---------------------------------------------------------------------------
+// Main loop
+
 function getInput(): GameInput {
+  const keyX = (isHeld('arrowright') || isHeld('d') ? 1 : 0) - (isHeld('arrowleft') || isHeld('a') ? 1 : 0);
+  const keyY = (isHeld('arrowdown') || isHeld('s') ? 1 : 0) - (isHeld('arrowup') || isHeld('w') ? 1 : 0);
+  const useStick = stick.pointerId !== null;
   return {
-    moveX: (keys.has('arrowright') || keys.has('d') ? 1 : 0) - (keys.has('arrowleft') || keys.has('a') ? 1 : 0),
-    moveY: (keys.has('arrowdown') || keys.has('s') ? 1 : 0) - (keys.has('arrowup') || keys.has('w') ? 1 : 0),
-    turbo: keys.has('shift'),
+    moveX: useStick ? stick.x : keyX,
+    moveY: useStick ? stick.y : keyY,
+    turbo: isHeld('shift') || (useStick && stick.sprint),
     passPressed: pressed.has('z'),
     shootPressed: pressed.has('x') || pressed.has(' '),
-    shootHeld: keys.has('x') || keys.has(' '),
+    shootHeld: isHeld('x') || isHeld(' '),
     shootReleased: released.has('x') || released.has(' '),
     switchPressed: pressed.has('c')
   };
@@ -473,23 +887,33 @@ function frame(timestamp: number): void {
   const elapsed = Math.min(0.1, (timestamp - lastFrame) / 1000);
   lastFrame = timestamp;
 
-  if (game && gameScreen.classList.contains('active')) {
-    accumulator += elapsed;
-    let firstStep = true;
-    while (accumulator >= FIXED_DT) {
-      const input = getInput();
-      game.update(FIXED_DT, firstStep ? input : {
-        ...input, passPressed: false, shootPressed: false, switchPressed: false
-      });
-      firstStep = false;
-      accumulator -= FIXED_DT;
-    }
+  if (!game || !isGameActive()) return;
+  if (paused) {
     pressed.clear();
     released.clear();
-    renderGame(context!, game);
-    if (game.state === 'result' && game.result) renderResult(game.result);
+    return;
   }
+  accumulator += elapsed;
+  let stepped = false;
+  while (accumulator >= FIXED_DT) {
+    const input = getInput();
+    game.update(FIXED_DT, stepped ? {
+      ...input, passPressed: false, shootPressed: false, shootReleased: false, switchPressed: false
+    } : input);
+    stepped = true;
+    accumulator -= FIXED_DT;
+  }
+  if (stepped) {
+    pressed.clear();
+    released.clear();
+  }
+  syncTouchLabels();
+  renderGame(context!, game);
+  if (game.state === 'result' && game.result) renderResult(game.result);
 }
 
+setTouchMode(detectTouchDevice());
+updateControlHints();
+renderRoster();
 renderLobby();
 requestAnimationFrame(frame);

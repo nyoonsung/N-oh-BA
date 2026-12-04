@@ -993,6 +993,25 @@ export function ballHandOffset(view: SpriteView, pose: SpritePose): { x: number;
   return view === 'side' ? { x: 10, y: -20 } : { x: 13, y: -20 };
 }
 
+/**
+ * Drops cached in-game sprites of players who are not in the current match.
+ * Roster portraits (front idle / hold) are kept because the lobby reuses them.
+ * Mobile Safari caps total canvas memory, so a long session that cycles through
+ * many players would otherwise keep growing until canvases fail to allocate.
+ */
+export function trimPlayerSpriteCache(keep: Array<{ player: PlayerProfile; team: TeamId }>): void {
+  const keepPrefixes = new Set(keep.map(({ player, team }) => player.id + '|' + team + '|'));
+  for (const [key, sprite] of playerCache) {
+    const [id, team, view, pose] = key.split('|');
+    if (keepPrefixes.has(id + '|' + team + '|')) continue;
+    if (view === 'front' && (pose === 'idle' || pose === 'hold')) continue;
+    playerCache.delete(key);
+    // Shrinking the backing store lets WebKit release the memory right away.
+    sprite.width = 0;
+    sprite.height = 0;
+  }
+}
+
 /** Builds every pose of a player ahead of time so the first frames never hitch. */
 export function prewarmPlayerSprites(player: PlayerProfile, team: TeamId): void {
   for (const view of ['front', 'back', 'side'] as SpriteView[]) {
