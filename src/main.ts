@@ -1,6 +1,10 @@
 import './style.css';
 import { FIXED_DT } from './constants';
-import { PLAYERS, type PlayerProfile, type Position } from './players';
+import { PLAYERS, STARTER_PLAYERS, findPlayer, type PlayerProfile, type Position } from './players';
+import {
+  DRAW_COST, DUPLICATE_REFUND, MATCH_REWARD, RARITY_LABEL, RARITY_ODDS, awardMatchGold, canDraw, drawPlayer,
+  getGold, getOwnedPlayers, getSavedLineup, ownedCount, poolSize, rarityOf, saveLineup, totalPlayerCount, type DrawResult
+} from './progress';
 import { localizePlayerName } from './localization';
 import { drawPlayerPortrait } from './player-sprite';
 import { prewarmPlayerSprites, trimPlayerSpriteCache } from './pixel-sprite';
@@ -31,7 +35,10 @@ app.innerHTML = `
           <div class="player-select-header-right">
             <span>홈팀 <b class="red-dot"></b></span>
             <span>원정팀 <b class="blue-dot"></b></span>
-            <strong>3 ON 3 ARCADE</strong>
+            <div class="gold-chip" title="경기를 끝낼 때마다 골드를 받습니다 (승리 ${MATCH_REWARD.win} · 무승부 ${MATCH_REWARD.draw} · 패배 ${MATCH_REWARD.loss})">
+              <b class="coin" aria-hidden="true"></b><span id="gold-amount">0</span><small>G</small>
+            </div>
+            <button class="arcade-btn draw-btn" id="draw-btn" type="button">선수 뽑기 · ${DRAW_COST}G</button>
           </div>
         </header>
 
@@ -63,8 +70,8 @@ app.innerHTML = `
 
           <section class="player-roster-panel">
             <div class="roster-main-heading">
-              <div><p>100 PLAYERS / FIVE POSITIONS</p><h3>선수 명단</h3></div>
-              <span id="roster-count">100명</span>
+              <div><p>MY ROSTER / 보유 선수</p><h3>선수 명단</h3></div>
+              <span id="roster-count">보유 3 / 103</span>
             </div>
             <div class="roster-toolbar">
               <div class="tabs" id="position-tabs">
@@ -77,6 +84,7 @@ app.innerHTML = `
               </div>
             </div>
             <div class="roster-grid" id="roster-grid"></div>
+            <p class="roster-tip" id="roster-tip"></p>
           </section>
         </div>
 
@@ -154,6 +162,28 @@ app.innerHTML = `
 
     <div class="footer-note">N-OH-BA • 2.5D 픽셀 코트 • 버저가 울릴 때까지</div>
 
+    <div id="draw-overlay" class="draw-overlay" hidden>
+      <div class="draw-card" role="dialog" aria-modal="true" aria-labelledby="draw-name">
+        <div class="result-label">PLAYER DRAW / 선수 뽑기</div>
+        <button class="draw-reveal" id="draw-reveal" type="button" data-rarity="common" aria-label="카드 열기">
+          <span class="draw-back" aria-hidden="true">?</span>
+          <span class="draw-front">
+            <span class="draw-rarity" id="draw-rarity">일반</span>
+            <canvas id="draw-canvas" width="176" height="210"></canvas>
+            <strong id="draw-name">선수</strong>
+            <span class="draw-meta" id="draw-meta"></span>
+            <span class="draw-stats" id="draw-stats"></span>
+            <span class="draw-status" id="draw-status">NEW!</span>
+          </span>
+        </button>
+        <p class="draw-odds" id="draw-odds"></p>
+        <div class="result-actions">
+          <button class="arcade-btn" id="draw-again-btn" type="button">한 번 더 · ${DRAW_COST}G</button>
+          <button class="arcade-btn secondary" id="draw-close-btn" type="button">확인</button>
+        </div>
+      </div>
+    </div>
+
   </div>
 `;
 
@@ -182,6 +212,20 @@ const touchPassLabel = document.querySelector<HTMLElement>('#touch-pass-label')!
 const touchShootLabel = document.querySelector<HTMLElement>('#touch-shoot-label')!;
 const touchShootSub = document.querySelector<HTMLElement>('#touch-shoot-sub')!;
 const focusPanel = document.querySelector<HTMLElement>('.player-focus-panel')!;
+const goldAmount = document.querySelector<HTMLElement>('#gold-amount')!;
+const drawButton = document.querySelector<HTMLButtonElement>('#draw-btn')!;
+const rosterTip = document.querySelector<HTMLParagraphElement>('#roster-tip')!;
+const drawOverlay = document.querySelector<HTMLDivElement>('#draw-overlay')!;
+const drawReveal = document.querySelector<HTMLButtonElement>('#draw-reveal')!;
+const drawRarity = document.querySelector<HTMLElement>('#draw-rarity')!;
+const drawCanvas = document.querySelector<HTMLCanvasElement>('#draw-canvas')!;
+const drawName = document.querySelector<HTMLElement>('#draw-name')!;
+const drawMeta = document.querySelector<HTMLElement>('#draw-meta')!;
+const drawStats = document.querySelector<HTMLElement>('#draw-stats')!;
+const drawStatus = document.querySelector<HTMLElement>('#draw-status')!;
+const drawOdds = document.querySelector<HTMLParagraphElement>('#draw-odds')!;
+const drawAgainButton = document.querySelector<HTMLButtonElement>('#draw-again-btn')!;
+const drawCloseButton = document.querySelector<HTMLButtonElement>('#draw-close-btn')!;
 const focusPlayerCanvas = document.querySelector<HTMLCanvasElement>('#focus-player-canvas')!;
 const focusPlayerName = document.querySelector<HTMLElement>('#focus-player-name')!;
 const focusPositionTag = document.querySelector<HTMLElement>('#focus-position-tag')!;
@@ -197,10 +241,11 @@ const context = canvas.getContext('2d', { alpha: false });
 if (!context) throw new Error('이 브라우저에서는 Canvas 2D를 지원하지 않습니다.');
 context.imageSmoothingEnabled = false;
 
-let selectedPlayers: PlayerProfile[] = [];
+// The last lineup is restored; a new save starts with the three starters picked.
+let selectedPlayers: PlayerProfile[] = getSavedLineup();
 let cpuPlayers: PlayerProfile[] = [];
 let activePosition: Position | 'ALL' = 'ALL';
-let focusedPlayer: PlayerProfile = PLAYERS[0];
+let focusedPlayer: PlayerProfile = STARTER_PLAYERS[0];
 let game: GameEngine | null = null;
 let showResult = false;
 let paused = false;
@@ -278,7 +323,7 @@ function renderFocusedPlayer(): void {
   focusPlayerName.textContent = localizePlayerName(player.name);
   focusPositionTag.textContent = player.position + ' · ' + ({
     PG: '포인트 가드', SG: '슈팅 가드', SF: '스몰 포워드', PF: '파워 포워드', C: '센터'
-  }[player.position]);
+  }[player.position]) + ' · ' + RARITY_LABEL[rarityOf(player)];
   focusNumberChip.textContent = '#' + player.number;
   focusNumber.textContent = '#' + player.number;
   focusPosition.textContent = player.position;
@@ -326,24 +371,30 @@ function toggleFocusedPlayer(): void {
  * taps responsive and avoids re-creating 100 portrait canvases per tap.
  */
 function renderRoster(): void {
-  const visible = activePosition === 'ALL' ? PLAYERS : PLAYERS.filter((player) => player.position === activePosition);
-  rosterCount.textContent = visible.length.toString().padStart(3, '0') + '명';
+  const owned = getOwnedPlayers();
+  const visible = activePosition === 'ALL' ? owned : owned.filter((player) => player.position === activePosition);
+  rosterCount.textContent = '보유 ' + ownedCount() + ' / ' + totalPlayerCount();
+  rosterTip.textContent = visible.length === 0
+    ? '이 포지션 선수가 아직 없어요. 경기에서 골드를 모아 선수를 뽑아 보세요.'
+    : '경기를 끝낼 때마다 골드를 받아요 · 승리 ' + MATCH_REWARD.win + 'G · 무승부 ' + MATCH_REWARD.draw + 'G · 패배 ' + MATCH_REWARD.loss + 'G';
+  rosterTip.classList.toggle('empty', visible.length === 0);
   releaseCanvases(rosterGrid);
   rosterGrid.innerHTML = visible.map((player) => {
     const stats = [player.stats.speed, player.stats.threePoint, player.stats.dunk, player.stats.defense];
+    const rarity = rarityOf(player);
     return `
-      <button class="player-card" data-player-id="${player.id}" type="button" aria-pressed="false">
+      <button class="player-card" data-player-id="${player.id}" data-rarity="${rarity}" type="button" aria-pressed="false">
         <canvas width="48" height="60" data-card-player="${player.id}"></canvas>
         <span class="player-card-info">
           <span class="player-name">${escapeText(localizePlayerName(player.name))}</span>
-          <span class="player-meta">#${player.number} <b>${player.position}</b></span>
+          <span class="player-meta">#${player.number} <b>${player.position}</b><em class="rarity-badge">${RARITY_LABEL[rarity]}</em></span>
           <span class="player-rating-labels"><i>민첩</i><i>3점</i><i>덩크</i><i>수비</i></span>
           <span class="player-rating">${stats.map((stat) => `<span class="rating-track"><i style="width:${stat * 10}%"></i></span>`).join('')}</span>
         </span>
       </button>`;
   }).join('');
   rosterGrid.querySelectorAll<HTMLCanvasElement>('canvas[data-card-player]').forEach((portrait) => {
-    const profile = PLAYERS.find((player) => player.id === portrait.dataset.cardPlayer);
+    const profile = findPlayer(portrait.dataset.cardPlayer ?? '');
     if (profile) drawMiniPlayer(portrait, profile, 0);
   });
   rosterGrid.scrollTop = 0;
@@ -363,7 +414,7 @@ function syncRoster(): void {
 rosterGrid.addEventListener('click', (event) => {
   const card = (event.target as Element).closest<HTMLButtonElement>('.player-card');
   if (!card) return;
-  const player = PLAYERS.find((entry) => entry.id === card.dataset.playerId);
+  const player = findPlayer(card.dataset.playerId ?? '');
   if (!player) return;
   focusedPlayer = player;
   renderLobby();
@@ -400,7 +451,18 @@ lineupList.addEventListener('click', (event) => {
   renderLobby();
 });
 
+function syncEconomy(): void {
+  goldAmount.textContent = getGold().toLocaleString('ko-KR');
+  drawButton.disabled = !canDraw();
+  drawButton.title = canDraw()
+    ? '선수 1명을 뽑습니다 (' + DRAW_COST + '골드)'
+    : '골드가 부족합니다. 경기를 끝내면 골드를 받아요.';
+  drawAgainButton.disabled = !canDraw();
+}
+
 function renderLobby(): void {
+  saveLineup(selectedPlayers);
+  syncEconomy();
   renderFocusedPlayer();
   syncRoster();
   renderLineup();
@@ -496,6 +558,14 @@ function renderResult(result: MatchResult): void {
   setPaused(false);
   releaseTouchInputs();
   const winnerText = result.winner === 'draw' ? '무승부' : result.winner === 0 ? '승리했습니다!' : '원정팀이 승리했습니다!';
+  const demo = game?.demoMode ?? false;
+  const reward = demo ? 0 : awardMatchGold(result.winner === 'draw' ? 'draw' : result.winner === 0 ? 'win' : 'loss');
+  const rewardHtml = demo ? '' : `
+      <div class="reward-box">
+        <b class="coin" aria-hidden="true"></b>
+        <strong>+${reward} 골드</strong>
+        <span>보유 ${getGold().toLocaleString('ko-KR')}G${canDraw() ? ' · 선수 뽑기 가능!' : ' · 뽑기까지 ' + (DRAW_COST - getGold()) + 'G'}</span>
+      </div>`;
   const rows = result.players.map((player) => `
     <tr class="${player.team === 0 ? 'user-team' : 'cpu-team'}">
       <td>${formatTeam(player.team)} · #${player.number} ${escapeText(localizePlayerName(player.name))}</td>
@@ -507,7 +577,7 @@ function renderResult(result: MatchResult): void {
       <div class="result-score">
         <strong style="color:#ff8b89">${result.score[0]}</strong><span>—</span><strong style="color:#8fc4ff">${result.score[1]}</strong>
       </div>
-      <h2 class="result-winner">${winnerText}</h2>
+      <h2 class="result-winner">${winnerText}</h2>${rewardHtml}
       <div class="mvp-box">
         <div class="mvp-star">★</div>
         <div><strong>오늘의 MVP — ${escapeText(localizePlayerName(result.mvp.name))}</strong><small>#${result.mvp.number} ${result.mvp.position} &nbsp;·&nbsp; 득점 ${result.mvp.box.points} / 리바운드 ${result.mvp.box.rebounds} / 어시스트 ${result.mvp.box.assists} / 블록 ${result.mvp.box.blocks}</small></div>
@@ -524,6 +594,7 @@ function renderResult(result: MatchResult): void {
       </div>
     </div>`;
   resultOverlay.hidden = false;
+  gameScreen.classList.add('overlay-open');
   pauseButton.disabled = true;
   document.querySelector<HTMLButtonElement>('#rematch-btn')?.addEventListener('click', () => startMatch());
   document.querySelector<HTMLButtonElement>('#roster-btn')?.addEventListener('click', showLobby);
@@ -538,12 +609,99 @@ document.querySelectorAll<HTMLButtonElement>('[data-position]').forEach((button)
 });
 
 randomButton.addEventListener('click', () => {
-  selectedPlayers = randomSelection(PLAYERS, 3);
-  focusedPlayer = selectedPlayers[0] ?? PLAYERS[0];
+  selectedPlayers = randomSelection(getOwnedPlayers(), 3);
+  focusedPlayer = selectedPlayers[0] ?? STARTER_PLAYERS[0];
   cpuPlayers = [];
   renderLobby();
 });
 startButton.addEventListener('click', startMatch);
+
+// ---------------------------------------------------------------------------
+// Player draw
+
+drawOdds.textContent = RARITY_ODDS
+  .map(([tier, chance]) => RARITY_LABEL[tier] + ' ' + Math.round(chance * 100) + '% (' + poolSize(tier) + '명)')
+  .join(' · ') + ' — 같은 등급 안에서는 모두 같은 확률 · 중복이면 ' + DUPLICATE_REFUND + 'G 환급';
+
+let lastDraw: DrawResult | null = null;
+let revealTimer = 0;
+
+function revealCard(): void {
+  window.clearTimeout(revealTimer);
+  drawReveal.classList.remove('is-hidden');
+  drawReveal.classList.add('is-revealed');
+  drawAgainButton.disabled = !canDraw();
+  drawCloseButton.disabled = false;
+  drawCloseButton.focus({ preventScroll: true });
+}
+
+function showDraw(result: DrawResult): void {
+  lastDraw = result;
+  const { player, rarity, isNew, refund } = result;
+  drawReveal.dataset.rarity = rarity;
+  drawRarity.textContent = RARITY_LABEL[rarity];
+  drawPlayerPortrait(drawCanvas, player, 0, { framing: 'full', withBall: true });
+  drawName.textContent = localizePlayerName(player.name);
+  drawMeta.textContent = '#' + player.number + ' · ' + player.position;
+  drawStats.innerHTML = ([
+    ['민첩', player.stats.speed], ['3점', player.stats.threePoint], ['덩크', player.stats.dunk], ['수비', player.stats.defense]
+  ] as Array<[string, number]>).map(([label, value]) => `<span><i>${label}</i><b>${value}</b></span>`).join('');
+  drawStatus.textContent = isNew ? 'NEW! 명단에 추가됨' : '이미 보유 · +' + refund + 'G 환급';
+  drawStatus.classList.toggle('duplicate', !isNew);
+  drawOverlay.hidden = false;
+  drawReveal.classList.remove('is-revealed');
+  drawReveal.classList.add('is-hidden');
+  drawAgainButton.disabled = true;
+  drawCloseButton.disabled = true;
+  // Short suspense; tapping the card reveals it right away.
+  revealTimer = window.setTimeout(revealCard, rarity === 'legend' ? 1100 : 700);
+}
+
+function doDraw(): void {
+  const result = drawPlayer();
+  if (!result) {
+    syncEconomy();
+    return;
+  }
+  syncEconomy();
+  showDraw(result);
+}
+
+function closeDraw(): void {
+  window.clearTimeout(revealTimer);
+  drawOverlay.hidden = true;
+  if (lastDraw?.isNew) {
+    focusedPlayer = lastDraw.player;
+    activePosition = 'ALL';
+    document.querySelectorAll('[data-position]').forEach((tab) => tab.classList.toggle('active', (tab as HTMLElement).dataset.position === 'ALL'));
+  }
+  lastDraw = null;
+  renderRoster();
+  renderLobby();
+  drawButton.focus({ preventScroll: true });
+}
+
+drawButton.addEventListener('click', doDraw);
+drawAgainButton.addEventListener('click', () => {
+  if (lastDraw?.isNew) {
+    focusedPlayer = lastDraw.player;
+  }
+  doDraw();
+});
+drawCloseButton.addEventListener('click', closeDraw);
+drawReveal.addEventListener('click', () => {
+  if (drawReveal.classList.contains('is-hidden')) revealCard();
+});
+drawOverlay.addEventListener('click', (event) => {
+  if (event.target === drawOverlay && drawReveal.classList.contains('is-revealed')) closeDraw();
+});
+window.addEventListener('keydown', (event) => {
+  if (drawOverlay.hidden) return;
+  if (event.key === 'Escape') {
+    if (drawReveal.classList.contains('is-hidden')) revealCard();
+    else closeDraw();
+  }
+});
 
 // ---------------------------------------------------------------------------
 // Pause
@@ -556,6 +714,7 @@ function setPaused(value: boolean): void {
   const next = value && canPause();
   paused = next;
   pauseOverlay.hidden = !next;
+  gameScreen.classList.toggle('overlay-open', next || !resultOverlay.hidden);
   pauseButton.textContent = next ? '계속하기' : '일시정지';
   pauseButton.setAttribute('aria-pressed', String(next));
   pauseButton.disabled = !next && !canPause();
@@ -733,8 +892,11 @@ function syncTouchLabels(): void {
 
 // Any touch brings the on-screen pad back after keyboard play, and a touch on
 // a device that was not detected as touch-capable switches touch mode on.
+// (Android tablets in Chrome often request the desktop site, so touch support
+// is detected from maxTouchPoints, never from the user agent.)
 window.addEventListener('pointerdown', (event) => {
-  if (event.pointerType !== 'touch') return;
+  // Finger or stylus (Galaxy Tab S Pen, Apple Pencil).
+  if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
   if (!touchMode) setTouchMode(true);
   setKeyboardPlay(false);
 }, { capture: true, passive: true });
