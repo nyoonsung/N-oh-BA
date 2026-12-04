@@ -5,7 +5,6 @@ const TOKEN_KEY = 'nohba-token';
 export interface AccountProfile {
   username: string;
   nickname: string;
-  isAdmin?: boolean;
 }
 
 let token: string | null = readToken();
@@ -41,10 +40,6 @@ export function isLoggedIn(): boolean {
 
 export function getProfile(): AccountProfile | null {
   return profile;
-}
-
-export function hasAdminAccess(): boolean {
-  return profile?.isAdmin === true;
 }
 
 export function hasStoredToken(): boolean {

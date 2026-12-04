@@ -15,7 +15,10 @@ interface Env {
 }
 
 const SESSION_DAYS = 30;
+const GM_SESSION_DAYS = 14;
 const PBKDF2_ITERATIONS = 100_000;
+// Only the SHA-256 digest is shipped. The one-time setup code is given privately to the owner.
+const GM_BOOTSTRAP_SHA256 = 'fb1eac8875cbbca877181f8791e78442b7d1639774da5a0539c6a4d58fdbd669';
 /** A real match (two 2-minute halves plus dead balls) can't finish faster than this. */
 const MIN_MATCH_SECONDS = 180;
 const MAX_LOGIN_FAILURES = 5;
@@ -40,6 +43,11 @@ function randomHex(length: number): string {
   const bytes = new Uint8Array(length);
   crypto.getRandomValues(bytes);
   return toHex(bytes);
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return toHex(digest);
 }
 
 async function hashPassword(password: string, salt: string): Promise<string> {
@@ -79,6 +87,7 @@ interface PublicSave {
 export class Directory extends DurableObject<Env> {
   private sql: SqlStorage;
   private failures = new Map<string, { count: number; until: number }>();
+  private gmFailures: { count: number; until: number } = { count: 0, until: 0 };
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -113,6 +122,16 @@ export class Directory extends DurableObject<Env> {
         user_id INTEGER NOT NULL,
         started INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS gm_admin (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        salt TEXT NOT NULL,
+        hash TEXT NOT NULL,
+        created INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS gm_sessions (
+        token TEXT PRIMARY KEY,
+        expires INTEGER NOT NULL
+      );
     `);
     // Existing accounts were created before league mode. Add the column without resetting saves.
     const saveColumns = this.sql.exec<{ name: string }>('PRAGMA table_info(saves)').toArray();
@@ -123,10 +142,10 @@ export class Directory extends DurableObject<Env> {
 
   // ---------------------------------------------------------------- helpers
 
-  private profileOf(userId: number): { username: string; nickname: string; isAdmin: boolean } {
+  private profileOf(userId: number): { username: string; nickname: string } {
     const row = this.sql.exec<{ username: string; nickname: string }>('SELECT username, nickname FROM users WHERE id = ?', userId).toArray()[0];
     if (!row) throw new HttpError(401, '계정을 찾을 수 없습니다. 다시 로그인해 주세요.');
-    return { ...row, isAdmin: userId === 1 };
+    return row;
   }
 
   private saveOf(userId: number): PublicSave {
@@ -153,7 +172,7 @@ export class Directory extends DurableObject<Env> {
   // ---------------------------------------------------------------- API
 
   /** Single RPC entry point; errors come back as data so their status survives the RPC boundary. */
-  async api(action: string, token: string | null, body: Record<string, unknown>): Promise<{ status: number; data: Record<string, unknown> }> {
+  async api(action: string, token: string | null, gmToken: string | null, body: Record<string, unknown>): Promise<{ status: number; data: Record<string, unknown> }> {
     try {
       let data: Record<string, unknown>;
       switch (action) {
@@ -166,11 +185,15 @@ export class Directory extends DurableObject<Env> {
         case 'draw': data = await this.draw(token); break;
         case 'match/start': data = await this.startMatch(token); break;
         case 'match/finish': data = await this.finishMatch(token, body.ticket, body.outcome); break;
-        case 'admin/accounts': data = this.adminAccounts(token, body.query); break;
-        case 'admin/account': data = this.adminAccount(token, body.username); break;
-        case 'admin/player/grant': data = this.adminChangePlayer(token, body.username, body.playerId, true); break;
-        case 'admin/player/revoke': data = this.adminChangePlayer(token, body.username, body.playerId, false); break;
-        case 'admin/gold': data = this.adminChangeGold(token, body.username, body.mode, body.amount); break;
+        case 'gm/status': data = this.gmStatus(); break;
+        case 'gm/setup': data = await this.gmSetup(body.bootstrapCode, body.password); break;
+        case 'gm/login': data = await this.gmLogin(body.password); break;
+        case 'gm/logout': data = this.gmLogout(gmToken); break;
+        case 'admin/accounts': data = this.adminAccounts(gmToken, body.query); break;
+        case 'admin/account': data = this.adminAccount(gmToken, body.username); break;
+        case 'admin/player/grant': data = this.adminChangePlayer(gmToken, body.username, body.playerId, true); break;
+        case 'admin/player/revoke': data = this.adminChangePlayer(gmToken, body.username, body.playerId, false); break;
+        case 'admin/gold': data = this.adminChangeGold(gmToken, body.username, body.mode, body.amount); break;
         default: throw new HttpError(404, '없는 API입니다.');
       }
       return { status: 200, data: { ok: true, ...data } };
@@ -233,10 +256,65 @@ export class Directory extends DurableObject<Env> {
   }
 
   /** GM actions are authorized by the server; account id 1 is the original owner account. */
-  private adminAuth(token: string | null): number {
-    const userId = this.auth(token);
-    if (userId !== 1) throw new HttpError(403, 'GM 권한이 있는 계정만 사용할 수 있습니다.');
-    return userId;
+  private gmStatus(): Record<string, unknown> {
+    const row = this.sql.exec<{ id: number }>('SELECT id FROM gm_admin WHERE id = 1').toArray()[0];
+    return { initialized: !!row };
+  }
+
+  private newGmSession(): string {
+    const token = randomHex(32);
+    const now = Date.now();
+    this.sql.exec('DELETE FROM gm_sessions WHERE expires < ?', now);
+    this.sql.exec('INSERT INTO gm_sessions (token, expires) VALUES (?, ?)', token, now + GM_SESSION_DAYS * 86_400_000);
+    return token;
+  }
+
+  private async gmSetup(bootstrapCodeRaw: unknown, passwordRaw: unknown): Promise<Record<string, unknown>> {
+    const bootstrapCode = String(bootstrapCodeRaw ?? '').trim().toLowerCase();
+    const password = String(passwordRaw ?? '');
+    if (!/^[a-f0-9]{64}$/.test(bootstrapCode) || !sameHash(await sha256Hex(bootstrapCode), GM_BOOTSTRAP_SHA256)) {
+      throw new HttpError(403, '최초 GM 등록 코드가 올바르지 않습니다.');
+    }
+    if (password.length < 10 || password.length > 64) {
+      throw new HttpError(400, 'GM 비밀번호는 10~64자로 설정해 주세요.');
+    }
+    if (this.sql.exec('SELECT id FROM gm_admin WHERE id = 1').toArray().length) {
+      throw new HttpError(409, 'GM 계정은 이미 등록되어 있습니다. 로그인해 주세요.');
+    }
+    const salt = randomHex(16);
+    const hash = await hashPassword(password, salt);
+    // Re-check after hashing to make the first-time claim single-use even under concurrent requests.
+    if (this.sql.exec('SELECT id FROM gm_admin WHERE id = 1').toArray().length) {
+      throw new HttpError(409, 'GM 계정이 이미 등록되었습니다.');
+    }
+    this.sql.exec('INSERT INTO gm_admin (id, salt, hash, created) VALUES (1, ?, ?, ?)', salt, hash, Date.now());
+    return { token: this.newGmSession() };
+  }
+
+  private async gmLogin(passwordRaw: unknown): Promise<Record<string, unknown>> {
+    const now = Date.now();
+    if (this.gmFailures.until > now) throw new HttpError(429, '로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.');
+    const password = String(passwordRaw ?? '');
+    const row = this.sql.exec<{ salt: string; hash: string }>('SELECT salt, hash FROM gm_admin WHERE id = 1').toArray()[0];
+    const candidate = await hashPassword(password, row?.salt ?? 'unconfigured-gm');
+    if (!row || !sameHash(candidate, row.hash)) {
+      this.gmFailures.count = this.gmFailures.until > now - LOCKOUT_MS ? this.gmFailures.count + 1 : 1;
+      this.gmFailures.until = this.gmFailures.count >= MAX_LOGIN_FAILURES ? now + LOCKOUT_MS : 0;
+      throw new HttpError(401, 'GM 비밀번호가 맞지 않습니다.');
+    }
+    this.gmFailures = { count: 0, until: 0 };
+    return { token: this.newGmSession() };
+  }
+
+  private gmLogout(token: string | null): Record<string, unknown> {
+    if (token) this.sql.exec('DELETE FROM gm_sessions WHERE token = ?', token);
+    return {};
+  }
+
+  private adminAuth(gmToken: string | null): void {
+    if (!gmToken) throw new HttpError(401, 'GM 로그인이 필요합니다.');
+    const row = this.sql.exec<{ expires: number }>('SELECT expires FROM gm_sessions WHERE token = ?', gmToken).toArray()[0];
+    if (!row || row.expires < Date.now()) throw new HttpError(401, 'GM 로그인이 만료되었습니다. 다시 로그인해 주세요.');
   }
 
   private adminTarget(usernameRaw: unknown): { id: number; username: string; nickname: string; created: number } {
@@ -256,8 +334,8 @@ export class Directory extends DurableObject<Env> {
     return { account: { ...profile, created, gold: save.gold, owned: save.owned, draws: save.draws, lineup: save.lineup }, save };
   }
 
-  private adminAccounts(token: string | null, queryRaw: unknown): Record<string, unknown> {
-    this.adminAuth(token);
+  private adminAccounts(gmToken: string | null, queryRaw: unknown): Record<string, unknown> {
+    this.adminAuth(gmToken);
     const query = String(queryRaw ?? '').trim().toLowerCase().slice(0, 40);
     const pattern = '%' + query + '%';
     const where = query ? 'WHERE instr(lower(u.username), ?) > 0 OR instr(lower(u.nickname), ?) > 0' : '';
@@ -280,14 +358,14 @@ export class Directory extends DurableObject<Env> {
     return { accounts: rows, total, limit: 250 };
   }
 
-  private adminAccount(token: string | null, usernameRaw: unknown): Record<string, unknown> {
-    this.adminAuth(token);
+  private adminAccount(gmToken: string | null, usernameRaw: unknown): Record<string, unknown> {
+    this.adminAuth(gmToken);
     const target = this.adminTarget(usernameRaw);
     return this.adminView(target.id);
   }
 
-  private adminChangePlayer(token: string | null, usernameRaw: unknown, playerIdRaw: unknown, grant: boolean): Record<string, unknown> {
-    this.adminAuth(token);
+  private adminChangePlayer(gmToken: string | null, usernameRaw: unknown, playerIdRaw: unknown, grant: boolean): Record<string, unknown> {
+    this.adminAuth(gmToken);
     const target = this.adminTarget(usernameRaw);
     const playerId = String(playerIdRaw ?? '');
     if (!findPlayer(playerId)) throw new HttpError(400, '선수 목록에서 유효한 선수를 선택해 주세요.');
@@ -309,8 +387,8 @@ export class Directory extends DurableObject<Env> {
     return { ...this.adminView(target.id), changed: true };
   }
 
-  private adminChangeGold(token: string | null, usernameRaw: unknown, modeRaw: unknown, amountRaw: unknown): Record<string, unknown> {
-    this.adminAuth(token);
+  private adminChangeGold(gmToken: string | null, usernameRaw: unknown, modeRaw: unknown, amountRaw: unknown): Record<string, unknown> {
+    this.adminAuth(gmToken);
     const target = this.adminTarget(usernameRaw);
     const amount = Number(amountRaw);
     const mode = String(modeRaw ?? '');
@@ -412,7 +490,7 @@ async function readBody(request: Request): Promise<Record<string, unknown>> {
   }
 }
 
-const POST_ACTIONS = new Set(['register', 'login', 'logout', 'lineup', 'league', 'draw', 'match/start', 'match/finish', 'admin/accounts', 'admin/account', 'admin/player/grant', 'admin/player/revoke', 'admin/gold']);
+const POST_ACTIONS = new Set(['register', 'login', 'logout', 'lineup', 'league', 'draw', 'match/start', 'match/finish', 'gm/setup', 'gm/login', 'gm/logout', 'admin/accounts', 'admin/account', 'admin/player/grant', 'admin/player/revoke', 'admin/gold']);
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -424,9 +502,10 @@ export default {
     if (POST_ACTIONS.has(action) !== post && action !== 'me') return json({ ok: false, error: '없는 API입니다.' }, 404);
     const auth = request.headers.get('Authorization');
     const token = auth?.startsWith('Bearer ') ? auth.slice(7).trim() : null;
+    const gmToken = request.headers.get('X-GM-Session');
     const body = post ? await readBody(request) : {};
     const directory = env.DIRECTORY.get(env.DIRECTORY.idFromName('global'));
-    const { status, data } = await directory.api(action, token, body);
+    const { status, data } = await directory.api(action, token, gmToken, body);
     return json(data, status);
   }
 } satisfies ExportedHandler<Env>;
