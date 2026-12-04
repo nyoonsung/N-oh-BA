@@ -5,7 +5,7 @@ import {
 import type { PlayerProfile } from './players';
 import { choosePassTarget, estimateShotChance, getAIIntent, goalXForTeam, passIsSafe } from './ai';
 import {
-  attachBall, createActor, createBall, launchShot, makeLooseBall, moveActor, passBall, releaseOwner, solveArc,
+  attachBall, createActor, createBall, getShotStaminaCost, launchShot, makeLooseBall, moveActor, passBall, releaseOwner, solveArc,
   separateActors, stepBall, updateHeldBall, type Actor, type Ball, type BoxScore
 } from './physics';
 import { playSfx } from './audio';
@@ -703,7 +703,7 @@ export class GameEngine {
     const dunkRange = 38 + dunkRating * 6.5;
     const onFrontSide = (actor.x - hoop.x) * hoop.facing > -6;
     let kind: 'jumper' | 'layup' | 'dunk' = 'jumper';
-    if (onFrontSide && dist < dunkRange && dunkRating >= 5 && actor.stamina > 6) kind = 'dunk';
+    if (onFrontSide && dist < dunkRange && dunkRating >= 5 && actor.stamina >= 22) kind = 'dunk';
     else if (dist < 100) kind = 'layup';
     const value: 2 | 3 = kind === 'jumper' && isThreePointSpot(actor.x, actor.y, hoop.x) ? 3 : 2;
     const dunkStyle = kind === 'dunk'
@@ -713,7 +713,9 @@ export class GameEngine {
     const nearestFoe = opponents.reduce((m, o) => Math.min(m, distance2D(actor.x, actor.y, o.x, o.y) + Math.max(0, (o.x - hoop.x) * hoop.facing - (actor.x - hoop.x) * hoop.facing) * 0), 999);
     if (kind === 'dunk') chanceBase = clamp(0.88 + dunkRating * 0.01 - Math.max(0, 45 - nearestFoe) * 0.0035, 0.7, 0.97);
     if (kind === 'layup') chanceBase = clamp(est.chance + 0.06, 0.3, 0.9);
-    chanceBase += (actor.stamina - 60) * 0.0012 + (fire ? 0.08 : 0);
+    // A shot itself costs energy; calculate its quality using the stamina left after that effort.
+    actor.stamina = Math.max(0, actor.stamina - getShotStaminaCost(kind));
+    chanceBase += (actor.stamina - 60) * 0.0017 + (fire ? 0.08 : 0);
     // CPU finishing is less reliable at lower skill levels in practice and league alike.
     if (actor.team === 1 && !this.networkMode) chanceBase -= (1 - this.cpuSkill) * 0.16;
 
@@ -729,7 +731,6 @@ export class GameEngine {
     actor.action = kind === 'dunk' ? 'dunk' : 'shoot';
     actor.actionTimer = 0;
     actor.cooldown = 0.6;
-    actor.stamina = Math.max(0, actor.stamina - (kind === 'dunk' ? 10 : 4));
     if (kind === 'jumper') {
       actor.vx *= 0.15; actor.vy *= 0.15;
       actor.vz = mechanics.jumpVelocity + actor.profile.appearance.heightScale * 10;
