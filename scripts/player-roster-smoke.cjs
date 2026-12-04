@@ -7,19 +7,19 @@ const { PLAYERS, PLAYERS_BY_POSITION, ALL_PLAYERS, STARTER_PLAYERS } = require(p
 const { poolSize, RARITY_ODDS } = require(economyPath);
 const positions = ['PG', 'SG', 'SF', 'PF', 'C'];
 
-assert.equal(PLAYERS.length, 300, 'The draw pool must contain exactly 300 players.');
+assert.equal(PLAYERS.length, 350, 'The draw pool must contain exactly 350 players.');
 assert.equal(STARTER_PLAYERS.length, 3, 'The three starter players must remain unchanged.');
-assert.equal(ALL_PLAYERS.length, 303, 'All players must include 300 draw players and 3 starters.');
+assert.equal(ALL_PLAYERS.length, 353, 'All players must include 350 draw players and 3 starters.');
 assert.equal(new Set(PLAYERS.map((player) => player.id)).size, 300, 'Every draw player ID must be unique.');
 assert.equal(new Set(PLAYERS.map((player) => player.name.trim().toLowerCase())).size, 300, 'Every draw player name must be unique.');
 
 for (const position of positions) {
   const list = PLAYERS_BY_POSITION[position];
-  assert.equal(list.length, 60, position + ': there must be 60 players.');
+  assert.equal(list.length, 70, position + ': there must be 60 players.');
   assert.deepEqual(
-    list.slice(40).map((player) => player.id),
-    Array.from({ length: 20 }, (_, index) => position + '-' + String(index + 41).padStart(2, '0')),
-    position + ': the 20 newly added players must receive stable appended IDs.'
+    list.slice(60).map((player) => player.id),
+    Array.from({ length: 20 }, (_, index) => position + '-' + String(index + 61).padStart(2, '0')),
+    position + ': the 10 newly added players must receive stable appended IDs.'
   );
   for (const player of list) {
     assert.equal(player.position, position);
@@ -35,7 +35,7 @@ for (const position of positions) {
 
 const featured = {
   PG: ['J. Kidd', 'O. Robertson'],
-  SG: ['J. West', 'D. Thompson'],
+  SG: ['J. West', 'D. Thompson', 'B. James', 'D. Curry'],
   SF: ['J. Erving', 'S. Marion'],
   PF: ['B. Griffin', 'D. Green'],
   C: ['Y. Ming', 'D. Howard']
@@ -51,4 +51,4 @@ const tierSizes = ['common', 'rare', 'legend'].map((tier) => poolSize(tier));
 assert.ok(tierSizes.every((size) => size > 0), 'Every draw rarity must have players.');
 assert.equal(tierSizes.reduce((sum, size) => sum + size, 0), 300, 'Rarity pools must include every draw player exactly once.');
 
-console.log('Player roster tests passed: 300 players, 60 per position, stable existing IDs, unique names, valid profiles, and draw pools.');
+console.log('Player roster tests passed: 350 players, 70 per position, stable existing IDs, unique names, valid profiles, and draw pools.');
