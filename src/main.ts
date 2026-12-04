@@ -513,6 +513,7 @@ let selectedPlayers: PlayerProfile[] = getSavedLineup();
 let cpuPlayers: PlayerProfile[] = [];
 let activePosition: Position | 'ALL' = 'ALL';
 let activeRosterView: 'select' | 'sell' = 'select';
+let playerSelling = false;
 let focusedPlayer: PlayerProfile = STARTER_PLAYERS[0];
 let game: GameEngine | null = null;
 let showResult = false;
@@ -713,10 +714,9 @@ function syncRoster(): void {
 }
 
 async function sellPlayerFromRoster(playerId: string): Promise<void> {
-  if (!playerId) return;
+  if (!playerId || playerSelling) return;
   const player = findPlayer(playerId);
   if (!player || rarityOf(player) === 'starter') return;
-  if (rosterGrid.querySelector<HTMLButtonElement>('[data-sell-player]:disabled')) return;
   const price = SELL_PRICE[rarityOf(player) as Exclude<ReturnType<typeof rarityOf>, 'starter'>];
   const accepted = window.confirm(
     localizePlayerName(player.name) + ' 선수를 판매할까요?\\n' +
@@ -725,6 +725,7 @@ async function sellPlayerFromRoster(playerId: string): Promise<void> {
   );
   if (!accepted) return;
 
+  playerSelling = true;
   rosterGrid.querySelectorAll<HTMLButtonElement>('[data-sell-player]').forEach((button) => { button.disabled = true; });
   rosterTip.textContent = '선수를 판매하고 있습니다...';
   try {
@@ -739,6 +740,8 @@ async function sellPlayerFromRoster(playerId: string): Promise<void> {
     renderRoster();
     rosterTip.textContent = error instanceof Error ? error.message : '선수를 판매하지 못했습니다.';
     rosterTip.classList.add('error');
+  } finally {
+    playerSelling = false;
   }
 }
 
