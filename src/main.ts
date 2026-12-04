@@ -655,6 +655,9 @@ function launchMatch(
   if (userRoster.length !== 3 || opponentRoster.length !== 3) return;
   void unlockAudio();
   matchMode = mode;
+  trainingExitButton.hidden = true;
+  document.querySelector<HTMLButtonElement>('#quit-btn')!.textContent = '선수 다시 선택';
+  document.querySelector<HTMLHeadingElement>('.pause-card .result-winner')!.textContent = '잠시 멈췄습니다';
   currentLeagueOpponentId = mode === 'league' ? opponentId : null;
   trimPlayerSpriteCache([
     ...userRoster.map((player) => ({ player, team: 0 as const })),

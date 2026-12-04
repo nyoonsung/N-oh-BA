@@ -129,6 +129,10 @@ export class GameEngine {
       throw new Error('A 3v3 game requires exactly three players on each team.');
     }
     this.cpuSkill = Math.max(0.08, Math.min(1, Number.isFinite(cpuSkill) ? cpuSkill : CPU_SKILL));
+    this.trainingMode = null;
+    this.trainingShotInFlight = false;
+    this.trainingResetAction = null;
+    this.trainingResetTimer = 0;
     this.actors = [];
     this.score = [0, 0];
     this.quarter = 1;
@@ -1057,6 +1061,10 @@ export class GameEngine {
         this.trainingResetAction = null;
         this.trainingResetTimer = 0;
       }
+    } else if (this.trainingMode && this.trainingMode !== 'shoot' && this.trainingShotInFlight) {
+      // A missed offensive attempt has ended once either side secures the rebound.
+      this.trainingShotInFlight = false;
+      this.scheduleTrainingReset('rep', 0.65);
     }
     const previousTouchTeam = ball.lastTouchTeam;
     const passer = ball.passerId;
