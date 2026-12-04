@@ -68,6 +68,7 @@ export interface Actor {
   aiMode: string;
   shot: ShotPlan | null;
   dunkStyle: DunkStyle | null;
+  lastDunkStyle: DunkStyle | null;
   stunned: number;
   box: BoxScore;
 }
@@ -119,7 +120,7 @@ export function createActor(profile: PlayerProfile, team: TeamId, index: number,
     profile, team, index, x, y, z: 0, vx: 0, vy: 0, vz: 0,
     stamina: 100, hasBall: false, facing: team === 0 ? 1 : -1, view: 'side', viewHold: 0,
     animTime: gameRandom() * 5, dribblePhase: 0, action: 'idle', actionTimer: 0, cooldown: 0, aiTimer: gameRandom() * 0.3,
-    aiTargetX: x, aiTargetY: y, aiMode: '', shot: null, dunkStyle: null, stunned: 0,
+    aiTargetX: x, aiTargetY: y, aiMode: '', shot: null, dunkStyle: null, lastDunkStyle: null, stunned: 0,
     box: { points: 0, rebounds: 0, assists: 0, steals: 0, blocks: 0 }
   };
 }
