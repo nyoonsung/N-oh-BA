@@ -585,7 +585,7 @@ function drawShotMeter(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   if (!meter) return;
   const shooter = game.actors.find((a) => a.id === meter.actorId);
   if (!shooter) return;
-  const zones = getShotMeterZones(meter.distance, meter.skill);
+  const zones = getShotMeterZones(meter.distance, meter.skill, meter.threePoint);
   const h = 38, w = 5;
   const sx = Math.round(worldX(shooter.x, shooter.y)) + 16;
   const sy = Math.round(worldY(shooter.y, shooter.z)) - 66;
