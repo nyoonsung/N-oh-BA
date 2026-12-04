@@ -887,7 +887,7 @@ async function readBody(request: Request): Promise<Record<string, unknown>> {
   }
 }
 
-const POST_ACTIONS = new Set(['register', 'login', 'logout', 'lineup', 'league', 'draw', 'match/start', 'match/finish', 'gm/setup', 'gm/login', 'gm/logout', 'admin/accounts', 'admin/account', 'admin/player/grant', 'admin/player/revoke', 'admin/gold', 'pvp/record']);
+const POST_ACTIONS = new Set(['register', 'login', 'logout', 'lineup', 'league', 'draw', 'match/start', 'match/finish', 'gm/setup', 'gm/login', 'gm/logout', 'admin/accounts', 'admin/account', 'admin/player/grant', 'admin/player/revoke', 'admin/gold', 'pvp/record', 'presence/heartbeat']);
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {

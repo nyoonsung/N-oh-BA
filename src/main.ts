@@ -1389,6 +1389,7 @@ document.querySelector<HTMLButtonElement>('#quit-btn')!.addEventListener('click'
 );
 
 document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void sendPresenceHeartbeat();
   if (document.visibilityState === 'hidden') {
     // Switching apps, opening the iPad app switcher or locking the screen.
     if (canPause()) setPaused(true);
@@ -2086,6 +2087,15 @@ function syncAccountUi(): void {
   accountButton.textContent = isLoggedIn() ? '로그아웃' : '로그인';
 }
 
+async function sendPresenceHeartbeat(): Promise<void> {
+  if (!isLoggedIn() || document.visibilityState !== 'visible') return;
+  try {
+    await apiRequest('/api/presence/heartbeat', {});
+  } catch {
+    // The regular account/session UI reports expired sessions when used.
+  }
+}
+
 /** Re-reads the lobby after switching between the guest save and an account save. */
 function applySave(save: SaveData | null): void {
   useAccountSave(save);
@@ -2139,13 +2149,15 @@ accountForm.addEventListener('submit', (event) => {
 
 // The account features exist only where the N-OH-BA server runs (Cloudflare);
 // a static mirror such as GitHub Pages keeps the guest-only game.
+window.setInterval(() => { void sendPresenceHeartbeat(); }, 30_000);
+
 void serverAvailable().then(async (online) => {
   if (!online) return;
   accountBox.hidden = false;
   syncAccountUi();
   if (hasStoredToken()) {
     const session = await restoreSession<SaveData>();
-    if (session) applySave(session.save);
+    if (session) { applySave(session.save); void sendPresenceHeartbeat(); }
     else syncAccountUi();
   }
   // Not logged in: start with the login screen (guests can skip it).
