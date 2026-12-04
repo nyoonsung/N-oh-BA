@@ -709,7 +709,8 @@ function updateCamera(game: GameEngine): number {
     camera.x = target;
   } else {
     const dt = Math.max(0, game.gameTime - camera.time);
-    camera.x += (target - camera.x) * (1 - Math.exp(-dt * 4.5));
+    const followRate = game.buzzerReplay ? 10 : 4.5;
+    camera.x += (target - camera.x) * (1 - Math.exp(-dt * followRate));
   }
   camera.game = game;
   camera.time = game.gameTime;
@@ -717,6 +718,54 @@ function updateCamera(game: GameEngine): number {
 }
 
 // ---------------------------------------------------------------------------
+
+function getBuzzerZoom(game: GameEngine): number {
+  const replay = game.buzzerReplay;
+  if (!replay) return 1;
+  const smooth = (value: number): number => {
+    const t = clamp(value, 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+  if (replay.phase === 'flight') return 1 + 0.42 * smooth(replay.elapsed / 0.46);
+  if (replay.phase === 'result') return 1.42;
+  return 1.42 - 0.42 * smooth(replay.elapsed / 0.68);
+}
+
+function drawBuzzerImpact(ctx: CanvasRenderingContext2D, game: GameEngine, camX: number): void {
+  const replay = game.buzzerReplay;
+  const ball = game.ball;
+  if (!replay || !ball || replay.impactTimer <= 0) return;
+  const progress = 1 - replay.impactTimer / 0.32;
+  const x = worldX(ball.x, ball.y) - camX;
+  const y = worldY(ball.y, ball.z);
+  const color = replay.outcome === 'made' ? '#fff0a6' : replay.outcome === 'missed' ? '#ffb07e' : '#ffffff';
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, 1 - progress);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  for (let ring = 0; ring < 2; ring += 1) {
+    const radius = 7 + progress * 30 + ring * 8;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawBuzzerBanner(ctx: CanvasRenderingContext2D, game: GameEngine): void {
+  const replay = game.buzzerReplay;
+  if (!replay) return;
+  const y = 43;
+  const title = replay.phase === 'flight' ? 'BUZZER BEATER' : replay.outcome === 'made' ? 'GOOD!' : 'NO GOOD';
+  const subtitle = replay.phase === 'flight' ? '마지막 슛이 림을 향합니다' :
+    replay.phase === 'return' ? '카메라 복귀 중' : replay.outcome === 'made' ? '종료 직전 극적인 득점!' : '림을 맞고 튀어나왔습니다';
+  const accent = replay.outcome === 'missed' ? '#ffad82' : '#ffe18a';
+  rect(ctx, 160, y - 2, VIEW_WIDTH - 320, 36, '#05080f');
+  rect(ctx, 162, y, VIEW_WIDTH - 324, 32, '#17243a');
+  rect(ctx, 162, y, VIEW_WIDTH - 324, 2, accent);
+  drawPixelText(ctx, title, VIEW_WIDTH / 2, y + 5, accent, { align: 'center', scale: 2, shadow: '#05080f' });
+  hangulText(ctx, subtitle, VIEW_WIDTH / 2, y + 27, '#f7efd9', 8);
+}
 
 export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   ctx.save();
@@ -729,10 +778,17 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
     shakeY = Math.round((Math.random() - 0.5) * shake);
   }
   ctx.translate(shakeX, shakeY);
+  ctx.save();
+  const zoom = getBuzzerZoom(game);
+  if (zoom > 1.001 && game.ball) {
+    const focusX = worldX(game.ball.x, game.ball.y) - camX;
+    const focusY = worldY(game.ball.y, game.ball.z);
+    ctx.translate(focusX, focusY);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-focusX, -focusY);
+  }
   const excitement = Math.max(game.scoreFlash * 3, game.onFireTeam !== null ? 0.3 : 0);
   drawCrowd(ctx, game.gameTime, Math.min(1, excitement), camX);
-
-  ctx.save();
   ctx.translate(-camX, 0);
   ctx.drawImage(getCourtLayer(), 0, 0);
   drawStanchion(ctx, HOOPS.left);
@@ -763,10 +819,12 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
   ctx.globalAlpha = 1;
   drawTexts(ctx, game);
   drawShotMeter(ctx, game);
+  drawBuzzerImpact(ctx, game, camX);
   ctx.restore();
 
   drawScoreboard(ctx, game);
   drawAnnouncement(ctx, game);
+  drawBuzzerBanner(ctx, game);
   if (game.state === 'playing') drawBottomBar(ctx, game);
   if (game.scoreFlash > 0) {
     ctx.globalAlpha = game.scoreFlash * 0.35;
