@@ -574,10 +574,16 @@ function drawScoreboard(ctx: CanvasRenderingContext2D, game: GameEngine): void {
     drawPixelText(ctx, String(game.score[team]).padStart(2, '0'), team === 0 ? x + teamW - 8 : x + 8, top + 8, flash ? '#ffffff' : '#fff3d6', { scale: 2, align: team === 0 ? 'right' : 'left' });
   }
   const cx = VIEW_WIDTH / 2;
-  drawPixelText(ctx, game.quarter <= 2 ? game.quarter + 'Q' : game.quarter === 3 ? 'OT' : 'OT' + (game.quarter - 2), cx, top + 3, '#f1c66f', { align: 'center' });
-  drawPixelText(ctx, formatClock(game.timeLeft), cx, top + 11, game.timeLeft < 10 ? '#ff7a6e' : '#fff4d8', { align: 'center' });
-  rect(ctx, cx - 9, top + 20, 18, 9, '#05080f');
-  drawPixelText(ctx, String(Math.ceil(game.shotClock)).padStart(2, '0'), cx, top + 21, game.shotClock <= 5 ? '#ff5a4e' : '#ffb347', { align: 'center', shadow: null });
+  if (game.trainingMode) {
+    const drill = game.trainingMode === 'shoot' ? 'SHOT' : game.trainingMode === 'block' ? 'BLOCK' : 'STEAL';
+    drawPixelText(ctx, 'TRAIN', cx, top + 7, '#f1c66f', { align: 'center' });
+    drawPixelText(ctx, drill, cx, top + 20, '#fff4d8', { align: 'center' });
+  } else {
+    drawPixelText(ctx, game.quarter <= 2 ? game.quarter + 'Q' : game.quarter === 3 ? 'OT' : 'OT' + (game.quarter - 2), cx, top + 3, '#f1c66f', { align: 'center' });
+    drawPixelText(ctx, formatClock(game.timeLeft), cx, top + 11, game.timeLeft < 10 ? '#ff7a6e' : '#fff4d8', { align: 'center' });
+    rect(ctx, cx - 9, top + 20, 18, 9, '#05080f');
+    drawPixelText(ctx, String(Math.ceil(game.shotClock)).padStart(2, '0'), cx, top + 21, game.shotClock <= 5 ? '#ff5a4e' : '#ffb347', { align: 'center', shadow: null });
+  }
 }
 
 function drawShotMeter(ctx: CanvasRenderingContext2D, game: GameEngine): void {
