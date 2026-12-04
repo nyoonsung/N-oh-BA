@@ -43,6 +43,7 @@ app.innerHTML = `
           <button class="mode-switch-btn" id="league-mode-btn" type="button"><b>리그 모드</b><small>NBA 30개 구단 · 시즌 도전</small></button>
           <button class="mode-switch-btn" id="training-mode-btn" type="button"><b>연습장</b><small>슛 · 블록 · 스틸 기술 훈련</small></button>
           <button class="mode-switch-btn" id="pvp-mode-btn" type="button"><b>온라인 PVP</b><small>친구와 실시간 3대3 대전</small></button>
+          <button class="mode-switch-btn leaderboard-launch-btn" id="leaderboard-btn" type="button"><b>순위표</b><small>PVP 승리 · 리그 성적</small></button>
         </div>
       </div>
       <div class="player-select-window">
@@ -315,6 +316,7 @@ const practiceModeButton = document.querySelector<HTMLButtonElement>('#practice-
 const leagueModeButton = document.querySelector<HTMLButtonElement>('#league-mode-btn')!;
 const trainingModeButton = document.querySelector<HTMLButtonElement>('#training-mode-btn')!;
 const pvpModeButton = document.querySelector<HTMLButtonElement>('#pvp-mode-btn')!;
+const leaderboardButton = document.querySelector<HTMLButtonElement>('#leaderboard-btn')!;
 const pvpRoomPanel = document.querySelector<HTMLElement>('#pvp-room-panel')!;
 const pvpCreateButton = document.querySelector<HTMLButtonElement>('#pvp-create-btn')!;
 const pvpJoinForm = document.querySelector<HTMLFormElement>('#pvp-join-form')!;
@@ -352,10 +354,14 @@ interface PvpMatchReady {
   home: { nickname: string; players: PlayerProfile[] };
   away: { nickname: string; players: PlayerProfile[] };
   seed: number;
+  matchId: string;
 }
 let pvpSocket: WebSocket | null = null;
 let pvpRole: PvpRole | null = null;
 let pvpRoomCode = '';
+let pvpMatchId = '';
+let pvpResultSent = false;
+let pvpResultVerified = false;
 let pvpStarted = false;
 let pvpIntentionalClose = false;
 let pvpRandomState: RandomState | null = null;
@@ -1168,12 +1174,16 @@ function renderResult(result: MatchResult): void {
     leagueCareer = progress.career;
     leagueMessage = progress.message;
     if (progress.recorded) {
-      leagueSavePromise = saveLeagueCareer(leagueCareer).catch((error: unknown) => {
+      leagueSavePromise = saveLeagueCareer(leagueCareer, result.score[0] > result.score[1]).catch((error: unknown) => {
         leagueMessage += ' · 저장 실패: ' + (error instanceof Error ? error.message : '서버 오류');
       });
     }
   }
   const pvpWon = result.winner !== 'draw' && result.winner === (pvpRole === 'guest' ? 1 : 0);
+  if (matchMode === 'pvp' && !pvpResultSent) {
+    pvpResultSent = true;
+    pvpSend({ type: 'result', score: result.score });
+  }
   const winnerText = matchMode === 'pvp'
     ? result.winner === 'draw' ? '무승부' : pvpWon ? 'PVP 승리!' : 'PVP 패배'
     : result.winner === 'draw' ? '무승부' : result.winner === 0 ? '승리했습니다!' : '원정팀이 승리했습니다!';
@@ -1207,7 +1217,7 @@ function renderResult(result: MatchResult): void {
       <div class="result-score">
         <strong style="color:#ff8b89">${result.score[0]}</strong><span>—</span><strong style="color:#8fc4ff">${result.score[1]}</strong>
       </div>
-      <h2 class="result-winner">${winnerText}</h2>${matchMode === "league" ? '<p class="league-result-note">' + escapeText(leagueMessage) + '</p>' : ''}${rewardHtml}
+      <h2 class="result-winner">${winnerText}</h2>${matchMode === "league" ? '<p class="league-result-note">' + escapeText(leagueMessage) + '</p>' : ''}${matchMode === 'pvp' ? '<p id="pvp-ranking-status" class="pvp-ranking-status">양쪽의 최종 점수를 확인하고 있어...</p>' : ''}${rewardHtml}
       <div class="mvp-box">
         <div class="mvp-star">★</div>
         <div><strong>오늘의 MVP — ${escapeText(localizePlayerName(result.mvp.name))}</strong><small>#${result.mvp.number} ${result.mvp.position} &nbsp;·&nbsp; 득점 ${result.mvp.box.points} / 리바운드 ${result.mvp.box.rebounds} / 어시스트 ${result.mvp.box.assists} / 블록 ${result.mvp.box.blocks}</small></div>
@@ -1675,6 +1685,30 @@ if ('ResizeObserver' in window) new ResizeObserver(scheduleLayout).observe(gameS
 // ---------------------------------------------------------------------------
 // Online PvP room + WebSocket input lockstep
 
+async function recordVerifiedPvpWin(matchId: string): Promise<void> {
+  const statusNode = document.querySelector<HTMLElement>('#pvp-ranking-status');
+  if (!statusNode || matchMode !== 'pvp' || !game?.result) return;
+  const localTeam = pvpRole === 'guest' ? 1 : 0;
+  if (game.result.winner !== localTeam) {
+    statusNode.textContent = game.result.winner === 'draw' ? '무승부 · 승리 횟수에는 포함되지 않아.' : '경기 결과 확인 완료 · 상대 승리';
+    return;
+  }
+  if (!isLoggedIn()) {
+    statusNode.textContent = 'PVP 승리 확인 완료! 계정에 로그인하면 순위표에 승리가 저장돼.';
+    return;
+  }
+  try {
+    const data = await apiRequest<{ recorded: boolean; wins: number }>('/api/pvp/record', { matchId });
+    statusNode.textContent = data.recorded
+      ? '승리 기록 저장 완료! 누적 PVP 승리 ' + data.wins + '회'
+      : '이미 반영된 경기야. 누적 PVP 승리 ' + data.wins + '회';
+  } catch (error) {
+    statusNode.textContent = error instanceof Error ? error.message : '승리 기록을 저장하지 못했어.';
+  }
+}
+
+
+
 function setPvpStatus(message: string, error = false): void {
   pvpRoomStatus.textContent = message;
   pvpRoomStatus.classList.toggle('is-error', error);
@@ -1689,6 +1723,9 @@ function disconnectPvp(): void {
   pvpSocket = null;
   pvpRole = null;
   pvpRoomCode = '';
+  pvpMatchId = '';
+  pvpResultSent = false;
+  pvpResultVerified = false;
   pvpStarted = false;
   pvpRandomState = null;
   pvpFrameQueue.clear();
@@ -1718,7 +1755,8 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
     pvpSend({
       type: 'ready',
       playerIds: selectedPlayers.map((player) => player.id),
-      nickname: currentPvpNickname()
+      nickname: currentPvpNickname(),
+      username: getProfile()?.username ?? null
     });
     setPvpStatus('방 코드 ' + room + ' · 선수 명단을 전송했어. 친구에게 코드를 알려줘!');
   });
@@ -1733,12 +1771,16 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
       setPvpStatus('상대가 방에 들어왔어. 양쪽 선수 명단을 확인하고 있어...');
     } else if (message.type === 'match-ready') {
       const ready = message as unknown as PvpMatchReady;
-      if (!ready.home?.players || !ready.away?.players || ready.home.players.length !== 3 || ready.away.players.length !== 3) {
+      if (!ready.matchId || !/^[a-f0-9]{32}$/i.test(ready.matchId) ||
+          !ready.home?.players || !ready.away?.players || ready.home.players.length !== 3 || ready.away.players.length !== 3) {
         setPvpStatus('상대 선수 정보를 확인하지 못했어. 방을 다시 만들어 줘.', true);
         return;
       }
       pvpHomeNickname = ready.home.nickname;
       pvpAwayNickname = ready.away.nickname;
+      pvpMatchId = ready.matchId.toLowerCase();
+      pvpResultSent = false;
+      pvpResultVerified = false;
       pvpRoomPanel.hidden = true;
       pvpCreateButton.disabled = false;
       pvpJoinForm.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled = false;
@@ -1750,12 +1792,26 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
       if (Number.isSafeInteger(frame) && frame >= pvpNextIncomingFrame && frame < pvpNextIncomingFrame + 600 && home && away) {
         pvpFrameQueue.set(frame, { frame, home, away });
       }
+    } else if (message.type === 'verified-result') {
+      const verifiedId = String(message.matchId ?? '').toLowerCase();
+      if (verifiedId === pvpMatchId) {
+        pvpResultVerified = true;
+        void recordVerifiedPvpWin(verifiedId);
+      }
+    } else if (message.type === 'result-mismatch') {
+      const note = String(message.message ?? '경기 결과가 일치하지 않아 순위 기록을 저장하지 않았습니다.');
+      const statusNode = document.querySelector<HTMLElement>('#pvp-ranking-status');
+      if (statusNode) statusNode.textContent = note;
+      setPvpStatus(note, true);
     } else if (message.type === 'peer-left') {
       pvpStarted = false;
       setPvpStatus('상대의 연결이 끊어졌어. PVP 로비로 돌아가 새 방을 만들 수 있어.', true);
       if (game && game.state === 'playing') { game.announcement = '상대 연결이 끊겼습니다.'; game.announcementTimer = 4; }
     } else if (message.type === 'error') {
-      setPvpStatus(String(message.message ?? 'PVP 요청을 처리하지 못했어.'), true);
+      const note = String(message.message ?? 'PVP 요청을 처리하지 못했어.');
+      setPvpStatus(note, true);
+      const statusNode = document.querySelector<HTMLElement>('#pvp-ranking-status');
+      if (statusNode) statusNode.textContent = note;
     }
   });
   socket.addEventListener('close', () => {
@@ -1812,6 +1868,87 @@ pvpJoinForm.addEventListener('submit', (event) => {
 pvpRoomCodeInput.addEventListener('input', () => {
   pvpRoomCodeInput.value = pvpRoomCodeInput.value.toUpperCase().replace(/[^A-F0-9]/g, '').slice(0, 6);
 });
+type PvpLeaderboardRow = { username: string; nickname: string; wins: number };
+type LeagueLeaderboardRow = { username: string; nickname: string; wins: number; championships: number; ai_level: number; seasons: number };
+type LeaderboardTab = 'pvp' | 'league';
+let leaderboardTab: LeaderboardTab = 'pvp';
+const leaderboardOverlay = document.createElement('section');
+leaderboardOverlay.id = 'leaderboard-overlay';
+leaderboardOverlay.className = 'leaderboard-overlay';
+leaderboardOverlay.hidden = true;
+leaderboardOverlay.innerHTML = `
+  <div class="leaderboard-backdrop" data-leaderboard-close></div>
+  <section class="leaderboard-modal" role="dialog" aria-modal="true" aria-labelledby="leaderboard-title">
+    <header class="leaderboard-header"><div><span>GLOBAL RANKING</span><h2 id="leaderboard-title">N-OH-BA 순위표</h2><small>계정별 누적 기록 · 서버 저장</small></div>
+      <button class="leaderboard-close" id="leaderboard-close" type="button" aria-label="순위표 닫기">×</button></header>
+    <div class="leaderboard-tabs">
+      <button type="button" id="leaderboard-pvp-tab" class="is-active">실시간 대전 승리</button>
+      <button type="button" id="leaderboard-league-tab">리그 성적</button>
+    </div>
+    <p class="leaderboard-status" id="leaderboard-status" role="status">순위표를 불러오는 중...</p>
+    <div class="leaderboard-table-wrap"><table class="leaderboard-table"><thead id="leaderboard-head"></thead><tbody id="leaderboard-body"></tbody></table></div>
+    <footer class="leaderboard-footer"><span>순위는 계정에 저장된 누적 성적으로 집계돼.</span><span id="leaderboard-count"></span></footer>
+  </section>`;
+document.body.appendChild(leaderboardOverlay);
+const leaderboardStatus = leaderboardOverlay.querySelector<HTMLElement>('#leaderboard-status')!;
+const leaderboardHead = leaderboardOverlay.querySelector<HTMLElement>('#leaderboard-head')!;
+const leaderboardBody = leaderboardOverlay.querySelector<HTMLElement>('#leaderboard-body')!;
+const leaderboardCount = leaderboardOverlay.querySelector<HTMLElement>('#leaderboard-count')!;
+const pvpLeaderboardTab = leaderboardOverlay.querySelector<HTMLButtonElement>('#leaderboard-pvp-tab')!;
+const leagueLeaderboardTab = leaderboardOverlay.querySelector<HTMLButtonElement>('#leaderboard-league-tab')!;
+function openLeaderboard(): void {
+  leaderboardOverlay.hidden = false;
+  void loadLeaderboard(leaderboardTab);
+}
+function closeLeaderboard(): void { leaderboardOverlay.hidden = true; }
+async function loadLeaderboard(tab: LeaderboardTab): Promise<void> {
+  leaderboardTab = tab;
+  pvpLeaderboardTab.classList.toggle('is-active', tab === 'pvp');
+  leagueLeaderboardTab.classList.toggle('is-active', tab === 'league');
+  leaderboardStatus.textContent = '순위표를 불러오는 중...';
+  leaderboardStatus.classList.remove('is-error');
+  leaderboardBody.innerHTML = '';
+  leaderboardCount.textContent = '';
+  try {
+    if (tab === 'pvp') {
+      const data = await apiRequest<{ entries: PvpLeaderboardRow[] }>('/api/leaderboard/pvp');
+      leaderboardHead.innerHTML = '<tr><th>순위</th><th>플레이어</th><th>승리</th></tr>';
+      leaderboardBody.innerHTML = data.entries.length ? data.entries.map((entry, index) =>
+        '<tr class="' + (getProfile()?.username === entry.username ? 'is-me' : '') + '"><td>' + (index + 1) +
+        '</td><td><strong>' + escapeText(entry.nickname) + '</strong><small>@' + escapeText(entry.username) + '</small></td><td><b>' +
+        entry.wins.toLocaleString('ko-KR') + '승</b></td></tr>'
+      ).join('') : '<tr><td colspan="3" class="leaderboard-empty">아직 등록된 PVP 승리 기록이 없습니다.</td></tr>';
+      leaderboardStatus.textContent = '온라인 대전에서 승리한 계정 순위야.';
+      leaderboardCount.textContent = data.entries.length + '명';
+    } else {
+      const data = await apiRequest<{ entries: LeagueLeaderboardRow[] }>('/api/leaderboard/league');
+      leaderboardHead.innerHTML = '<tr><th>순위</th><th>플레이어</th><th>승리</th><th>우승</th><th>AI 단계</th></tr>';
+      leaderboardBody.innerHTML = data.entries.length ? data.entries.map((entry, index) =>
+        '<tr class="' + (getProfile()?.username === entry.username ? 'is-me' : '') + '"><td>' + (index + 1) +
+        '</td><td><strong>' + escapeText(entry.nickname) + '</strong><small>@' + escapeText(entry.username) + '</small></td><td>' +
+        entry.wins.toLocaleString('ko-KR') + '</td><td>' + entry.championships.toLocaleString('ko-KR') + '</td><td>' +
+        escapeText(AI_LEVELS[Math.max(0, Math.min(AI_LEVELS.length - 1, entry.ai_level - 1))]?.name ?? '초급 1') +
+        '</td></tr>'
+      ).join('') : '<tr><td colspan="5" class="leaderboard-empty">아직 등록된 리그 승리 기록이 없습니다.</td></tr>';
+      leaderboardStatus.textContent = '리그 누적 승리를 우선으로, 우승 횟수와 최고 AI 단계로 동률을 가려.';
+      leaderboardCount.textContent = data.entries.length + '명';
+    }
+  } catch (error) {
+    leaderboardHead.innerHTML = '';
+    leaderboardBody.innerHTML = '<tr><td colspan="5" class="leaderboard-empty">순위표를 불러오지 못했습니다.</td></tr>';
+    leaderboardStatus.textContent = error instanceof Error ? error.message : '서버에 연결할 수 없습니다.';
+    leaderboardStatus.classList.add('is-error');
+  }
+}
+leaderboardButton.addEventListener('click', openLeaderboard);
+leaderboardOverlay.querySelector<HTMLButtonElement>('#leaderboard-close')!.addEventListener('click', closeLeaderboard);
+leaderboardOverlay.querySelector<HTMLElement>('[data-leaderboard-close]')!.addEventListener('click', closeLeaderboard);
+pvpLeaderboardTab.addEventListener('click', () => void loadLeaderboard('pvp'));
+leagueLeaderboardTab.addEventListener('click', () => void loadLeaderboard('league'));
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !leaderboardOverlay.hidden) closeLeaderboard();
+});
+
 pvpCopyButton.addEventListener('click', () => {
   if (!pvpRoomCode) return;
   if (!navigator.clipboard?.writeText) {

@@ -78,10 +78,10 @@ export function getLeagueCareer(): LeagueCareer {
 }
 
 /** Persists the league career to the account database or this browser's guest save. */
-export async function saveLeagueCareer(career: LeagueCareer): Promise<void> {
+export async function saveLeagueCareer(career: LeagueCareer, won = false): Promise<void> {
   save.league = normalizeLeagueCareer(career);
   if (isLoggedIn()) {
-    const data = await apiRequest<{ save: SaveData }>('/api/league', { league: save.league });
+    const data = await apiRequest<{ save: SaveData }>('/api/league', { league: save.league, won });
     save = normalizeSave(data.save);
   } else {
     writeSave();
