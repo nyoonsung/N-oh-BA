@@ -2,9 +2,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
+const moduleCache = new Map();
 
 function loadTypeScript(relativePath) {
-  const filename = path.join(process.cwd(), relativePath);
+  const filename = path.resolve(process.cwd(), relativePath);
+  if (moduleCache.has(filename)) return moduleCache.get(filename).exports;
   const source = fs.readFileSync(filename, 'utf8');
   const javascript = ts.transpileModule(source, {
     compilerOptions: {
@@ -14,17 +16,25 @@ function loadTypeScript(relativePath) {
     }
   }).outputText;
   const module = { exports: {} };
+  moduleCache.set(filename, module);
+  const localRequire = (request) => {
+    if (!request.startsWith('.')) return require(request);
+    const dependency = path.resolve(path.dirname(filename), request + '.ts');
+    return loadTypeScript(path.relative(process.cwd(), dependency));
+  };
   const wrapper = new Function('module', 'exports', 'require', javascript);
-  wrapper(module, module.exports, require);
+  wrapper(module, module.exports, localRequire);
   return module.exports;
 }
 
 const playersModule = loadTypeScript('src/players.ts');
 const shooting = loadTypeScript('src/shooting.ts');
+const sprites = loadTypeScript('src/pixel-sprite.ts');
 const roster = [...playersModule.STARTER_PLAYERS, ...playersModule.PLAYERS];
 
 assert.equal(roster.length, 355, 'Expected all 350 roster players and five starters');
 const styles = new Set();
+const views = ['side', 'front', 'back'];
 
 for (const player of roster) {
   const mechanics = shooting.getShotMechanics(player);
@@ -47,14 +57,14 @@ for (const player of roster) {
   assert.ok(Math.abs(shooting.getShotProgress(autoRelease, mechanics.releaseAt, mechanics.meterCenter) - 1) < 1e-9,
     player.name + ': automatic late release must end the meter');
 
-  const gather = shooting.getShotHandPosition(0, mechanics);
-  const set = shooting.getShotHandPosition(mechanics.setEnd, mechanics);
-  const release = shooting.getShotHandPosition(mechanics.meterCenter, mechanics);
-  assert.equal(gather.height, mechanics.gatherHeight, player.name + ': gather hand height mismatch');
-  assert.equal(set.height, mechanics.setPointHeight, player.name + ': set-point hand height mismatch');
-  assert.equal(release.height, mechanics.releaseHeight, player.name + ': release hand height mismatch');
-  assert.ok(Number.isFinite(gather.forward) && Number.isFinite(set.forward) && Number.isFinite(release.forward),
-    player.name + ': hand path must be finite');
+  for (const view of views) {
+    for (let frame = 0; frame < shooting.SHOT_SPRITE_FRAMES; frame += 1) {
+      const hand = sprites.getShotBallHandOffset(player, view, frame);
+      assert.ok(Number.isFinite(hand.x) && Number.isFinite(hand.y), player.name + ': hand coordinates must be finite');
+      assert.ok(Math.abs(hand.x) < 32, player.name + ': hand x-coordinate fell outside the sprite body');
+      assert.ok(hand.y > 0 && hand.y < 100, player.name + ': hand y-coordinate fell outside expected sprite height');
+    }
+  }
 }
 
 assert.equal(styles.size, 7, 'Expected all seven signature shot families to be used');
@@ -78,8 +88,9 @@ const rendererSource = fs.readFileSync(path.join(process.cwd(), 'src/renderer.ts
 const physicsSource = fs.readFileSync(path.join(process.cwd(), 'src/physics.ts'), 'utf8');
 assert.match(spriteSource, /shoot:\s*SHOT_SPRITE_FRAMES/, 'Sprite system must use the shared shot frame count');
 assert.match(spriteSource, /frame \/ \(POSE_FRAMES\.shoot - 1\)/, 'Sprite pose must interpolate across shot frames');
+assert.match(spriteSource, /export function getShotBallHandOffset/, 'Pixel-sprite must expose its actual ball-hand joint');
 assert.match(shootingSource, /export const SHOT_SPRITE_FRAMES = 8/, 'Shot frame count must be centralized');
 assert.match(rendererSource, /getShotSpriteFrame\(progress\)/, 'Renderer must select the matching shot frame');
-assert.match(physicsSource, /getShotHandPosition\(getShotSpriteProgress\(progress\), mechanics\)/, 'Ball position must use the same quantized shot progress as the sprite');
+assert.match(physicsSource, /getShotBallHandOffset\(owner\.profile, owner\.view, frame\)/, 'Physics must attach the ball to the rendered hand joint');
 
-console.log('Shooting mechanics checks passed: 355 players, seven shot families, release/meter alignment, hand-path endpoints, signature assignments, and sprite/ball integration.');
+console.log('Shooting mechanics checks passed: 355 players, seven shot families, release/meter alignment, all three views across eight frames, signature assignments, and exact ball/hand attachment.');
