@@ -137,7 +137,11 @@ function fallbackStyle(player: Pick<PlayerProfile, 'name' | 'position' | 'stats'
   return pool[hash % pool.length];
 }
 
+const mechanicsCache = new Map<string, ShotMechanics>();
+
 export function getShotMechanics(player: Pick<PlayerProfile, 'name' | 'position' | 'stats'>): ShotMechanics {
+  const cached = mechanicsCache.get(player.name);
+  if (cached) return cached;
   const style = SIGNATURE_STYLES[player.name] ?? fallbackStyle(player);
   const base = PRESETS[style];
   // Subtle, stable player-specific offsets prevent teammates with the same
@@ -145,7 +149,7 @@ export function getShotMechanics(player: Pick<PlayerProfile, 'name' | 'position'
   const hash = stableHash(player.name);
   const timeOffset = ((hash % 7) - 3) * 0.004;
   const heightOffset = ((hash >>> 4) % 5) - 2;
-  return {
+  const mechanics: ShotMechanics = {
     style,
     ...base,
     releaseAt: Math.max(0.30, Math.min(0.58, base.releaseAt + timeOffset)),
@@ -157,6 +161,8 @@ export function getShotMechanics(player: Pick<PlayerProfile, 'name' | 'position'
     setPointForward: base.setPointForward + ((hash >>> 14) % 3) - 1,
     releaseForward: base.releaseForward + ((hash >>> 16) % 3) - 1
   };
+  mechanicsCache.set(player.name, mechanics);
+  return mechanics;
 }
 
 export function getShotPhase(elapsed: number, releaseAt: number, mechanics: ShotMechanics): ShotPhase {
