@@ -823,7 +823,7 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
   ctx.restore();
 
   drawScoreboard(ctx, game);
-  drawAnnouncement(ctx, game);
+  if (!game.buzzerReplay) drawAnnouncement(ctx, game);
   drawBuzzerBanner(ctx, game);
   if (game.state === 'playing') drawBottomBar(ctx, game);
   if (game.scoreFlash > 0) {
