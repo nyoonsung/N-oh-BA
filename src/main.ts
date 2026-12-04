@@ -892,8 +892,11 @@ function syncTouchLabels(): void {
 
 // Any touch brings the on-screen pad back after keyboard play, and a touch on
 // a device that was not detected as touch-capable switches touch mode on.
+// (Android tablets in Chrome often request the desktop site, so touch support
+// is detected from maxTouchPoints, never from the user agent.)
 window.addEventListener('pointerdown', (event) => {
-  if (event.pointerType !== 'touch') return;
+  // Finger or stylus (Galaxy Tab S Pen, Apple Pencil).
+  if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
   if (!touchMode) setTouchMode(true);
   setKeyboardPlay(false);
 }, { capture: true, passive: true });
