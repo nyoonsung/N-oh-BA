@@ -9,8 +9,6 @@ export type ShotStyle =
   | 'fadeaway'
   | 'hook';
 
-export type ShotPhase = 'dip' | 'set' | 'release';
-
 export const SHOT_SPRITE_FRAMES = 8;
 
 export interface ShotMechanics {
@@ -25,51 +23,36 @@ export interface ShotMechanics {
   setEnd: number;
   /** Initial upward velocity of the shooter's jump, in world units/sec. */
   jumpVelocity: number;
-  /** Ball hand-height offsets in sprite-pixel units for the three shot phases. */
-  gatherHeight: number;
-  setPointHeight: number;
-  releaseHeight: number;
-  /** Small forward/backward hand offsets in sprite-pixel units. */
-  gatherForward: number;
-  setPointForward: number;
-  releaseForward: number;
 }
 
 const PRESETS: Record<ShotStyle, Omit<ShotMechanics, 'style'>> = {
   'one-motion': {
     releaseAt: 0.355, meterCenter: 0.64, dipEnd: 0.16, setEnd: 0.57,
-    jumpVelocity: 350, gatherHeight: 34, setPointHeight: 51, releaseHeight: 65,
-    gatherForward: 4, setPointForward: 5, releaseForward: 7
+    jumpVelocity: 350
   },
   'high-release': {
     releaseAt: 0.465, meterCenter: 0.73, dipEnd: 0.22, setEnd: 0.67,
-    jumpVelocity: 365, gatherHeight: 36, setPointHeight: 63, releaseHeight: 78,
-    gatherForward: 4, setPointForward: 5, releaseForward: 7
+    jumpVelocity: 365
   },
   'two-motion': {
     releaseAt: 0.505, meterCenter: 0.76, dipEnd: 0.25, setEnd: 0.70,
-    jumpVelocity: 395, gatherHeight: 32, setPointHeight: 65, releaseHeight: 79,
-    gatherForward: 3, setPointForward: 5, releaseForward: 7
+    jumpVelocity: 395
   },
   'push-release': {
     releaseAt: 0.405, meterCenter: 0.66, dipEnd: 0.16, setEnd: 0.58,
-    jumpVelocity: 318, gatherHeight: 29, setPointHeight: 43, releaseHeight: 57,
-    gatherForward: 3, setPointForward: 9, releaseForward: 12
+    jumpVelocity: 318
   },
   'compact-set': {
     releaseAt: 0.425, meterCenter: 0.69, dipEnd: 0.13, setEnd: 0.62,
-    jumpVelocity: 334, gatherHeight: 36, setPointHeight: 55, releaseHeight: 70,
-    gatherForward: 4, setPointForward: 5, releaseForward: 7
+    jumpVelocity: 334
   },
   fadeaway: {
     releaseAt: 0.535, meterCenter: 0.77, dipEnd: 0.24, setEnd: 0.71,
-    jumpVelocity: 420, gatherHeight: 34, setPointHeight: 67, releaseHeight: 82,
-    gatherForward: 2, setPointForward: 4, releaseForward: 6
+    jumpVelocity: 420
   },
   hook: {
     releaseAt: 0.49, meterCenter: 0.74, dipEnd: 0.19, setEnd: 0.68,
-    jumpVelocity: 384, gatherHeight: 42, setPointHeight: 70, releaseHeight: 84,
-    gatherForward: 2, setPointForward: 5, releaseForward: 8
+    jumpVelocity: 384
   }
 };
 
@@ -150,7 +133,6 @@ export function getShotMechanics(player: Pick<PlayerProfile, 'name' | 'position'
   // archetype from feeling mechanically identical without making timing random.
   const hash = stableHash(player.name);
   const timeOffset = ((hash % 7) - 3) * 0.004;
-  const heightOffset = ((hash >>> 4) % 5) - 2;
   const mechanics: ShotMechanics = {
     style,
     ...base,
@@ -161,7 +143,6 @@ export function getShotMechanics(player: Pick<PlayerProfile, 'name' | 'position'
     releaseHeight: base.releaseHeight + heightOffset,
     gatherForward: base.gatherForward + ((hash >>> 12) % 3) - 1,
     setPointForward: base.setPointForward + ((hash >>> 14) % 3) - 1,
-    releaseForward: base.releaseForward + ((hash >>> 16) % 3) - 1
   };
   mechanicsCache.set(player.name, mechanics);
   return mechanics;
@@ -178,41 +159,6 @@ export function getShotSpriteFrame(progress: number): number {
 
 export function getShotSpriteProgress(progress: number): number {
   return getShotSpriteFrame(progress) / (SHOT_SPRITE_FRAMES - 1);
-}
-
-export function getShotPhase(elapsed: number, releaseAt: number, mechanics: ShotMechanics): ShotPhase {
-  const progress = getShotProgress(elapsed, releaseAt, mechanics.meterCenter);
-  if (progress < mechanics.dipEnd) return 'dip';
-  if (progress < mechanics.setEnd) return 'set';
-  return 'release';
-}
-
-export interface ShotHandPosition {
-  height: number;
-  forward: number;
-}
-
-/** Eased hand path shared by the sprite pose and the physical ball. */
-export function getShotHandPosition(progress: number, mechanics: ShotMechanics): ShotHandPosition {
-  const p = Math.max(0, Math.min(1, progress));
-  const keys = [
-    { at: 0, height: mechanics.gatherHeight, forward: mechanics.gatherForward },
-    { at: mechanics.dipEnd, height: mechanics.gatherHeight, forward: mechanics.gatherForward },
-    { at: mechanics.setEnd, height: mechanics.setPointHeight, forward: mechanics.setPointForward },
-    { at: mechanics.meterCenter, height: mechanics.releaseHeight, forward: mechanics.releaseForward },
-    { at: 1, height: mechanics.releaseHeight, forward: mechanics.releaseForward }
-  ];
-  let segment = 0;
-  while (segment < keys.length - 2 && p > keys[segment + 1].at) segment += 1;
-  const from = keys[segment];
-  const to = keys[segment + 1];
-  const span = Math.max(0.0001, to.at - from.at);
-  const raw = Math.max(0, Math.min(1, (p - from.at) / span));
-  const eased = raw * raw * (3 - 2 * raw);
-  return {
-    height: from.height + (to.height - from.height) * eased,
-    forward: from.forward + (to.forward - from.forward) * eased
-  };
 }
 
 export function getShotAutoReleaseTime(releaseAt: number, center: number): number {
