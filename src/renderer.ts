@@ -8,7 +8,7 @@ import type { GameEngine } from './game';
 import type { Actor } from './physics';
 import { localizePlayerName } from './localization';
 import { getShotMeterZones } from './shot-meter';
-import { getShotMechanics, getShotProgress } from './shooting';
+import { getShotMechanics, getShotProgress, getShotSpriteFrame } from './shooting';
 import { ANCHOR_X, ANCHOR_Y, BALL_ANCHOR, getBallSprite, getPlayerSprite, type SpritePose } from './pixel-sprite';
 
 // ---------------------------------------------------------------------------
@@ -402,7 +402,7 @@ function choosePose(actor: Actor, game: GameEngine): { pose: SpritePose; frame: 
     if (actor.shot.kind === 'dunk') return { pose: 'dunk', frame: 0 };
     const mechanics = getShotMechanics(actor.profile);
     const progress = getShotProgress(actor.shot.elapsed, actor.shot.releaseAt, mechanics.meterCenter);
-    return { pose: 'shoot', frame: Math.round(progress * 7) };
+    return { pose: 'shoot', frame: getShotSpriteFrame(progress) };
   }
   switch (actor.action) {
     case 'shoot': return { pose: 'shootRelease', frame: 0 };
