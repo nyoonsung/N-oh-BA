@@ -648,11 +648,13 @@ interface PvpRoomState {
   hostToken: string;
   guestToken: string | null;
   seed: number;
+  matchId: string;
   createdAt: number;
 }
 interface PvpRoster {
   ids: string[];
   nickname: string;
+  username: string | null;
 }
 interface PvpFrameInput {
   moveX: number;
@@ -672,14 +674,18 @@ interface PvpFramePair {
 /** Short-lived, invite-code room that relays paired fixed-step inputs to both players. */
 export class PvpRoom extends DurableObject<Env> {
   private storage: DurableObjectStorage;
+  private env: Env;
   private sockets = new Map<WebSocket, PvpRole>();
   private rosters: Partial<Record<PvpRole, PvpRoster>> = {};
   private frames = new Map<number, PvpFramePair>();
   private nextFrame = 0;
+  private resultReports: Partial<Record<PvpRole, [number, number]>> = {};
+  private resultVerified = false;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.storage = ctx.storage;
+    this.env = env;
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -693,10 +699,11 @@ export class PvpRoom extends DurableObject<Env> {
         hostToken: randomHex(24),
         guestToken: null,
         seed: Number.parseInt(randomHex(4), 16) || 1,
+        matchId: randomHex(16),
         createdAt: Date.now()
       };
       await this.storage.put('room', state);
-      return json({ ok: true, token: state.hostToken });
+      return json({ ok: true, token: state.hostToken, matchId: state.matchId });
     }
     if (request.method === 'POST' && url.pathname === '/join') {
       const state = await this.storage.get<PvpRoomState>('room');
@@ -706,7 +713,7 @@ export class PvpRoom extends DurableObject<Env> {
       if (state.guestToken) return json({ ok: false, error: '이미 두 명이 참가한 방입니다.' }, 409);
       state.guestToken = randomHex(24);
       await this.storage.put('room', state);
-      return json({ ok: true, token: state.guestToken });
+      return json({ ok: true, token: state.guestToken, matchId: state.matchId });
     }
     if (url.pathname !== '/connect' || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return json({ ok: false, error: '잘못된 PVP 요청입니다.' }, 400);
@@ -731,7 +738,7 @@ export class PvpRoom extends DurableObject<Env> {
     const server = pair[1];
     server.accept();
     this.sockets.set(server, role);
-    server.addEventListener('message', (event) => this.handleMessage(server, role, state, event.data));
+    server.addEventListener('message', (event) => { void this.handleMessage(server, role, state, event.data); });
     server.addEventListener('close', () => this.handleClose(server, role));
     server.addEventListener('error', () => this.handleClose(server, role));
     server.send(JSON.stringify({ type: 'connected', role }));
@@ -771,7 +778,7 @@ export class PvpRoom extends DurableObject<Env> {
     };
   }
 
-  private handleMessage(socket: WebSocket, role: PvpRole, state: PvpRoomState, raw: string | ArrayBuffer | Blob): void {
+  private async handleMessage(socket: WebSocket, role: PvpRole, state: PvpRoomState, raw: string | ArrayBuffer | Blob): Promise<void> {
     if (!this.sockets.has(socket)) return;
     let message: Record<string, unknown>;
     try {
@@ -788,14 +795,27 @@ export class PvpRoom extends DurableObject<Env> {
         return;
       }
       const nickname = String(message.nickname ?? (role === 'host' ? '홈팀' : '원정팀')).trim().replace(/\s+/g, ' ').slice(0, 12);
-      this.rosters[role] = { ids, nickname: nickname || (role === 'host' ? '홈팀' : '원정팀') };
+      const rawUsername = String(message.username ?? '').trim().toLowerCase();
+      const username = /^[a-z0-9_]{3,16}$/.test(rawUsername) ? rawUsername : null;
+      this.rosters[role] = { ids, nickname: nickname || (role === 'host' ? '홈팀' : '원정팀'), username };
       const home = this.rosters.host;
       const away = this.rosters.guest;
       if (home && away) {
+        const directory = this.env.DIRECTORY.get(this.env.DIRECTORY.idFromName('global'));
+        const registration = await directory.fetch('https://directory.internal/internal/pvp/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ matchId: state.matchId, homeUsername: home.username, awayUsername: away.username })
+        });
+        if (!registration.ok) {
+          this.broadcast({ type: 'error', message: '대전 기록을 등록하지 못했습니다. 방을 새로 만들어 주세요.' });
+          return;
+        }
         const homePlayers = home.ids.map((id) => findPlayer(id)!);
         const awayPlayers = away.ids.map((id) => findPlayer(id)!);
         this.broadcast({
           type: 'match-ready',
+          matchId: state.matchId,
           home: { nickname: home.nickname, players: homePlayers },
           away: { nickname: away.nickname, players: awayPlayers },
           seed: state.seed
@@ -822,6 +842,31 @@ export class PvpRoom extends DurableObject<Env> {
         this.frames.delete(this.nextFrame);
         this.nextFrame += 1;
       }
+      return;
+    }
+    if (message.type === 'result') {
+      if (this.resultVerified || !Array.isArray(message.score) || message.score.length !== 2 ||
+          !message.score.every((value) => Number.isInteger(value) && value >= 0 && value <= 300)) return;
+      this.resultReports[role] = [message.score[0] as number, message.score[1] as number];
+      const home = this.resultReports.host;
+      const away = this.resultReports.guest;
+      if (!home || !away) return;
+      if (home[0] !== away[0] || home[1] !== away[1]) {
+        this.broadcast({ type: 'result-mismatch', message: '양쪽 경기 결과가 일치하지 않아 순위 기록을 저장하지 않았습니다.' });
+        return;
+      }
+      const directory = this.env.DIRECTORY.get(this.env.DIRECTORY.idFromName('global'));
+      const verification = await directory.fetch('https://directory.internal/internal/pvp/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ matchId: state.matchId, score: home })
+      });
+      if (!verification.ok) {
+        this.broadcast({ type: 'error', message: '경기 결과 확인에 실패해 순위표에 기록하지 못했습니다.' });
+        return;
+      }
+      this.resultVerified = true;
+      this.broadcast({ type: 'verified-result', matchId: state.matchId, score: home });
       return;
     }
     if (message.type === 'leave') {
