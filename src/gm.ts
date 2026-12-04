@@ -10,6 +10,8 @@ type AccountSummary = {
   gold: number;
   player_count: number;
   draws: number;
+  last_seen: number;
+  is_online: boolean;
 };
 type AccountDetail = {
   username: string;
@@ -19,6 +21,8 @@ type AccountDetail = {
   owned: string[];
   draws: number;
   lineup: string[];
+  last_seen: number;
+  is_online: boolean;
 };
 type AccountListResponse = { accounts: AccountSummary[]; total: number; limit: number };
 type AccountResponse = { account: AccountDetail; save: unknown; changed?: boolean };
@@ -159,7 +163,8 @@ function renderAccounts(): void {
   }
   accountList.innerHTML = accounts.map((row) =>
     '<button class="gm-account-row' + (selected?.username === row.username ? ' is-active' : '') + '" type="button" data-account="' + escapeHtml(row.username) + '">' +
-      '<span><strong>' + escapeHtml(row.nickname) + '</strong><small>@' + escapeHtml(row.username) + '</small></span>' +
+      '<span class="gm-account-identity"><strong>' + escapeHtml(row.nickname) + '</strong><small>@' + escapeHtml(row.username) + '</small><em class="gm-presence ' + (row.is_online ? 'is-online' : 'is-offline') + '">' +
+        (row.is_online ? '● 접속 중' : '● 오프라인') + '</em></span>' +
       '<span class="gm-account-row-meta"><b>' + row.gold.toLocaleString('ko-KR') + ' G</b><small>선수 ' + row.player_count + '명</small></span></button>'
   ).join('');
 }
@@ -199,8 +204,14 @@ function renderSelected(): void {
   accountDetail.hidden = !selected;
   if (!selected) return;
   element<HTMLElement>('#gm-selected-name').textContent = selected.nickname + ' (@' + selected.username + ')';
+  const lastSeenText = selected.last_seen > 0
+    ? new Date(selected.last_seen).toLocaleString('ko-KR')
+    : '기록 없음';
   element<HTMLElement>('#gm-selected-meta').textContent =
-    '가입일 ' + new Date(selected.created).toLocaleDateString('ko-KR') + ' · 선수 뽑기 ' + selected.draws.toLocaleString('ko-KR') + '회';
+    (selected.is_online ? '● 현재 접속 중' : '○ 오프라인') +
+    ' · 마지막 활동 ' + lastSeenText +
+    ' · 가입일 ' + new Date(selected.created).toLocaleDateString('ko-KR') +
+    ' · 선수 뽑기 ' + selected.draws.toLocaleString('ko-KR') + '회';
   element<HTMLElement>('#gm-selected-gold').textContent = selected.gold.toLocaleString('ko-KR') + ' G';
   element<HTMLElement>('#gm-selected-players').textContent = selected.owned.length + '명';
   renderOwned();
@@ -212,8 +223,23 @@ async function loadAccounts(query = ''): Promise<void> {
   try {
     const result = await request<AccountListResponse>('admin/accounts', { query });
     accounts = result.accounts;
+    if (selected) {
+      const live = accounts.find((row) => row.username === selected!.username);
+      if (live) {
+        selected.last_seen = live.last_seen;
+        selected.is_online = live.is_online;
+      }
+    }
     totalCount.textContent = '총 ' + result.total.toLocaleString('ko-KR') + '명' + (result.total > result.accounts.length ? ' · 최근 250명 표시' : '');
     renderAccounts();
+    if (selected) {
+      const meta = element<HTMLElement>('#gm-selected-meta');
+      const lastSeenText = selected.last_seen > 0 ? new Date(selected.last_seen).toLocaleString('ko-KR') : '기록 없음';
+      meta.textContent = (selected.is_online ? '● 현재 접속 중' : '○ 오프라인') +
+        ' · 마지막 활동 ' + lastSeenText +
+        ' · 가입일 ' + new Date(selected.created).toLocaleDateString('ko-KR') +
+        ' · 선수 뽑기 ' + selected.draws.toLocaleString('ko-KR') + '회';
+    }
   } catch (error) {
     if (!gmToken) { await initialize(); return; }
     accountList.innerHTML = '<p class="gm-empty is-error">' + escapeHtml(error instanceof Error ? error.message : '계정 목록을 불러오지 못했습니다.') + '</p>';
@@ -351,5 +377,9 @@ ownedList.addEventListener('click', (event) => {
 element<HTMLButtonElement>('#gm-gold-add').addEventListener('click', () => void changeGold('add'));
 element<HTMLButtonElement>('#gm-gold-subtract').addEventListener('click', () => void changeGold('subtract'));
 element<HTMLButtonElement>('#gm-gold-set').addEventListener('click', () => void changeGold('set'));
+
+window.setInterval(() => {
+  if (!dashboard.hidden) void loadAccounts(searchInput.value.trim());
+}, 12_000);
 
 void initialize();

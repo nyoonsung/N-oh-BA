@@ -93,3 +93,8 @@ input:focus{border-color:#e7c879!important;box-shadow:0 0 0 2px #e7c87933}
 .gm-rarity-legend{color:#ffe09a;background:#51401f;border-color:#c99a3b;box-shadow:inset 0 0 8px #d9a44122}
 
 .gm-rarity-epic{color:#e1c4ff;background:#392451;border-color:#9465c6;box-shadow:inset 0 0 8px #a56add22}
+
+.gm-account-identity{display:grid;gap:4px;min-width:0}
+.gm-account-identity em{font-size:9px;font-style:normal;font-weight:900;letter-spacing:.01em}
+.gm-presence.is-online{color:#7ee0a4}
+.gm-presence.is-offline{color:#8495aa}
