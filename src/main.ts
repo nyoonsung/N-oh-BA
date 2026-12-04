@@ -2,7 +2,8 @@ import './style.css';
 import { FIXED_DT } from './constants';
 import { PLAYERS, type PlayerProfile, type Position } from './players';
 import { localizePlayerName } from './localization';
-import { drawPlayerSprite } from './player-sprite';
+import { drawPlayerPortrait } from './player-sprite';
+import { prewarmPlayerSprites } from './pixel-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
 import { renderGame } from './renderer';
 import { unlockAudio } from './audio';
@@ -39,7 +40,7 @@ app.innerHTML = `
             <div class="focus-panel-heading"><span>선수 미리보기</span><span>PLAYER PROFILE</span></div>
             <div class="player-focus-main">
               <div class="player-focus-art">
-                <canvas id="focus-player-canvas" width="176" height="205"></canvas>
+                <canvas id="focus-player-canvas" width="176" height="210"></canvas>
                 <span id="focus-number-chip">#30</span>
               </div>
               <div class="player-focus-info">
@@ -105,7 +106,7 @@ app.innerHTML = `
         <span>2쿼터 · 쿼터당 2분 · 공격 제한 시간 24초</span>
       </div>
       <div class="game-stage">
-        <canvas id="game-canvas" width="960" height="540" aria-label="N-oh-BA 픽셀 아케이드 농구 게임"></canvas>
+        <canvas id="game-canvas" width="640" height="360" aria-label="N-oh-BA 픽셀 아케이드 농구 게임"></canvas>
         <div id="result-overlay" class="result-overlay" hidden></div>
       </div>
       <div class="touch-controls" id="touch-controls" aria-label="터치 게임 조작 버튼">
@@ -181,46 +182,12 @@ function escapeText(value: string): string {
 }
 
 function drawMiniPlayer(target: HTMLCanvasElement, player: PlayerProfile, teamIndex = 0): void {
-  const ctx = target.getContext('2d');
-  if (!ctx) return;
-  const w = target.width;
-  const h = target.height;
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = '#cfa271';
-  ctx.fillRect(0, 0, w, h);
-  const team = teamIndex === 1 ? 1 : 0;
-  const fitHeight = Math.min(h - 2, (w - 3) * 96 / (64 * player.appearance.bodyWidth));
-  drawPlayerSprite(ctx, player, {
-    centerX: w / 2,
-    feetY: h - 1,
-    heightPx: fitHeight,
-    teamIndex: team,
-    view: 'front',
-    pose: 'idle',
-    time: 0,
-    carryBall: true
-  });
-  ctx.restore();
+  drawPlayerPortrait(target, player, teamIndex === 1 ? 1 : 0, { framing: 'bust', background: '#d9a86c' });
 }
 
 function renderFocusedPlayer(): void {
   const player = focusedPlayer;
-  const previewContext = focusPlayerCanvas.getContext('2d');
-  if (previewContext) {
-    previewContext.clearRect(0, 0, focusPlayerCanvas.width, focusPlayerCanvas.height);
-    drawPlayerSprite(previewContext, player, {
-      centerX: focusPlayerCanvas.width / 2,
-      feetY: focusPlayerCanvas.height - 4,
-      heightPx: Math.min(focusPlayerCanvas.height - 8, (focusPlayerCanvas.width - 8) * 96 / (64 * player.appearance.bodyWidth)),
-      teamIndex: 0,
-      view: 'front',
-      pose: 'idle',
-      time: 0,
-      carryBall: true
-    });
-  }
+  drawPlayerPortrait(focusPlayerCanvas, player, 0, { framing: 'full', withBall: true });
   focusPlayerName.textContent = localizePlayerName(player.name);
   focusPositionTag.textContent = player.position + ' · ' + ({
     PG: '포인트 가드', SG: '슈팅 가드', SF: '스몰 포워드', PF: '파워 포워드', C: '센터'
@@ -275,7 +242,7 @@ function renderRoster(): void {
     const stats = [player.stats.speed, player.stats.threePoint, player.stats.dunk, player.stats.defense];
     return `
       <button class="player-card ${selected ? 'selected' : ''} ${focused ? 'focused' : ''}" data-player-id="${player.id}" type="button" aria-pressed="${selected}">
-        <canvas width="48" height="56" data-card-player="${player.id}"></canvas>
+        <canvas width="48" height="60" data-card-player="${player.id}"></canvas>
         <span class="player-card-info">
           <span class="player-name">${escapeText(localizePlayerName(player.name))}</span>
           <span class="player-meta">#${player.number} <b>${player.position}</b></span>
@@ -305,7 +272,7 @@ function renderLineup(): void {
     if (!player) return '<div class="lineup-card empty">빈 자리</div>';
     return `
       <div class="lineup-card">
-        <canvas width="48" height="56" data-lineup-player="${player.id}"></canvas>
+        <canvas width="40" height="48" data-lineup-player="${player.id}"></canvas>
         <div><div class="lineup-name">${escapeText(localizePlayerName(player.name))}</div><div class="lineup-detail">#${player.number} / ${player.position}</div></div>
         <button class="remove-pick" type="button" data-remove-player="${player.id}" aria-label="${escapeText(localizePlayerName(player.name))} 선수 제외">×</button>
       </div>`;
@@ -364,8 +331,12 @@ function startMatch(): void {
   if (selectedPlayers.length !== 3) return;
   void unlockAudio();
   cpuPlayers = cpuPlayers.length === 3 ? cpuPlayers : makeCpuRoster();
+  for (const player of selectedPlayers) prewarmPlayerSprites(player, 0);
+  for (const player of cpuPlayers) prewarmPlayerSprites(player, 1);
   game = new GameEngine();
   game.start(selectedPlayers, cpuPlayers);
+  if (new URLSearchParams(location.search).has('demo')) game.demoMode = true;
+  (window as unknown as { __nohba?: GameEngine }).__nohba = game;
   lobbyScreen.classList.remove('active');
   gameScreen.classList.add('active');
   resultOverlay.hidden = true;

@@ -1,6 +1,9 @@
-import { GRAVITY, HOOPS, RIM_RADIUS, WORLD_HEIGHT, WORLD_WIDTH, clamp, distance2D } from './constants';
+import {
+  BACKBOARD_HALF_WIDTH, BACKBOARD_OFFSET, BACKBOARD_Z_MAX, BACKBOARD_Z_MIN, BALL_RADIUS, GRAVITY, HOOPS,
+  PLAYER_RADIUS, RIM_RADIUS, RIM_TUBE, WORLD_HEIGHT, WORLD_WIDTH, clamp, distance2D, type TeamId
+} from './constants';
 import type { PlayerProfile } from './players';
-import type { TeamId } from './constants';
+import type { SpriteView } from './pixel-sprite';
 
 export interface BoxScore {
   points: number;
@@ -10,10 +13,30 @@ export interface BoxScore {
   blocks: number;
 }
 
+export type ActorAction = 'idle' | 'run' | 'dribble' | 'shoot' | 'dunk' | 'jump' | 'block' | 'pass';
+
+export interface ShotPlan {
+  kind: 'jumper' | 'layup' | 'dunk';
+  elapsed: number;
+  /** Seconds until the ball leaves the hands (jumpers / layups). */
+  releaseAt: number;
+  /** Player-controlled release: wait for the button instead of releaseAt. */
+  manual: boolean;
+  chanceBase: number;
+  value: 2 | 3;
+  hoopX: number;
+  /** Dunk travel. */
+  startX: number;
+  startY: number;
+  targetX: number;
+  targetY: number;
+}
+
 export interface Actor {
   id: string;
   profile: PlayerProfile;
   team: TeamId;
+  index: number;
   x: number;
   y: number;
   z: number;
@@ -22,16 +45,24 @@ export interface Actor {
   vz: number;
   stamina: number;
   hasBall: boolean;
-  facing: number;
+  facing: 1 | -1;
+  view: SpriteView;
+  viewHold: number;
   animTime: number;
-  action: 'idle' | 'run' | 'dribble' | 'shoot' | 'dunk' | 'jump' | 'block' | 'pass';
+  dribblePhase: number;
+  action: ActorAction;
   actionTimer: number;
   cooldown: number;
   aiTimer: number;
+  aiTargetX: number;
+  aiTargetY: number;
+  aiMode: string;
+  shot: ShotPlan | null;
+  stunned: number;
   box: BoxScore;
 }
 
-export type BallMode = 'held' | 'pass' | 'shot' | 'loose' | 'inbound';
+export type BallMode = 'held' | 'pass' | 'shot' | 'loose' | 'inbound' | 'dead';
 
 export interface Ball {
   x: number;
@@ -40,6 +71,7 @@ export interface Ball {
   vx: number;
   vy: number;
   vz: number;
+  spin: number;
   mode: BallMode;
   ownerId: string | null;
   shooterId: string | null;
@@ -54,13 +86,8 @@ export interface Ball {
   age: number;
   lastTouchTeam: TeamId;
   trailTimer: number;
-}
-
-export interface HoopTarget {
-  x: number;
-  y: number;
-  z: number;
-  facing: number;
+  rimHits: number;
+  scoredHoop: number | null;
 }
 
 export interface BallEvents {
@@ -69,14 +96,16 @@ export interface BallEvents {
   board: boolean;
   caught: Actor | null;
   ground: boolean;
+  out: boolean;
 }
 
-export function createActor(profile: PlayerProfile, team: TeamId, x: number, y: number): Actor {
+export function createActor(profile: PlayerProfile, team: TeamId, index: number, x: number, y: number): Actor {
   return {
     id: profile.id + '-team' + team,
-    profile, team, x, y, z: 0, vx: 0, vy: 0, vz: 0,
-    stamina: 100, hasBall: false, facing: team === 0 ? 1 : -1,
-    animTime: Math.random() * 5, action: 'idle', actionTimer: 0, cooldown: 0, aiTimer: 0,
+    profile, team, index, x, y, z: 0, vx: 0, vy: 0, vz: 0,
+    stamina: 100, hasBall: false, facing: team === 0 ? 1 : -1, view: 'side', viewHold: 0,
+    animTime: Math.random() * 5, dribblePhase: 0, action: 'idle', actionTimer: 0, cooldown: 0, aiTimer: Math.random() * 0.3,
+    aiTargetX: x, aiTargetY: y, aiMode: '', shot: null, stunned: 0,
     box: { points: 0, rebounds: 0, assists: 0, steals: 0, blocks: 0 }
   };
 }
@@ -84,10 +113,10 @@ export function createActor(profile: PlayerProfile, team: TeamId, x: number, y: 
 export function createBall(owner: Actor): Ball {
   owner.hasBall = true;
   return {
-    x: owner.x, y: owner.y, z: 26, vx: 0, vy: 0, vz: 0,
+    x: owner.x, y: owner.y, z: 26, vx: 0, vy: 0, vz: 0, spin: 0,
     mode: 'held', ownerId: owner.id, shooterId: null, passerId: null, targetId: null,
     targetX: null, targetY: null, shotTeam: null, shotValue: 2, isDunk: false, isAlleyOop: false,
-    age: 0, lastTouchTeam: owner.team, trailTimer: 0
+    age: 0, lastTouchTeam: owner.team, trailTimer: 0, rimHits: 0, scoredHoop: null
   };
 }
 
@@ -103,27 +132,44 @@ export function attachBall(ball: Ball, actor: Actor): void {
   actor.hasBall = true;
   ball.ownerId = actor.id;
   ball.mode = 'held';
-  ball.x = actor.x + actor.facing * 12;
-  ball.y = actor.y;
-  ball.z = 25 + Math.abs(Math.sin(actor.animTime * 8)) * 9;
   ball.vx = 0; ball.vy = 0; ball.vz = 0;
   ball.targetId = null;
   ball.targetX = null;
   ball.targetY = null;
   ball.age = 0;
+  ball.rimHits = 0;
+  ball.scoredHoop = null;
+  actor.dribblePhase = 0;
+  updateHeldBall(ball, actor);
 }
 
+/** World offsets that keep a carried ball glued to the sprite's hand. */
+const X_PER_PX = 1 / 0.71;
+const Z_PER_PX = 1 / 0.78;
+
 export function updateHeldBall(ball: Ball, owner: Actor): void {
-  const bounce = Math.abs(Math.sin(owner.animTime * (owner.action === 'run' ? 9 : 6)));
-  ball.x = owner.x + owner.facing * 13;
-  ball.y = owner.y + 2;
-  ball.z = owner.action === 'shoot' || owner.action === 'dunk' ? 47 : 18 + bounce * 15;
+  const side = owner.view === 'side';
+  const dir = side ? owner.facing : 1;
+  if (owner.shot) {
+    const kind = owner.shot.kind;
+    const high = kind === 'dunk' || owner.shot.elapsed > owner.shot.releaseAt * 0.55;
+    ball.x = owner.x + dir * (high ? 6 : 5) * X_PER_PX * (side ? 1 : 0.2);
+    ball.y = owner.y + (owner.view === 'back' ? -2 : 2);
+    ball.z = owner.z + (high ? 66 : 42) * Z_PER_PX;
+  } else {
+    const handX = (side ? 10 : 13) * X_PER_PX;
+    const handZ = 21 * Z_PER_PX;
+    const bounce = Math.abs(Math.cos(owner.dribblePhase));
+    ball.x = owner.x + dir * handX;
+    ball.y = owner.y + (owner.view === 'back' ? -3 : 3);
+    ball.z = owner.z + BALL_RADIUS + (handZ - BALL_RADIUS) * bounce;
+  }
   ball.vx = owner.vx;
   ball.vy = owner.vy;
 }
 
 export function solveArc(startX: number, startY: number, startZ: number, targetX: number, targetY: number, targetZ: number, travelTime: number): { vx: number; vy: number; vz: number } {
-  const t = Math.max(0.18, travelTime);
+  const t = Math.max(0.12, travelTime);
   return {
     vx: (targetX - startX) / t,
     vy: (targetY - startY) / t,
@@ -131,48 +177,46 @@ export function solveArc(startX: number, startY: number, startZ: number, targetX
   };
 }
 
-export function shootBall(
-  ball: Ball,
-  actor: Actor,
-  hoop: HoopTarget,
-  dunk: boolean,
-  passerId: string | null = null,
-  shotValue?: 2 | 3
-): void {
-  const startX = actor.x + actor.facing * 15;
-  const startY = actor.y;
-  const startZ = dunk ? 72 : 62;
-  const targetX = hoop.x;
-  const targetY = hoop.y + (actor.y - hoop.y) * 0.025;
-  const time = dunk ? 0.48 : clamp(0.83 + Math.abs(targetX - startX) / 1550, 0.9, 1.32);
-  const velocity = solveArc(startX, startY, startZ, targetX, targetY, hoop.z + 2, time);
-  ball.x = startX; ball.y = startY; ball.z = startZ;
-  ball.vx = velocity.vx; ball.vy = velocity.vy; ball.vz = velocity.vz;
+/** Launches the ball from the shooter's hands toward an aim point at rim height. */
+export function launchShot(ball: Ball, actor: Actor, aimX: number, aimY: number, aimZ: number, value: 2 | 3, layup: boolean): void {
+  const startX = ball.x;
+  const startY = ball.y;
+  const startZ = ball.z;
+  const dist = Math.hypot(aimX - startX, aimY - startY);
+  const time = layup ? clamp(0.42 + dist / 900, 0.42, 0.6) : clamp(0.78 + dist / 1100, 0.85, 1.28);
+  const v = solveArc(startX, startY, startZ, aimX, aimY, aimZ, time);
+  ball.vx = v.vx; ball.vy = v.vy; ball.vz = v.vz;
   ball.mode = 'shot';
   ball.ownerId = null;
   actor.hasBall = false;
   ball.shooterId = actor.id;
-  ball.passerId = passerId;
   ball.targetId = null;
-  ball.targetX = targetX;
-  ball.targetY = targetY;
+  ball.targetX = aimX;
+  ball.targetY = aimY;
   ball.shotTeam = actor.team;
-  ball.shotValue = dunk ? 2 : shotValue ?? (Math.abs(targetX - actor.x) > 390 ? 3 : 2);
-  ball.isDunk = dunk;
-  ball.isAlleyOop = passerId !== null && dunk;
+  ball.shotValue = value;
+  ball.isDunk = false;
   ball.age = 0;
+  ball.rimHits = 0;
+  ball.scoredHoop = null;
   ball.lastTouchTeam = actor.team;
+  ball.spin = -8 * Math.sign(v.vx || 1);
 }
 
-export function passBall(ball: Ball, from: Actor, target: Actor, alleyOop = false): void {
-  const startZ = alleyOop ? 76 : 42;
-  const targetZ = alleyOop ? 92 : 25;
-  const travelTime = Math.max(0.22, distance2D(from.x, from.y, target.x, target.y) / (alleyOop ? 610 : 850));
-  const velocity = solveArc(from.x + from.facing * 12, from.y, startZ, target.x, target.y, targetZ, travelTime);
+export function passBall(ball: Ball, from: Actor, target: Actor, alleyOop = false, lead = 0.0, lob = false): void {
+  const startZ = alleyOop ? 70 : lob ? 44 : 36;
+  const targetZ = alleyOop ? 96 : lob ? 40 : 28;
+  const dist = distance2D(from.x, from.y, target.x, target.y);
+  const travelTime = lob ? Math.max(0.62, dist / 460) : Math.max(0.2, dist / (alleyOop ? 560 : 820));
+  const leadTime = Math.min(0.35, lead || travelTime);
+  const tx = clamp(target.x + target.vx * leadTime * 0.85, 30, WORLD_WIDTH - 30);
+  const ty = clamp(target.y + target.vy * leadTime * 0.85, 40, WORLD_HEIGHT - 40);
+  const sx = from.x + from.facing * 10;
+  const velocity = solveArc(sx, from.y, startZ, tx, ty, targetZ, travelTime);
   from.hasBall = false;
   from.action = 'pass';
-  from.actionTimer = 0.2;
-  ball.x = from.x + from.facing * 12;
+  from.actionTimer = 0.22;
+  ball.x = sx;
   ball.y = from.y;
   ball.z = startZ;
   ball.vx = velocity.vx; ball.vy = velocity.vy; ball.vz = velocity.vz;
@@ -181,161 +225,248 @@ export function passBall(ball: Ball, from: Actor, target: Actor, alleyOop = fals
   ball.shooterId = null;
   ball.passerId = from.id;
   ball.targetId = target.id;
-  ball.targetX = target.x;
-  ball.targetY = target.y;
+  ball.targetX = tx;
+  ball.targetY = ty;
   ball.shotTeam = null;
   ball.isDunk = false;
   ball.isAlleyOop = alleyOop;
   ball.age = 0;
+  ball.rimHits = 0;
   ball.lastTouchTeam = from.team;
+  ball.spin = 6;
 }
 
-export function makeLooseBall(ball: Ball, x: number, y: number, vx: number, vy: number, vz = 180): void {
+export function makeLooseBall(ball: Ball, vx: number, vy: number, vz = 180): void {
   ball.mode = 'loose';
   ball.ownerId = null;
   ball.targetId = null;
   ball.vx = vx; ball.vy = vy; ball.vz = vz;
-  ball.x = x; ball.y = y; ball.z = Math.max(15, ball.z);
+  ball.z = Math.max(BALL_RADIUS + 4, ball.z);
   ball.age = 0;
 }
 
+function collideRim(ball: Ball, hoop: { x: number; y: number; z: number }, events: BallEvents): void {
+  const hx = ball.x - hoop.x;
+  const hy = ball.y - hoop.y;
+  const hd = Math.hypot(hx, hy);
+  if (Math.abs(ball.z - hoop.z) > BALL_RADIUS + RIM_TUBE + 2 || hd > RIM_RADIUS + BALL_RADIUS + 4) return;
+  const ux = hd > 0.001 ? hx / hd : 1;
+  const uy = hd > 0.001 ? hy / hd : 0;
+  const qx = hoop.x + ux * RIM_RADIUS;
+  const qy = hoop.y + uy * RIM_RADIUS;
+  const dx = ball.x - qx, dy = ball.y - qy, dz = ball.z - hoop.z;
+  const d = Math.hypot(dx, dy, dz);
+  const minD = BALL_RADIUS + RIM_TUBE;
+  if (d >= minD || d < 0.0001) return;
+  const nx = dx / d, ny = dy / d, nz = dz / d;
+  const push = minD - d;
+  ball.x += nx * push; ball.y += ny * push; ball.z += nz * push;
+  const vn = ball.vx * nx + ball.vy * ny + ball.vz * nz;
+  if (vn < 0) {
+    const restitution = 0.5;
+    ball.vx -= (1 + restitution) * vn * nx;
+    ball.vy -= (1 + restitution) * vn * ny;
+    ball.vz -= (1 + restitution) * vn * nz;
+    ball.vx *= 0.9; ball.vy *= 0.9;
+    if (-vn > 60) { events.rim = true; ball.rimHits += 1; }
+  }
+}
+
+function collideBackboard(ball: Ball, hoop: { x: number; y: number; facing: number }, previousX: number, events: BallEvents): void {
+  const boardX = hoop.x - hoop.facing * BACKBOARD_OFFSET;
+  if (Math.abs(ball.y - hoop.y) > BACKBOARD_HALF_WIDTH + BALL_RADIUS * 0.5) return;
+  if (ball.z < BACKBOARD_Z_MIN - BALL_RADIUS * 0.5 || ball.z > BACKBOARD_Z_MAX + BALL_RADIUS * 0.5) return;
+  // Court-side face of the board.
+  const faceX = boardX + hoop.facing * BALL_RADIUS;
+  const before = (previousX - faceX) * hoop.facing;
+  const after = (ball.x - faceX) * hoop.facing;
+  if (before >= -2 && after < 0) {
+    ball.x = faceX;
+    if (ball.vx * hoop.facing < 0) {
+      ball.vx = -ball.vx * 0.58;
+      ball.vy *= 0.85;
+      ball.vz *= 0.85;
+      events.board = true;
+    }
+  }
+}
+
 export function stepBall(ball: Ball, actors: Actor[], dt: number): BallEvents {
-  const events: BallEvents = { scored: false, rim: false, board: false, caught: null, ground: false };
+  const events: BallEvents = { scored: false, rim: false, board: false, caught: null, ground: false, out: false };
   if (ball.mode === 'held' || ball.mode === 'inbound') return events;
 
-  const previousZ = ball.z;
-  const previousX = ball.x;
   ball.age += dt;
   ball.trailTimer += dt;
-  ball.x += ball.vx * dt;
-  ball.y += ball.vy * dt;
-  ball.z += ball.vz * dt - 0.5 * GRAVITY * dt * dt;
-  ball.vz -= GRAVITY * dt;
-  if (ball.mode === 'loose') {
-    ball.vx *= Math.pow(0.985, dt * 60);
-    ball.vy *= Math.pow(0.985, dt * 60);
-  }
+  const substeps = 4;
+  const h = dt / substeps;
+  for (let s = 0; s < substeps; s += 1) {
+    const previousX = ball.x;
+    const previousZ = ball.z;
+    ball.x += ball.vx * h;
+    ball.y += ball.vy * h;
+    ball.z += ball.vz * h - 0.5 * GRAVITY * h * h;
+    ball.vz -= GRAVITY * h;
 
-  if (ball.mode === 'shot' && ball.targetX !== null && ball.targetY !== null && previousZ >= ball.z && previousZ > 0) {
-    const hoop = ball.targetX < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
-    if (previousZ >= hoop.z && ball.z <= hoop.z && ball.vz < 0) {
-      const rimDistance = distance2D(ball.x, ball.y, hoop.x, hoop.y);
-      if (rimDistance <= RIM_RADIUS - 1) {
-        events.scored = true;
-        return events;
-      }
-      if (rimDistance <= RIM_RADIUS + 19) {
-        events.rim = true;
-        const awayX = ball.x - hoop.x;
-        const awayY = ball.y - hoop.y;
-        const length = Math.max(1, Math.hypot(awayX, awayY));
-        ball.vx += awayX / length * 170;
-        ball.vy += awayY / length * 150;
-        ball.vz = Math.abs(ball.vz) * 0.52 + 85;
+    for (const hoop of [HOOPS.left, HOOPS.right]) {
+      if (Math.abs(ball.x - hoop.x) > 80) continue;
+      collideBackboard(ball, hoop, previousX, events);
+      collideRim(ball, hoop, events);
+      // A make: the ball's center drops through the ring plane inside the rim.
+      if (previousZ >= hoop.z && ball.z < hoop.z && ball.vz < 0 && ball.scoredHoop === null) {
+        const d = Math.hypot(ball.x - hoop.x, ball.y - hoop.y);
+        if (d < RIM_RADIUS - 2.5) {
+          ball.scoredHoop = hoop.x;
+          if (ball.mode === 'shot' || (ball.mode === 'loose' && ball.shotTeam !== null)) events.scored = true;
+          // The net catches the ball and drops it straight down.
+          ball.vx *= 0.25; ball.vy *= 0.25; ball.vz = Math.min(ball.vz, -120);
+        }
       }
     }
-    const boardDirection = hoop.x > WORLD_WIDTH / 2 ? 1 : -1;
-    const backboardX = hoop.x + boardDirection * 31;
-    const crossedBackboard = (previousX - backboardX) * (ball.x - backboardX) <= 0;
-    if (ball.vx * boardDirection > 0 && crossedBackboard && Math.abs(ball.y - hoop.y) < 47 && ball.z > 75 && ball.z < 166) {
-      events.board = true;
-      ball.vx *= -0.54;
-      ball.vz = Math.max(90, Math.abs(ball.vz) * 0.28);
-    }
-  }
 
-  if (ball.z <= 8) {
-    ball.z = 8;
-    if (Math.abs(ball.vz) > 48) {
-      ball.vz = Math.abs(ball.vz) * 0.42;
-      ball.vx *= 0.78;
-      ball.vy *= 0.78;
-      events.ground = true;
-    } else {
-      ball.vz = 0;
-      ball.vx *= 0.86;
-      ball.vy *= 0.86;
+    if (ball.z <= BALL_RADIUS) {
+      ball.z = BALL_RADIUS;
+      if (ball.vz < -45) {
+        ball.vz = -ball.vz * 0.64;
+        ball.vx *= 0.8;
+        ball.vy *= 0.8;
+        events.ground = true;
+      } else {
+        ball.vz = 0;
+        ball.vx *= Math.pow(0.12, h);
+        ball.vy *= Math.pow(0.12, h);
+      }
     }
   }
+  ball.spin *= Math.pow(0.6, dt);
+
+  if (ball.mode === 'shot' && (events.rim || events.board || events.ground || ball.age > 2.2)) {
+    if (!events.scored) ball.mode = events.ground || ball.age > 2.2 ? 'loose' : ball.mode;
+  }
+  if (ball.mode === 'shot' && ball.z < 60 && ball.vz < 0 && !events.scored) ball.mode = 'loose';
 
   if (ball.mode === 'pass') {
     const target = actors.find((actor) => actor.id === ball.targetId);
     let interceptor: Actor | null = null;
-    let interceptionDistance = 18;
+    let best = Infinity;
     for (const actor of actors) {
-      if (actor.team === ball.lastTouchTeam || actor.id === ball.passerId || actor.id === ball.targetId) continue;
-      const distance = distance2D(ball.x, ball.y, actor.x, actor.y);
-      if (distance < interceptionDistance && ball.z < 92 && ball.age > 0.08) {
-        interceptionDistance = distance;
-        interceptor = actor;
-      }
+      if (actor.team === ball.lastTouchTeam || actor.stunned > 0) continue;
+      const reachZ = actor.z + 60 + actor.profile.appearance.heightScale * 6;
+      const radius = 8 + actor.profile.stats.defense * 0.55;
+      const d = distance2D(ball.x, ball.y, actor.x, actor.y);
+      if (d < radius && d < best && ball.z < reachZ && ball.age > 0.1) { best = d; interceptor = actor; }
     }
     if (interceptor) {
       events.caught = interceptor;
-    } else if (target && distance2D(ball.x, ball.y, target.x, target.y) < 25 && ball.z < 115 && ball.age > 0.08) {
+    } else if (target && distance2D(ball.x, ball.y, target.x, target.y) < 28 && ball.z < target.z + 84 && ball.age > 0.06) {
       events.caught = target;
-    } else if (!target && ball.age > 1.2) {
-      ball.mode = 'loose';
-    } else if (ball.age > 2.4) {
+    } else if (ball.age > 1.6 || (ball.z <= BALL_RADIUS + 1 && ball.age > 0.3)) {
       ball.mode = 'loose';
       ball.targetId = null;
     }
   }
 
-  if (ball.mode === 'shot' && ball.age > 1.7) ball.mode = 'loose';
   if (ball.mode === 'loose') {
     let nearest: Actor | null = null;
-    let best = 100000;
+    let bestScore = Infinity;
     for (const actor of actors) {
+      if (actor.stunned > 0 || actor.shot) continue;
       const d = distance2D(ball.x, ball.y, actor.x, actor.y);
-      if (d < best) { best = d; nearest = actor; }
+      const reachZ = actor.z + 58 + actor.profile.appearance.heightScale * 8;
+      const reach = 18 + actor.profile.appearance.heightScale * 5;
+      if (d < reach && ball.z < reachZ && ball.age > 0.12) {
+        const score = d - actor.profile.stats.defense * 0.6 - actor.z * 0.08;
+        if (score < bestScore) { bestScore = score; nearest = actor; }
+      }
     }
-    const reboundReach = nearest
-      ? 16 + nearest.profile.stats.defense * 0.55 + nearest.profile.appearance.heightScale * 2
-      : 16;
-    if (nearest && best < reboundReach && ball.z < 34 && nearest.action !== 'shoot' && nearest.action !== 'dunk') {
-      events.caught = nearest;
-    }
+    if (nearest) events.caught = nearest;
   }
 
-  if (ball.x < -30 || ball.x > WORLD_WIDTH + 30 || ball.y < -24 || ball.y > WORLD_HEIGHT + 24) {
-    ball.age = 10;
+  if (ball.mode !== 'shot' && ball.z < 40 && (ball.x < -6 || ball.x > WORLD_WIDTH + 6 || ball.y < -6 || ball.y > WORLD_HEIGHT + 6)) {
+    events.out = true;
   }
   return events;
 }
 
 export function moveActor(actor: Actor, moveX: number, moveY: number, dt: number, turbo: boolean, onFire = false, movementMultiplier = 1): void {
   const stats = actor.profile.stats;
-  const slowFactor = clamp(movementMultiplier, 0.25, 1);
-  const maxSpeed = (172 + stats.speed * 17) * (onFire ? 1.1 : 1) * (turbo && actor.stamina > 2 ? 1.34 : 1) * slowFactor;
+  const slowFactor = clamp(movementMultiplier, 0, 1);
+  const carryPenalty = actor.hasBall ? 0.93 : 1;
+  const tired = actor.stamina < 20 ? 0.9 : 1;
+  const maxSpeed = (150 + stats.speed * 15) * (onFire ? 1.1 : 1) * (turbo && actor.stamina > 4 ? 1.36 : 1) * slowFactor * carryPenalty * tired;
   let dx = moveX;
   let dy = moveY;
   const magnitude = Math.hypot(dx, dy);
   if (magnitude > 1) { dx /= magnitude; dy /= magnitude; }
-  const targetVX = dx * maxSpeed;
-  const targetVY = dy * maxSpeed;
-  const acceleration = 1040 * dt * slowFactor;
-  actor.vx += Math.max(-acceleration, Math.min(acceleration, targetVX - actor.vx));
-  actor.vy += Math.max(-acceleration, Math.min(acceleration, targetVY - actor.vy));
-  if (Math.abs(dx) < 0.01) actor.vx *= Math.pow(0.84, dt * 60);
-  if (Math.abs(dy) < 0.01) actor.vy *= Math.pow(0.84, dt * 60);
-  actor.x = clamp(actor.x + actor.vx * dt, COURT_LIMIT_X_MIN, COURT_LIMIT_X_MAX);
-  actor.y = clamp(actor.y + actor.vy * dt, 34, WORLD_HEIGHT - 34);
-  actor.animTime += dt;
-  const moving = Math.hypot(actor.vx, actor.vy) > 18;
-  if (actor.z > 0) {
+  const grounded = actor.z <= 0;
+  if (grounded && actor.stunned <= 0) {
+    const targetVX = dx * maxSpeed;
+    const targetVY = dy * maxSpeed * 0.92;
+    // Quicker to change direction than to build top speed; heavier players are less twitchy.
+    const accel = (1300 - (actor.profile.appearance.bodyWidth - 1) * 600) * dt;
+    const decel = 1900 * dt;
+    const stepX = targetVX - actor.vx;
+    const stepY = targetVY - actor.vy;
+    const len = Math.hypot(stepX, stepY);
+    const reversing = actor.vx * targetVX + actor.vy * targetVY < 0 || magnitude < 0.05;
+    const limit = reversing ? decel : accel;
+    if (len > limit) {
+      actor.vx += stepX / len * limit;
+      actor.vy += stepY / len * limit;
+    } else {
+      actor.vx = targetVX;
+      actor.vy = targetVY;
+    }
+  } else if (grounded) {
+    actor.vx *= Math.pow(0.02, dt);
+    actor.vy *= Math.pow(0.02, dt);
+  }
+  actor.x = clamp(actor.x + actor.vx * dt, 10, WORLD_WIDTH - 10);
+  actor.y = clamp(actor.y + actor.vy * dt, 12, WORLD_HEIGHT - 12);
+  const speed = Math.hypot(actor.vx, actor.vy);
+  actor.animTime += dt * (speed > 20 ? clamp(speed / 220, 0.7, 1.5) : 1);
+  if (actor.hasBall) actor.dribblePhase += dt * (speed > 40 ? 9.5 : 7.2);
+  const moving = speed > 22;
+  if (actor.z > 0 || actor.vz > 0) {
     actor.z += actor.vz * dt - 0.5 * GRAVITY * dt * dt;
     actor.vz -= GRAVITY * dt;
-    if (actor.z <= 0) { actor.z = 0; actor.vz = 0; if (actor.action === 'jump' || actor.action === 'block') actor.action = 'idle'; }
+    if (actor.z <= 0) {
+      actor.z = 0; actor.vz = 0;
+      if (actor.action === 'jump' || actor.action === 'block') { actor.action = 'idle'; actor.actionTimer = 0; }
+    }
   } else if (actor.action !== 'shoot' && actor.action !== 'dunk' && actor.action !== 'pass') {
     actor.action = moving ? (actor.hasBall ? 'dribble' : 'run') : 'idle';
   }
-  if (Math.abs(actor.vx) > 3) actor.facing = actor.vx > 0 ? 1 : -1;
   actor.cooldown = Math.max(0, actor.cooldown - dt);
+  actor.stunned = Math.max(0, actor.stunned - dt);
   actor.actionTimer = Math.max(0, actor.actionTimer - dt);
-  if (actor.actionTimer === 0 && ['shoot', 'dunk', 'pass', 'block'].includes(actor.action)) actor.action = moving ? 'run' : 'idle';
-  actor.stamina = clamp(actor.stamina + (turbo && moving ? -21 : 8) * dt, 0, 100);
+  if (actor.actionTimer === 0 && !actor.shot && actor.z <= 0 && ['shoot', 'dunk', 'pass', 'block', 'jump'].includes(actor.action)) {
+    actor.action = moving ? 'run' : 'idle';
+  }
+  const drain = turbo && moving ? -24 : moving ? 3 : 10;
+  actor.stamina = clamp(actor.stamina + drain * dt, 0, 100);
 }
 
-export const COURT_LIMIT_X_MIN = 26;
-export const COURT_LIMIT_X_MAX = WORLD_WIDTH - 26;
+/** Keeps players from stacking on top of each other. */
+export function separateActors(actors: Actor[]): void {
+  for (let i = 0; i < actors.length; i += 1) {
+    for (let j = i + 1; j < actors.length; j += 1) {
+      const a = actors[i], b = actors[j];
+      if (a.z > 30 || b.z > 30) continue;
+      const dx = b.x - a.x;
+      const dy = (b.y - a.y) * 1.25;
+      const d = Math.hypot(dx, dy);
+      const min = PLAYER_RADIUS * 2 * (0.5 * (a.profile.appearance.bodyWidth + b.profile.appearance.bodyWidth)) * 0.92;
+      if (d >= min || d < 0.0001) continue;
+      const overlap = (min - d) / 2;
+      const ux = dx / d, uy = dy / d;
+      // Heavier / ball-carrying players move less.
+      // The ball handler bounces off a set defender; otherwise heavier bodies win.
+      let wa = a.profile.appearance.bodyWidth > b.profile.appearance.bodyWidth ? 0.4 : 0.6;
+      if (a.hasBall) wa = 0.68;
+      if (b.hasBall) wa = 0.32;
+      const wb = 1 - wa;
+      a.x -= ux * overlap * 2 * wa; a.y -= uy * overlap * 2 * wa / 1.25;
+      b.x += ux * overlap * 2 * wb; b.y += uy * overlap * 2 * wb / 1.25;
+    }
+  }
+}

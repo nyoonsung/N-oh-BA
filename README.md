@@ -1,6 +1,6 @@
 # N-oh-BA — Full Court Arcade
 
-A 2.5D pixel-art, 3-on-3 arcade basketball game built with Vite, vanilla TypeScript and the Canvas 2D API. No external art or sound files are required.
+A 2.5D pixel-art, 3-on-3 arcade basketball game built with Vite, vanilla TypeScript and the Canvas 2D API. No external art or sound files are required — every sprite is generated procedurally.
 
 ## Run locally
 
@@ -26,21 +26,29 @@ The production bundle is generated in the dist/ directory.
 | Input | Action |
 | --- | --- |
 | Arrow keys / WASD | Move the controlled player |
-| Shift | Turbo sprint |
-| Z | Pass on offense / attempt a steal on defense |
-| X / Space | Shoot or dunk on offense / jump and contest on defense |
-| C | Switch the controlled home-team player |
-| Touch buttons | On-screen movement pad, turbo, pass/steal, shoot/block and switch controls on touch displays |
+| Shift | Turbo sprint (uses stamina) |
+| Z | Pass (hold a direction to pick the receiver) / reach in for a steal on defense |
+| X / Space (hold → release) | Jump shot: hold to rise, release when the meter reaches the green band at the top |
+| X near the rim | Layup or dunk (dunk range depends on the player's dunk rating) |
+| X on defense | Jump to block or contest |
+| C | Switch to the teammate closest to the ball |
+| Touch buttons | On-screen pad, turbo, pass/steal, shoot/block and switch controls on touch displays |
 
 ## Match rules and systems
 
-- Three players per side, with red home kits and blue away kits.
-- Two 2-minute quarters, a 24-second shot clock, side switch at the quarter break, and buzzer-shot resolution.
-- Arc-based ball motion in X/Y/Z, rim and backboard contacts, loose-ball recovery, rebounds, possession changes and inbound restarts.
-- Alley-oop opportunities, dunk attempts, blocks, steals, assists, player box scores and an MVP calculation.
-- Three consecutive made shots activate On Fire, with a visible flame effect and an ability boost.
-- A fixed 60 Hz simulation step, pixel-sharp rendering, depth sorting, particle effects, hit-stop and camera shake.
-- Procedural 8-bit sound effects generated with the Web Audio API.
+- 3 on 3, red home kits vs. blue away kits, two 2-minute halves with a side switch and a 1-minute overtime on ties.
+- 24-second shot clock, out-of-bounds and baseline inbounds after every score.
+- Real 3D ball physics: a torus-shaped rim, a backboard you can bank off, ground bounces and rolling. Made shots fall through the net; misses rattle off the rim and turn into live rebounds.
+- Shot timing meter (perfect / green / orange / late), contest penalties from nearby and airborne defenders, two- and three-point zones that match the painted lines.
+- Jump shots release from the top of the jump, so defenders can block them; dunks are a short flight to the rim and can be rejected.
+- Alley-oops, blocks, steals, interceptions, rebounds, assists, box score and MVP.
+- Three straight scores put a team On Fire.
+- Man-to-man CPU defense with help-side rotation, spacing and cuts on offense, rebound positioning and smarter pass selection.
+- Player-to-player collision so bodies no longer stack.
+
+## Pixel art
+
+All art is generated in code — no image files. Every player is built from rounded analytic shapes (ellipses, capsules, rounded boxes) with surface normals, then lit with four hue-shifted tones per material, contact shadows, colored inner contour lines and a colored outer outline. Each player has front, back and side views (the side view mirrors for left/right) with idle, run, dribble, shoot, release, dunk, block, pass and defensive-stance frames. The view is rendered at 640×360 and scaled up crisply, with a camera that follows the play.
 
 ## Roster
 

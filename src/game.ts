@@ -1,13 +1,16 @@
-import { HOOPS, QUARTER_SECONDS, RIM_RADIUS, SHOT_CLOCK_SECONDS, WORLD_HEIGHT, WORLD_WIDTH, clamp, distance2D, type TeamId } from './constants';
-import type { PlayerProfile } from './players';
-import { goalXForTeam, getAIIntent, choosePassTarget } from './ai';
 import {
-  attachBall, createActor, createBall, moveActor, passBall, releaseOwner, shootBall, stepBall, updateHeldBall,
-  type Actor, type Ball, type BoxScore
+  BALL_RADIUS, HOOPS, QUARTER_SECONDS, RIM_RADIUS, RIM_Z, SHOT_CLOCK_SECONDS, WORLD_HEIGHT, WORLD_WIDTH,
+  clamp, distance2D, isThreePointSpot, type TeamId
+} from './constants';
+import type { PlayerProfile } from './players';
+import { choosePassTarget, estimateShotChance, getAIIntent, goalXForTeam } from './ai';
+import {
+  attachBall, createActor, createBall, launchShot, makeLooseBall, moveActor, passBall, releaseOwner,
+  separateActors, stepBall, updateHeldBall, type Actor, type Ball, type BoxScore
 } from './physics';
 import { playSfx } from './audio';
 import { localizePlayerName } from './localization';
-import { getShotMeterPosition, getShotTiming, type ShotTiming } from './shot-meter';
+import { SHOT_AUTO_RELEASE, getShotMeterPosition, getShotTiming, timingBonus, type ShotTiming } from './shot-meter';
 
 export interface GameInput {
   moveX: number;
@@ -27,6 +30,11 @@ export interface Particle {
   color: string; square: boolean;
 }
 
+export interface FloatingText {
+  x: number; y: number; z: number;
+  text: string; color: string; life: number; maxLife: number;
+}
+
 export interface PlayerResult {
   name: string;
   number: number;
@@ -43,12 +51,22 @@ export interface MatchResult {
   players: PlayerResult[];
 }
 
-const RIM_MISS_MARGIN = RIM_RADIUS + 14;
+export interface ShotMeterState {
+  actorId: string;
+  position: number;
+  distance: number;
+  skill: number;
+  result: ShotTiming | null;
+  resultTimer: number;
+}
 
 const EMPTY_INPUT: GameInput = {
   moveX: 0, moveY: 0, turbo: false, passPressed: false, shootPressed: false,
   shootHeld: false, shootReleased: false, switchPressed: false
 };
+
+const CPU_SKILL = 0.62;
+const TEAMMATE_SKILL = 0.7;
 
 export class GameEngine {
   actors: Actor[] = [];
@@ -64,31 +82,36 @@ export class GameEngine {
   private onFireTimer = 0;
   fireStreak: [number, number] = [0, 0];
   particles: Particle[] = [];
+  texts: FloatingText[] = [];
   cameraShake = 0;
   cameraZoomPulse = 0;
-  shotCharge: { actorId: string; elapsed: number; position: number } | null = null;
+  shotMeter: ShotMeterState | null = null;
   hitStop = 0;
   gameTime = 0;
   announcement = '경기 시작!';
   announcementTimer = 1.8;
   scoreFlash = 0;
-  inboundTimer = 0;
-  inboundActorId: string | null = null;
+  netSway: Record<number, number> = { [HOOPS.left.x]: 0, [HOOPS.right.x]: 0 };
+  rimShake: Record<number, number> = { [HOOPS.left.x]: 0, [HOOPS.right.x]: 0 };
   result: MatchResult | null = null;
-  private dribbleTimer = 0;
+  /** Running counters, useful for tuning and the result screen. */
+  stats = { jumper: [0, 0], three: [0, 0], layup: [0, 0], dunk: [0, 0], steals: 0, intercepts: 0, blocks: 0, rebounds: 0, outs: 0, violations: 0 };
+  /** When true the CPU also drives the user's team (attract mode / testing). */
+  demoMode = false;
+  lastScoreTeam: TeamId | null = null;
+  private deadTimer = 0;
+  private deadNext: { team: TeamId; hoopX: number | null } | null = null;
+  private inboundTimer = 0;
   private lastShotTeam: TeamId | null = null;
   private assistLinks: Record<string, { passerId: string; time: number }> = {};
   private pendingQuarterEnd = false;
-  private userRoster: PlayerProfile[] = [];
-  private opponentRoster: PlayerProfile[] = [];
-  private recentScore = 0;
+  private dribbleSoundPhase = 0;
+  private lastShotKind: 'jumper' | 'three' | 'layup' | 'dunk' = 'jumper';
 
   start(userRoster: PlayerProfile[], opponentRoster: PlayerProfile[]): void {
     if (userRoster.length !== 3 || opponentRoster.length !== 3) {
       throw new Error('A 3v3 game requires exactly three players on each team.');
     }
-    this.userRoster = [...userRoster];
-    this.opponentRoster = [...opponentRoster];
     this.actors = [];
     this.score = [0, 0];
     this.quarter = 1;
@@ -99,25 +122,25 @@ export class GameEngine {
     this.onFireTimer = 0;
     this.fireStreak = [0, 0];
     this.particles = [];
+    this.texts = [];
     this.cameraShake = 0;
     this.cameraZoomPulse = 0;
-    this.shotCharge = null;
+    this.shotMeter = null;
     this.hitStop = 0;
     this.gameTime = 0;
     this.announcement = '경기 시작!';
     this.announcementTimer = 1.8;
-    this.inboundTimer = 0;
     this.pendingQuarterEnd = false;
     this.assistLinks = {};
-    this.recentScore = 0;
+    this.result = null;
+    this.deadTimer = 0;
+    this.deadNext = null;
 
-    for (const profile of userRoster) this.actors.push(createActor(profile, 0, 320, 300));
-    for (const profile of opponentRoster) this.actors.push(createActor(profile, 1, 830, 300));
+    userRoster.forEach((profile, i) => this.actors.push(createActor(profile, 0, i, 320, 300)));
+    opponentRoster.forEach((profile, i) => this.actors.push(createActor(profile, 1, i, 830, 300)));
     this.controlledId = this.actors[0].id;
-    this.setFormation(0);
-    const starter = this.actors.find((actor) => actor.team === 0)!;
-    this.ball = createBall(starter);
-    this.possession = 0;
+    this.ball = createBall(this.actors[0]);
+    this.startInbound(0, null, true);
   }
 
   get controlledActor(): Actor | undefined {
@@ -128,6 +151,10 @@ export class GameEngine {
     return [this.actors.filter((actor) => actor.team === 0), this.actors.filter((actor) => actor.team === 1)];
   }
 
+  hoopFor(team: TeamId): typeof HOOPS.left | typeof HOOPS.right {
+    return goalXForTeam(team, this.quarter) < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
+  }
+
   update(delta: number, input: GameInput = EMPTY_INPUT): void {
     if (this.state !== 'playing' || !this.ball) return;
     const dt = Math.min(delta, 0.05);
@@ -136,12 +163,20 @@ export class GameEngine {
     this.scoreFlash = Math.max(0, this.scoreFlash - dt);
     this.cameraShake = Math.max(0, this.cameraShake - dt);
     this.cameraZoomPulse = Math.max(0, this.cameraZoomPulse - dt * 0.7);
+    for (const key of Object.keys(this.netSway)) {
+      const k = Number(key);
+      this.netSway[k] = Math.max(0, this.netSway[k] - dt * 1.6);
+      this.rimShake[k] = Math.max(0, this.rimShake[k] - dt * 3);
+    }
+    if (this.shotMeter && this.shotMeter.result) {
+      this.shotMeter.resultTimer -= dt;
+      if (this.shotMeter.resultTimer <= 0) this.shotMeter = null;
+    }
     if (this.onFireTeam !== null) {
       this.onFireTimer = Math.max(0, this.onFireTimer - dt);
       if (this.onFireTimer === 0) {
-        const expiredTeam = this.onFireTeam;
+        this.fireStreak[this.onFireTeam] = 0;
         this.onFireTeam = null;
-        if (expiredTeam !== null) this.fireStreak[expiredTeam] = 0;
       }
     }
     this.updateParticles(dt);
@@ -151,480 +186,763 @@ export class GameEngine {
       return;
     }
 
-    if (this.inboundTimer > 0) {
-      this.inboundTimer = Math.max(0, this.inboundTimer - dt);
-      if (this.inboundTimer === 0 && this.inboundActorId) {
-        const inbounder = this.actors.find((actor) => actor.id === this.inboundActorId);
-        if (inbounder && this.ball) {
-          inbounder.x = goalXForTeam(this.possession, this.quarter) > WORLD_WIDTH / 2 ? 145 : WORLD_WIDTH - 145;
-          inbounder.y = 300;
-          attachBall(this.ball, inbounder);
-          this.announcement = '플레이 볼!';
-          this.announcementTimer = 0.85;
-        }
-        this.inboundActorId = null;
-      }
-    }
+    const ball = this.ball;
+    const live = ball.mode === 'held' || ball.mode === 'pass' || ball.mode === 'shot' || ball.mode === 'loose';
 
-    if (!this.pendingQuarterEnd) {
+    // ---------------- clocks ----------------
+    if (live && !this.pendingQuarterEnd) {
       this.timeLeft = Math.max(0, this.timeLeft - dt);
       if (this.timeLeft <= 0) {
         this.pendingQuarterEnd = true;
         playSfx('buzzer', 0.9);
-        this.announcement = '버저!';
-        this.announcementTimer = 1.5;
-        if (this.ball.mode !== 'shot') this.finishQuarter();
+        this.announce('버저!', 1.3);
+        if (ball.mode !== 'shot' && !this.anyShotInProgress()) this.finishQuarter();
+      }
+      if (ball.mode !== 'shot' && !this.pendingQuarterEnd) {
+        this.shotClock = Math.max(0, this.shotClock - dt);
+        if (this.shotClock <= 0 && !this.anyShotInProgress()) {
+          this.announce('공격 제한 시간 위반!', 1.2);
+          this.stats.violations += 1;
+          playSfx('buzzer', 0.5);
+          this.killBall((1 - this.possession) as TeamId, null, 0.7);
+        }
       }
     }
+    if (this.state !== 'playing') return;
 
-    if (this.ball.mode !== 'inbound' && !this.pendingQuarterEnd) {
-      this.shotClock = Math.max(0, this.shotClock - dt);
-      if (this.shotClock <= 0) {
-        this.announcement = '공격 제한 시간 위반!';
-        this.announcementTimer = 1.15;
-        this.startInbound((1 - this.possession) as TeamId);
+    // ---------------- user input ----------------
+    const me = this.demoMode ? undefined : this.controlledActor;
+    if (input.switchPressed && !this.demoMode) this.switchControlledPlayer();
+    if (me && this.inboundTimer <= 0 && this.deadTimer <= 0) {
+      if (input.passPressed) this.handlePassOrSteal(me, input.moveX, input.moveY);
+      if (input.shootPressed) {
+        if (me.hasBall && ball.mode === 'held' && !me.shot && me.z <= 0 && me.cooldown <= 0) this.beginShot(me, true);
+        else if (!me.hasBall) this.jumpToBlock(me);
       }
+      if (me.shot && me.shot.manual && input.shootReleased && me.shot.kind === 'jumper') this.releaseShot(me);
     }
 
-    if (input.switchPressed) {
-      this.shotCharge = null;
-      this.switchControlledPlayer();
-    }
-    if (input.passPressed && this.shotCharge) this.shotCharge = null;
-
-    if (!this.shotCharge && input.shootPressed) {
-      const shooter = this.controlledActor;
-      if (shooter?.hasBall && this.ball.mode === 'held' && shooter.cooldown <= 0) {
-        this.shotCharge = { actorId: shooter.id, elapsed: 0, position: 0 };
-        this.announcement = '슛 게이지를 맞춰라! X를 놓으면 슛!';
-        this.announcementTimer = 0.9;
-      } else {
-        this.handleShootOrBlock(shooter);
-      }
-    }
-
-    if (this.shotCharge) {
-      const shooter = this.actors.find((actor) => actor.id === this.shotCharge!.actorId);
-      if (!shooter?.hasBall || this.ball.mode !== 'held' || this.inboundTimer > 0 || this.pendingQuarterEnd) {
-        this.shotCharge = null;
-      } else if (input.shootReleased) {
-        const hoop = goalXForTeam(shooter.team, this.quarter) < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
-        const distance = distance2D(shooter.x, shooter.y, hoop.x, hoop.y);
-        const timing = getShotTiming(distance, this.shotCharge.position);
-        this.shotCharge = null;
-        this.handleShootOrBlock(shooter, timing);
-      } else if (input.shootHeld) {
-        this.shotCharge.elapsed += dt;
-        this.shotCharge.position = getShotMeterPosition(this.shotCharge.elapsed);
-      }
-    }
-
-    const owner = this.ball.ownerId ? this.actors.find((actor) => actor.id === this.ball!.ownerId) : null;
+    // ---------------- movement & AI ----------------
+    const aiContextFor = (team: TeamId) => ({
+      actors: this.actors, ball, quarter: this.quarter, shotClock: this.shotClock,
+      onFire: this.onFireTeam === team, skill: team === 1 ? CPU_SKILL : TEAMMATE_SKILL
+    });
     for (const actor of this.actors) {
+      actor.aiTimer = Math.max(0, actor.aiTimer - dt);
       let moveX = 0;
       let moveY = 0;
       let turbo = false;
-      const userControlled = actor.id === this.controlledId;
-      if (userControlled) {
-        moveX = input.moveX;
-        moveY = input.moveY;
-        turbo = input.turbo;
+      const frozen = (ball.mode === 'inbound' && actor.hasBall) || actor.shot !== null;
+      if (actor.id === this.controlledId && !this.demoMode) {
+        moveX = input.moveX; moveY = input.moveY; turbo = input.turbo;
       } else {
-        const intent = getAIIntent(actor, this.actors, this.ball, this.controlledId, this.quarter, this.shotClock, this.onFireTeam === actor.team);
-        moveX = intent.moveX;
-        moveY = intent.moveY;
-        turbo = intent.turbo;
-        if (intent.action !== 'none' && actor.cooldown <= 0 && this.inboundTimer <= 0 && !this.pendingQuarterEnd) {
+        const intent = getAIIntent(actor, aiContextFor(actor.team), this.gameTime);
+        moveX = intent.moveX; moveY = intent.moveY; turbo = intent.turbo;
+        if (intent.action !== 'none' && actor.cooldown <= 0 && this.inboundTimer <= 0 && this.deadTimer <= 0 && !this.pendingQuarterEnd) {
           this.executeAIAction(actor, intent.action);
-          actor.cooldown = intent.action === 'shoot' ? 1.2 : 0.85;
         }
       }
-      const shotMovement = this.shotCharge?.actorId === actor.id ? 0.42 : 1;
-      moveActor(actor, moveX, moveY, dt, turbo && shotMovement === 1, this.onFireTeam === actor.team, shotMovement);
-      if (actor.z === 0 && Math.hypot(actor.vx, actor.vy) < 9 && !actor.hasBall && actor.action === 'run') actor.action = 'idle';
+      if (frozen) { moveX = 0; moveY = 0; turbo = false; }
+      if (actor.shot?.kind === 'dunk') this.driveDunk(actor, dt);
+      else moveActor(actor, moveX, moveY, dt, turbo, this.onFireTeam === actor.team);
     }
+    separateActors(this.actors);
+    for (const actor of this.actors) this.updateView(actor, dt);
 
-    if (this.ball.mode === 'held' && owner) {
-      updateHeldBall(this.ball, owner);
-      if (owner.hasBall && Math.hypot(owner.vx, owner.vy) > 40) {
-        this.dribbleTimer -= dt;
-        if (this.dribbleTimer <= 0) {
-          playSfx('dribble', 0.56 + owner.profile.stats.speed * 0.035);
-          this.dribbleTimer = 0.43;
+    // ---------------- shots in progress ----------------
+    for (const actor of this.actors) {
+      if (!actor.shot) continue;
+      actor.shot.elapsed += dt;
+      if (actor.shot.kind === 'jumper' && actor.shot.manual && this.shotMeter?.actorId === actor.id && !this.shotMeter.result) {
+        this.shotMeter.position = getShotMeterPosition(actor.shot.elapsed);
+        if (actor.shot.elapsed >= SHOT_AUTO_RELEASE) this.releaseShot(actor);
+      } else if (actor.shot.kind !== 'dunk' && actor.shot.elapsed >= actor.shot.releaseAt) {
+        this.releaseShot(actor);
+      }
+    }
+    this.checkBlocks();
+
+    // ---------------- ball ----------------
+    const owner = ball.ownerId ? this.actors.find((actor) => actor.id === ball.ownerId) : undefined;
+    if ((ball.mode === 'held' || ball.mode === 'inbound') && owner) {
+      updateHeldBall(ball, owner);
+      if (!owner.shot && ball.mode === 'held') {
+        const phase = Math.floor(owner.dribblePhase / Math.PI);
+        if (phase !== this.dribbleSoundPhase) {
+          this.dribbleSoundPhase = phase;
+          playSfx('dribble', 0.45 + owner.profile.stats.speed * 0.03);
         }
       }
     }
+    if (ball.mode === 'inbound' && owner) {
+      this.inboundTimer = Math.max(0, this.inboundTimer - dt);
+      if (this.inboundTimer === 0) this.throwInbound(owner);
+    }
 
-    if (this.inboundTimer <= 0 && !this.pendingQuarterEnd && input.passPressed) this.handlePassOrSteal(this.controlledActor);
-
-    if (this.ball.mode !== 'held' && this.ball.mode !== 'inbound') {
-      const previousMode = this.ball.mode;
-      const events = stepBall(this.ball, this.actors, dt);
-      if (events.scored) {
+    if (ball.mode === 'pass' || ball.mode === 'shot' || ball.mode === 'loose' || ball.mode === 'dead') {
+      const previousMode = ball.mode;
+      const events = stepBall(ball, this.actors, dt);
+      if (events.rim) {
+        playSfx('rim', 0.72);
+        this.emit(ball.x, ball.y, ball.z, '#ffd18a', 5, 120);
+        const hoop = ball.x < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
+        this.rimShake[hoop.x] = 1;
+      }
+      if (events.board) {
+        playSfx('board', 0.75);
+        this.emit(ball.x, ball.y, ball.z, '#e9fbff', 4, 90);
+      }
+      if (events.ground && previousMode !== 'dead' && Math.abs(ball.vz) > 120) playSfx('dribble', 0.5);
+      if (events.scored && previousMode !== 'dead') {
         this.handleScore();
-      } else {
-        if (events.rim) {
-          playSfx('rim', 0.72);
-          this.emit(this.ball.x, this.ball.y, this.ball.z, '#ffd18a', 5, 135);
-        }
-        if (events.board) {
-          playSfx('board', 0.75);
-          this.emit(this.ball.x, this.ball.y, this.ball.z, '#fff0bc', 5, 110);
-        }
-        if (events.ground && previousMode === 'loose') {
-          this.emit(this.ball.x, this.ball.y, 7, '#d9b17a', 3, 65);
-        }
+      } else if (previousMode !== 'dead') {
         if (events.caught) this.handleCatch(events.caught, previousMode);
-        if (this.ball.age >= 10 || this.ball.x < -28 || this.ball.x > WORLD_WIDTH + 28 || this.ball.y < -25 || this.ball.y > WORLD_HEIGHT + 25) {
-          this.startInbound((1 - this.ball.lastTouchTeam) as TeamId);
+        else if (events.out) {
+          this.announce('아웃 오브 바운드', 0.9);
+          this.stats.outs += 1;
+          this.killBall((1 - ball.lastTouchTeam) as TeamId, null, 0.6);
         }
       }
     }
 
-    if (this.pendingQuarterEnd && this.ball.mode !== 'shot' && this.inboundTimer <= 0) this.finishQuarter();
+    if (this.deadTimer > 0) {
+      this.deadTimer = Math.max(0, this.deadTimer - dt);
+      if (this.deadTimer === 0 && this.deadNext) {
+        const next = this.deadNext;
+        this.deadNext = null;
+        if (this.pendingQuarterEnd) this.finishQuarter();
+        else this.startInbound(next.team, next.hoopX, false);
+      }
+    }
 
-    if (this.onFireTeam !== null && this.gameTime % 0.09 < dt) {
+    if (this.pendingQuarterEnd && this.deadTimer <= 0 && ball.mode !== 'shot' && !this.anyShotInProgress()) {
+      if (ball.mode !== 'dead') this.finishQuarter();
+    }
+
+    if (this.onFireTeam !== null && Math.floor(this.gameTime / 0.08) !== Math.floor((this.gameTime - dt) / 0.08)) {
       const carrier = this.actors.find((actor) => actor.hasBall && actor.team === this.onFireTeam);
       if (carrier) {
-        for (let i = 0; i < 2; i += 1) this.emit(carrier.x + (Math.random() - 0.5) * 22, carrier.y, 3 + Math.random() * 22, i ? '#ffb437' : '#ff6d45', 0.62, 120);
+        for (let i = 0; i < 2; i += 1) this.emit(ball.x + (Math.random() - 0.5) * 10, ball.y, ball.z + Math.random() * 8, i ? '#ffb437' : '#ff6d45', 0.4, 60);
       }
     }
   }
 
-  private setFormation(offenseTeam: TeamId): void {
-    const offenseRight = goalXForTeam(offenseTeam, this.quarter) > WORLD_WIDTH / 2;
-    const offenseX = offenseRight ? 340 : 860;
-    const defenseX = offenseRight ? 790 : 410;
-    const ySlots = [300, 205, 395];
-    for (const actor of this.actors) {
-      const teamIndex = this.actors.filter((candidate) => candidate.team === actor.team).findIndex((candidate) => candidate.id === actor.id);
-      const isOffense = actor.team === offenseTeam;
-      actor.x = isOffense ? offenseX - (offenseRight ? -1 : 1) * (teamIndex * 62) : defenseX + (offenseRight ? -1 : 1) * (teamIndex * 62);
-      actor.y = ySlots[teamIndex];
-      actor.z = 0; actor.vx = 0; actor.vy = 0; actor.vz = 0;
-      actor.stamina = 100; actor.hasBall = false;
-      actor.action = 'idle'; actor.actionTimer = 0; actor.cooldown = 0;
+  // ===================================================================
+  // helpers
+
+  private announce(text: string, time: number): void {
+    this.announcement = text;
+    this.announcementTimer = time;
+  }
+
+  private anyShotInProgress(): boolean {
+    return this.actors.some((actor) => actor.shot !== null);
+  }
+
+  private popText(actor: Actor | { x: number; y: number }, text: string, color: string, z = 95): void {
+    this.texts.push({ x: actor.x, y: actor.y, z, text, color, life: 1.1, maxLife: 1.1 });
+  }
+
+  private updateView(actor: Actor, dt: number): void {
+    const speed = Math.hypot(actor.vx, actor.vy);
+    let desired = actor.view;
+    let facing = actor.facing;
+    const ball = this.ball!;
+    if (actor.shot || actor.action === 'shoot' || actor.action === 'dunk') {
+      const hoop = this.hoopFor(actor.team);
+      desired = 'side';
+      facing = hoop.x > actor.x ? 1 : -1;
+      actor.viewHold = 1;
+    } else if (speed > 45) {
+      if (Math.abs(actor.vy) > Math.abs(actor.vx) * 1.3) desired = actor.vy > 0 ? 'front' : 'back';
+      else { desired = 'side'; facing = actor.vx > 0 ? 1 : -1; }
+    } else {
+      const carrier = this.actors.find((a) => a.hasBall);
+      const onDefense = carrier ? carrier.team !== actor.team : false;
+      if (onDefense && carrier) {
+        desired = Math.abs(carrier.x - actor.x) < 30 ? (carrier.y > actor.y ? 'front' : 'back') : 'side';
+        if (desired === 'side') facing = carrier.x > actor.x ? 1 : -1;
+      } else if (actor.hasBall || ball.mode === 'held') {
+        desired = 'side';
+        facing = this.hoopFor(actor.team).x > actor.x ? 1 : -1;
+      } else {
+        desired = 'side';
+        facing = ball.x > actor.x ? 1 : -1;
+      }
+    }
+    if (desired !== actor.view || facing !== actor.facing) {
+      actor.viewHold += dt;
+      if (actor.viewHold > 0.09 || actor.shot) {
+        actor.view = desired;
+        actor.facing = facing;
+        actor.viewHold = 0;
+      }
+    } else {
+      actor.viewHold = 0;
     }
   }
 
   private switchControlledPlayer(): void {
     const team = this.actors.filter((actor) => actor.team === 0);
-    const current = team.findIndex((actor) => actor.id === this.controlledId);
-    const next = team[(current + 1) % team.length];
+    const me = this.controlledActor;
+    if (me?.hasBall || me?.shot) return;
+    const ball = this.ball!;
+    const carrier = this.actors.find((a) => a.hasBall);
+    let next: Actor | undefined;
+    if (!carrier || carrier.team === 1) {
+      // On defense: grab the teammate closest to the ball.
+      next = team.filter((a) => a.id !== this.controlledId)
+        .sort((a, b) => distance2D(a.x, a.y, ball.x, ball.y) - distance2D(b.x, b.y, ball.x, ball.y))[0];
+    } else {
+      const current = team.findIndex((actor) => actor.id === this.controlledId);
+      next = team[(current + 1) % team.length];
+    }
     if (next) {
       this.controlledId = next.id;
-      this.announcement = '조작 선수: ' + localizePlayerName(next.profile.name);
-      this.announcementTimer = 0.55;
+      this.announce('조작: ' + localizePlayerName(next.profile.name), 0.5);
     }
   }
 
-  private handlePassOrSteal(actor?: Actor): void {
-    if (!actor || !this.ball || actor.cooldown > 0) return;
-    if (actor.hasBall) {
-      const teammates = this.actors.filter((candidate) => candidate.team === actor.team);
-      const opponents = this.actors.filter((candidate) => candidate.team !== actor.team);
-      const goalX = goalXForTeam(actor.team, this.quarter);
-      const target = choosePassTarget(actor, teammates, opponents, goalX);
-      if (!target) return;
-      const nearRim = Math.abs(goalX - target.x) < 240 && target.profile.stats.dunk >= 6;
-      const alley = nearRim && Math.hypot(target.vx, target.vy) > 25;
-      passBall(this.ball, actor, target, alley);
-      this.ball.lastTouchTeam = actor.team;
-      actor.cooldown = 0.55;
-      playSfx('pass', 0.9);
-      return;
-    }
-    const carrier = this.actors.find((candidate) => candidate.hasBall && candidate.team !== actor.team);
-    if (!carrier || distance2D(actor.x, actor.y, carrier.x, carrier.y) > 62) return;
-    const defenseRating = Math.min(10, actor.profile.stats.defense + (this.onFireTeam === actor.team ? 2 : 0));
-    const chance = 0.17 + defenseRating * 0.038 - carrier.profile.stats.speed * 0.006;
-    actor.cooldown = 0.72;
-    if (Math.random() < chance) {
-      releaseOwner(this.ball, this.actors);
-      attachBall(this.ball, actor);
-      this.ball.lastTouchTeam = actor.team;
-      this.possession = actor.team;
-      this.shotClock = SHOT_CLOCK_SECONDS;
-      this.fireStreak[carrier.team] = 0;
-      if (this.onFireTeam === carrier.team) {
-        this.onFireTeam = null;
-        this.onFireTimer = 0;
-      }
-      if (actor.team === 0) this.controlledId = actor.id;
-      actor.box.steals += 1;
-      this.announcement = '공을 빼앗았다!';
-      this.announcementTimer = 0.85;
-      playSfx('steal', 1.1);
-      this.emit(carrier.x, carrier.y, 35, '#ffe36e', 8, 180);
+  // ===================================================================
+  // shooting
+
+  beginShot(actor: Actor, manual: boolean): void {
+    const ball = this.ball;
+    if (!ball || !actor.hasBall || actor.shot) return;
+    const hoop = this.hoopFor(actor.team);
+    const dist = distance2D(actor.x, actor.y, hoop.x, hoop.y);
+    const fire = this.onFireTeam === actor.team ? 2 : 0;
+    const dunkRating = Math.min(10, actor.profile.stats.dunk + fire);
+    const opponents = this.actors.filter((a) => a.team !== actor.team);
+    const est = estimateShotChance(actor, opponents, hoop.x, fire > 0);
+    const dunkRange = 38 + dunkRating * 6.5;
+    const onFrontSide = (actor.x - hoop.x) * hoop.facing > -6;
+    let kind: 'jumper' | 'layup' | 'dunk' = 'jumper';
+    if (onFrontSide && dist < dunkRange && dunkRating >= 5 && actor.stamina > 6) kind = 'dunk';
+    else if (dist < 100) kind = 'layup';
+    const value: 2 | 3 = kind === 'jumper' && isThreePointSpot(actor.x, actor.y, hoop.x) ? 3 : 2;
+    let chanceBase = est.chance;
+    const nearestFoe = opponents.reduce((m, o) => Math.min(m, distance2D(actor.x, actor.y, o.x, o.y) + Math.max(0, (o.x - hoop.x) * hoop.facing - (actor.x - hoop.x) * hoop.facing) * 0), 999);
+    if (kind === 'dunk') chanceBase = clamp(0.88 + dunkRating * 0.01 - Math.max(0, 45 - nearestFoe) * 0.0035, 0.7, 0.97);
+    if (kind === 'layup') chanceBase = clamp(est.chance + 0.06, 0.3, 0.9);
+    chanceBase += (actor.stamina - 60) * 0.0012 + (fire ? 0.08 : 0);
+
+    actor.shot = {
+      kind, elapsed: 0, manual: manual && kind === 'jumper',
+      releaseAt: kind === 'layup' ? 0.26 : kind === 'jumper' ? 0.36 + Math.random() * 0.08 : 0,
+      chanceBase, value, hoopX: hoop.x,
+      startX: actor.x, startY: actor.y,
+      targetX: hoop.x + hoop.facing * 15,
+      targetY: 300 + clamp(actor.y - 300, -18, 18)
+    };
+    actor.action = kind === 'dunk' ? 'dunk' : 'shoot';
+    actor.actionTimer = 0;
+    actor.cooldown = 0.6;
+    actor.stamina = Math.max(0, actor.stamina - (kind === 'dunk' ? 10 : 4));
+    if (kind === 'jumper') {
+      actor.vx *= 0.15; actor.vy *= 0.15;
+      actor.vz = 330 + actor.profile.appearance.heightScale * 20;
+      actor.z = 0.01;
+    } else if (kind === 'layup') {
+      const towardX = hoop.x + hoop.facing * 18 - actor.x;
+      const towardY = 300 - actor.y;
+      const l = Math.max(1, Math.hypot(towardX, towardY));
+      actor.vx = towardX / l * 170; actor.vy = towardY / l * 120;
+      actor.vz = 360;
+      actor.z = 0.01;
     } else {
-      actor.action = 'block';
-      actor.actionTimer = 0.2;
-      actor.vz = 230;
-      actor.z = 1;
+      const travel = clamp(dist / 430, 0.34, 0.62);
+      actor.shot.releaseAt = travel;
+      actor.vz = (58 + 0.5 * 980 * travel * travel) / travel;
+      actor.z = 0.01;
+      this.cameraZoomPulse = Math.max(this.cameraZoomPulse, 0.06);
+      if (actor.team === 0) this.announce('덩크 시도!', 0.6);
     }
-  }
-
-  private handleShootOrBlock(actor?: Actor, timing: ShotTiming = 'orange'): void {
-    if (!actor || !this.ball || actor.cooldown > 0) return;
-    if (!actor.hasBall && this.ball.mode === 'shot' && this.ball.shotTeam !== actor.team) {
-      const ballDistance = distance2D(actor.x, actor.y, this.ball.x, this.ball.y);
-      if (ballDistance < 138) {
-        actor.z = 1; actor.vz = 430; actor.action = 'block'; actor.actionTimer = 0.38;
-        actor.cooldown = 0.62;
-        if (ballDistance < 78 && Math.random() < 0.27 + Math.min(10, actor.profile.stats.defense + (this.onFireTeam === actor.team ? 2 : 0)) * 0.045) this.blockShot(actor);
-        return;
-      }
-    }
-    if (actor.hasBall) {
-      const hoop = goalXForTeam(actor.team, this.quarter) < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
-      const basketDistance = distance2D(actor.x, actor.y, hoop.x, hoop.y);
-      const fireBonus = this.onFireTeam === actor.team ? 2 : 0;
-      const dunkRating = Math.min(10, actor.profile.stats.dunk + fireBonus);
-      const dunk = basketDistance < 96 + dunkRating * 5 && dunkRating >= 6;
-      const defenders = this.actors.filter((candidate) => candidate.team !== actor.team);
-      const contest = defenders.reduce((nearest, defender) => Math.min(nearest, distance2D(actor.x, actor.y, defender.x, defender.y)), 999);
-      const threeRating = Math.min(10, actor.profile.stats.threePoint + fireBonus);
-      const isThree = basketDistance > 390;
-      let chance = dunk
-        ? 0.73 + dunkRating * 0.025
-        : 0.24 + threeRating * 0.045 - Math.max(0, basketDistance - 250) * 0.00055;
-      chance += (actor.stamina - 65) * 0.001;
-      if (contest < 90) chance -= (90 - contest) * (dunk ? 0.0016 : 0.0027);
-      if (this.onFireTeam === actor.team) chance += 0.10;
-      chance += timing === 'green' ? 0.18 : timing === 'orange' ? -0.045 : -0.25;
-      chance = clamp(chance, 0.05, dunk ? 0.97 : 0.88);
-      const madeAim = Math.random() < chance;
-      const previousPossession = this.possession;
-      const backboardMiss = !madeAim && Math.random() < 0.28;
-      const shotTarget = madeAim ? hoop : backboardMiss ? {
-        ...hoop,
-        x: hoop.x - hoop.facing * (RIM_MISS_MARGIN + 34 + Math.random() * 25),
-        y: hoop.y + (Math.random() - 0.5) * 38
-      } : {
-        ...hoop,
-        y: hoop.y + (Math.random() < 0.5 ? -1 : 1) * (RIM_MISS_MARGIN + Math.random() * 38),
-        x: hoop.x + (Math.random() - 0.5) * 22
+    if (manual && kind === 'jumper') {
+      this.shotMeter = {
+        actorId: actor.id, position: 0, distance: dist,
+        skill: value === 3 ? actor.profile.stats.threePoint : Math.round((actor.profile.stats.threePoint + actor.profile.stats.dunk) / 2 + 1),
+        result: null, resultTimer: 0
       };
-      shootBall(this.ball, actor, shotTarget, dunk, null, isThree ? 3 : 2);
-      if (!madeAim) this.ball.vx += (Math.random() - 0.5) * 12;
-      if (this.ball.shotValue === 3 && isThree) this.ball.shotValue = 3;
-      this.lastShotTeam = actor.team;
-      actor.cooldown = dunk ? 1.0 : 0.82;
-      actor.action = dunk ? 'dunk' : 'shoot';
-      actor.actionTimer = dunk ? 0.65 : 0.46;
-      actor.z = 1;
-      actor.vz = dunk ? 390 + dunkRating * 12 : 210;
-      actor.stamina = Math.max(0, actor.stamina - (dunk ? 12 : 5));
-      if (dunk) {
-        this.cameraShake = 0.18;
-        this.cameraZoomPulse = Math.max(this.cameraZoomPulse, 0.12);
-        this.hitStop = 0.035;
-      }
-      if (previousPossession !== actor.team) this.possession = actor.team;
-      return;
     }
+    playSfx('pass', 0.35);
+  }
 
-    const shooter = this.actors.find((candidate) => candidate.hasBall && candidate.team !== actor.team);
-    if (!shooter) {
-      actor.z = 1; actor.vz = 360; actor.action = 'block'; actor.actionTimer = 0.35;
-      actor.cooldown = 0.48;
-      return;
-    }
-    const distance = distance2D(actor.x, actor.y, shooter.x, shooter.y);
-    if (distance < 115) {
-      actor.z = 1; actor.vz = 390; actor.action = 'block'; actor.actionTimer = 0.35;
-      actor.cooldown = 0.65;
-      if (this.ball.mode === 'shot' && distance2D(actor.x, actor.y, this.ball.x, this.ball.y) < 90 && Math.random() < 0.52 + (this.onFireTeam === actor.team ? 0.08 : 0)) this.blockShot(actor);
+  private driveDunk(actor: Actor, dt: number): void {
+    const plan = actor.shot!;
+    const t = clamp(plan.elapsed / Math.max(0.01, plan.releaseAt), 0, 1);
+    const ease = 1 - (1 - t) * (1 - t);
+    actor.x = plan.startX + (plan.targetX - plan.startX) * ease;
+    actor.y = plan.startY + (plan.targetY - plan.startY) * ease;
+    actor.vx = (plan.targetX - plan.startX) / plan.releaseAt;
+    actor.vy = 0;
+    actor.z += actor.vz * dt - 0.5 * 980 * dt * dt;
+    actor.vz -= 980 * dt;
+    actor.animTime += dt;
+    if (plan.elapsed >= plan.releaseAt) this.finishDunk(actor);
+  }
+
+  private finishDunk(actor: Actor): void {
+    const ball = this.ball!;
+    const plan = actor.shot!;
+    actor.shot = null;
+    actor.action = 'dunk';
+    actor.actionTimer = 0.35;
+    actor.vz = 60;
+    actor.z = Math.max(actor.z, 30);
+    const hoop = plan.hoopX < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
+    const made = Math.random() < clamp(plan.chanceBase, 0.05, 0.97);
+    releaseOwner(ball, this.actors);
+    ball.shooterId = actor.id;
+    ball.shotTeam = actor.team;
+    ball.shotValue = 2;
+    ball.isDunk = true;
+    ball.lastTouchTeam = actor.team;
+    ball.age = 0;
+    ball.rimHits = 0;
+    ball.scoredHoop = null;
+    this.lastShotTeam = actor.team;
+    this.stats.dunk[0] += 1;
+    this.lastShotKind = 'dunk';
+    if (made) {
+      ball.mode = 'shot';
+      ball.x = hoop.x + (Math.random() - 0.5) * 3;
+      ball.y = hoop.y + (Math.random() - 0.5) * 3;
+      ball.z = RIM_Z + BALL_RADIUS + 4;
+      ball.vx = 0; ball.vy = 0; ball.vz = -420;
+      this.cameraShake = 0.22;
+      this.hitStop = 0.07;
+      this.rimShake[hoop.x] = 1.4;
+      playSfx('dunk', 1);
+    } else {
+      // Rattled out: slam the front rim and bounce away.
+      ball.mode = 'loose';
+      ball.x = hoop.x + hoop.facing * (RIM_RADIUS + 2);
+      ball.y = hoop.y;
+      ball.z = RIM_Z + 6;
+      ball.vx = hoop.facing * (140 + Math.random() * 90);
+      ball.vy = (Math.random() - 0.5) * 220;
+      ball.vz = 260;
+      this.rimShake[hoop.x] = 1.6;
+      this.cameraShake = 0.14;
+      playSfx('rim', 1);
+      this.announce('덩크 실패!', 0.8);
     }
   }
 
-  private executeAIAction(actor: Actor, action: 'shoot' | 'pass' | 'steal' | 'block'): void {
-    if (action === 'shoot' && actor.hasBall) {
-      this.handleShootOrBlock(actor);
-      return;
+  releaseShot(actor: Actor): void {
+    const ball = this.ball!;
+    const plan = actor.shot;
+    if (!plan || !actor.hasBall) { actor.shot = null; return; }
+    actor.shot = null;
+    const hoop = plan.hoopX < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
+    let timing: ShotTiming;
+    if (plan.manual && this.shotMeter?.actorId === actor.id) {
+      timing = getShotTiming(this.shotMeter.distance, getShotMeterPosition(plan.elapsed), this.shotMeter.skill);
+      this.shotMeter.result = timing;
+      this.shotMeter.resultTimer = 0.7;
+      this.shotMeter.position = getShotMeterPosition(plan.elapsed);
+    } else if (plan.kind === 'layup') {
+      timing = 'green';
+    } else {
+      const skill = actor.team === 1 ? CPU_SKILL : TEAMMATE_SKILL;
+      const r = Math.random();
+      timing = r < 0.04 ? 'perfect' : r < 0.3 + skill * 0.15 ? 'green' : r < 0.88 ? 'orange' : 'gray';
     }
-    if (action === 'pass' && actor.hasBall) {
-      const teammates = this.actors.filter((candidate) => candidate.team === actor.team);
-      const opponents = this.actors.filter((candidate) => candidate.team !== actor.team);
-      const target = choosePassTarget(actor, teammates, opponents, goalXForTeam(actor.team, this.quarter));
-      if (target && this.ball) {
-        const hoopX = goalXForTeam(actor.team, this.quarter);
-        const alley = Math.abs(hoopX - target.x) < 220 && target.profile.stats.dunk > 7 && Math.hypot(target.vx, target.vy) > 45;
-        passBall(this.ball, actor, target, alley);
-        playSfx('pass', 0.65);
+    let chance = plan.chanceBase + (plan.kind === 'layup' ? 0 : timingBonus(timing));
+    // Late contest: a defender in the air right in front lowers the odds.
+    for (const foe of this.actors) {
+      if (foe.team === actor.team) continue;
+      const d = distance2D(foe.x, foe.y, actor.x, actor.y);
+      if (d < 70 && foe.z > 8) chance -= (70 - d) * 0.004;
+    }
+    if (timing === 'perfect' && plan.manual) chance = Math.max(chance, 0.86);
+    chance = clamp(chance, 0.03, 0.97);
+    const made = Math.random() < chance;
+    // Aim: makes go through the middle, misses clip the rim.
+    const dirX = hoop.x - actor.x, dirY = hoop.y - actor.y;
+    const dl = Math.max(1, Math.hypot(dirX, dirY));
+    let aimX = hoop.x, aimY = hoop.y;
+    if (made) {
+      const err = Math.random() * 2.5;
+      const a = Math.random() * Math.PI * 2;
+      aimX += Math.cos(a) * err; aimY += Math.sin(a) * err;
+    } else {
+      const err = 9 + Math.random() * 7 + (timing === 'gray' ? 6 : 0);
+      const along = (Math.random() < 0.55 ? 1 : -1) * (0.55 + Math.random() * 0.45);
+      const lateral = (Math.random() - 0.5) * 1.2;
+      aimX += (dirX / dl * along - dirY / dl * lateral) * err;
+      aimY += (dirY / dl * along + dirX / dl * lateral) * err;
+    }
+    launchShot(ball, actor, aimX, aimY, RIM_Z, plan.value, plan.kind === 'layup');
+    const bucket = plan.kind === 'layup' ? this.stats.layup : plan.value === 3 ? this.stats.three : this.stats.jumper;
+    bucket[0] += 1;
+    this.lastShotKind = plan.kind === 'layup' ? 'layup' : plan.value === 3 ? 'three' : 'jumper';
+    ball.passerId = null;
+    this.lastShotTeam = actor.team;
+    actor.action = 'shoot';
+    actor.actionTimer = 0.32;
+    actor.cooldown = 0.5;
+    if (actor.team === 0 && plan.manual) {
+      const label = timing === 'perfect' ? '퍼펙트!' : timing === 'green' ? '굿 릴리스' : timing === 'orange' ? '살짝 아쉬움' : '타이밍 실패';
+      this.popText(actor, label, timing === 'perfect' ? '#7dffa0' : timing === 'green' ? '#b6f29b' : timing === 'orange' ? '#ffbe6a' : '#c8ccd2');
+    }
+    playSfx('pass', 0.5);
+  }
+
+  private jumpToBlock(actor: Actor): void {
+    if (actor.z > 0 || actor.cooldown > 0) return;
+    actor.z = 0.01;
+    actor.vz = 360 + actor.profile.stats.defense * 10;
+    actor.action = 'block';
+    actor.actionTimer = 0.5;
+    actor.cooldown = 0.75;
+  }
+
+  private checkBlocks(): void {
+    const ball = this.ball!;
+    for (const def of this.actors) {
+      if (def.z < 12 || def.action !== 'block') continue;
+      // Block a shooter still gathering / rising with the ball.
+      const shooter = this.actors.find((a) => a.team !== def.team && a.hasBall && a.shot);
+      const reachTop = def.z + 88 + def.profile.appearance.heightScale * 10;
+      if (shooter && shooter.shot) {
+        const d = distance2D(def.x, def.y, shooter.x, shooter.y);
+        if (d < 30 && def.z > 18 && reachTop > ball.z - 4) {
+          const chance = 0.08 + def.profile.stats.defense * 0.026 + (def.profile.appearance.heightScale - shooter.profile.appearance.heightScale) * 0.7 - (shooter.shot.kind === 'dunk' ? 0.1 : 0);
+          def.action = 'jump';
+          if (Math.random() < chance) {
+            this.blockShot(def, shooter);
+          } else {
+            // Foul-free contact: lower the shot quality.
+            shooter.shot.chanceBase -= 0.12;
+          }
+          return;
+        }
       }
-      return;
-    }
-    if (action === 'steal') {
-      const carrier = this.actors.find((candidate) => candidate.hasBall && candidate.team !== actor.team);
-      if (carrier && distance2D(actor.x, actor.y, carrier.x, carrier.y) < 60) this.handlePassOrSteal(actor);
-      return;
-    }
-    if (action === 'block') {
-      actor.z = 1; actor.vz = 370; actor.action = 'block'; actor.actionTimer = 0.38;
-      if (this.ball && this.ball.mode === 'shot' && distance2D(actor.x, actor.y, this.ball.x, this.ball.y) < 78 && Math.random() < 0.18 + actor.profile.stats.defense * 0.04) this.blockShot(actor);
+      // Block a ball that just left the hands.
+      if (ball.mode === 'shot' && ball.age < 0.3 && ball.shotTeam !== def.team && !ball.isDunk) {
+        const d = distance2D(def.x, def.y, ball.x, ball.y);
+        if (d < 28 && ball.z < reachTop && ball.z > def.z + 40) {
+          def.action = 'jump';
+          if (Math.random() < 0.2 + def.profile.stats.defense * 0.025) this.blockShot(def, null);
+          return;
+        }
+      }
     }
   }
 
-  private blockShot(actor: Actor): void {
-    if (!this.ball || this.ball.mode !== 'shot') return;
-    this.ball.mode = 'loose';
-    this.ball.vx = (Math.random() - 0.5) * 270;
-    this.ball.vy = (Math.random() - 0.5) * 330;
-    this.ball.vz = 260;
-    this.ball.age = 0;
-    this.ball.targetId = null;
-    actor.box.blocks += 1;
-    this.announcement = '슛 블록!';
-    this.announcementTimer = 0.9;
+  private blockShot(def: Actor, shooter: Actor | null): void {
+    const ball = this.ball!;
+    if (shooter) {
+      shooter.shot = null;
+      shooter.action = 'jump';
+      shooter.actionTimer = 0.3;
+      releaseOwner(ball, this.actors);
+      if (this.shotMeter?.actorId === shooter.id) this.shotMeter = null;
+    }
+    const away = def.x < ball.x ? 1 : -1;
+    makeLooseBall(ball, away * (150 + Math.random() * 120), (Math.random() - 0.5) * 260, 200 + Math.random() * 80);
+    ball.lastTouchTeam = def.team;
+    ball.shotTeam = null;
+    this.lastShotTeam = null;
+    def.box.blocks += 1;
+    this.stats.blocks += 1;
+    this.announce('슛 블록!', 0.9);
+    this.popText(def, 'BLOCK!', '#a8e6ff');
     this.cameraShake = 0.16;
-    this.cameraZoomPulse = Math.max(this.cameraZoomPulse, 0.08);
     this.hitStop = 0.08;
     playSfx('block', 1.2);
-    this.emit(this.ball.x, this.ball.y, this.ball.z, '#d6f4ff', 12, 230);
+    this.emit(ball.x, ball.y, ball.z, '#d6f4ff', 12, 200);
   }
 
+  // ===================================================================
+  // passing / stealing
+
+  private handlePassOrSteal(actor: Actor, dirX = 0, dirY = 0): void {
+    const ball = this.ball!;
+    if (actor.cooldown > 0 || actor.shot) return;
+    if (actor.hasBall && ball.mode === 'held') {
+      const teammates = this.actors.filter((c) => c.team === actor.team);
+      const opponents = this.actors.filter((c) => c.team !== actor.team);
+      const goalX = goalXForTeam(actor.team, this.quarter);
+      const target = choosePassTarget(actor, teammates, opponents, goalX, dirX, dirY);
+      if (!target) return;
+      this.passTo(actor, target);
+      return;
+    }
+    if (actor.hasBall) return;
+    // Steal attempt (reach-in).
+    const carrier = this.actors.find((c) => c.hasBall && c.team !== actor.team && !c.shot);
+    actor.cooldown = 0.6;
+    actor.action = 'pass';
+    actor.actionTimer = 0.18;
+    if (!carrier) return;
+    const d = distance2D(actor.x, actor.y, carrier.x, carrier.y);
+    if (d > 46) return;
+    const ballSide = distance2D(actor.x, actor.y, ball.x, ball.y) < d + 4;
+    const fire = this.onFireTeam === actor.team ? 2 : 0;
+    const chance = 0.06 + Math.min(10, actor.profile.stats.defense + fire) * 0.022 - carrier.profile.stats.speed * 0.008 + (ballSide ? 0.08 : -0.06);
+    if (Math.random() < chance) {
+      releaseOwner(ball, this.actors);
+      const ux = (actor.x - carrier.x) / Math.max(1, d);
+      const uy = (actor.y - carrier.y) / Math.max(1, d);
+      ball.z = 22;
+      makeLooseBall(ball, ux * 140 + carrier.vx * 0.2, uy * 140, 120);
+      ball.lastTouchTeam = actor.team;
+      ball.shotTeam = null;
+      this.lastShotTeam = null;
+      carrier.stunned = 0.35;
+      actor.box.steals += 1;
+      this.stats.steals += 1;
+      this.popText(actor, 'STEAL!', '#ffe36e');
+      this.announce('스틸!', 0.7);
+      playSfx('steal', 1.1);
+      this.emit(ball.x, ball.y, 30, '#ffe36e', 8, 150);
+    } else {
+      actor.stunned = 0.28;
+    }
+  }
+
+  private passTo(actor: Actor, target: Actor): void {
+    const ball = this.ball!;
+    const goalX = goalXForTeam(actor.team, this.quarter);
+    const nearRim = Math.abs(goalX - target.x) < 200 && target.profile.stats.dunk >= 7;
+    const runningToRim = (target.vx * Math.sign(goalX - target.x)) > 80;
+    const alley = nearRim && runningToRim && Math.random() < 0.85;
+    passBall(ball, actor, target, alley);
+    actor.cooldown = 0.35;
+    playSfx('pass', 0.9);
+  }
+
+  private throwInbound(inbounder: Actor): void {
+    const teammates = this.actors.filter((c) => c.team === inbounder.team);
+    const opponents = this.actors.filter((c) => c.team !== inbounder.team);
+    const open = teammates.filter((t) => t.id !== inbounder.id)
+      .map((t) => ({ t, open: opponents.reduce((m, o) => Math.min(m, distance2D(t.x, t.y, o.x, o.y)), 999), d: distance2D(t.x, t.y, inbounder.x, inbounder.y) }))
+      .sort((a, b) => (b.open * 1.2 - b.d * 0.5) - (a.open * 1.2 - a.d * 0.5));
+    const target = open[0]?.t ?? choosePassTarget(inbounder, teammates, opponents, goalXForTeam(inbounder.team, this.quarter))!;
+    this.ball!.mode = 'held';
+    passBall(this.ball!, inbounder, target, false, 0, true);
+    inbounder.cooldown = 0.3;
+    playSfx('pass', 0.6);
+    if (inbounder.team === 0) this.controlledId = target.id;
+  }
+
+  private executeAIAction(actor: Actor, action: 'shoot' | 'pass' | 'steal' | 'block' | 'rebound'): void {
+    const ball = this.ball!;
+    if (action === 'shoot' && actor.hasBall && ball.mode === 'held' && actor.z <= 0) {
+      this.beginShot(actor, false);
+      return;
+    }
+    if (action === 'pass' && actor.hasBall && ball.mode === 'held') {
+      const teammates = this.actors.filter((c) => c.team === actor.team);
+      const opponents = this.actors.filter((c) => c.team !== actor.team);
+      const target = choosePassTarget(actor, teammates, opponents, goalXForTeam(actor.team, this.quarter));
+      if (target) this.passTo(actor, target);
+      actor.cooldown = 0.45;
+      return;
+    }
+    if (action === 'steal') { this.handlePassOrSteal(actor); return; }
+    if (action === 'block' || action === 'rebound') {
+      if (actor.z > 0) return;
+      actor.z = 0.01;
+      actor.vz = action === 'rebound' ? 330 : 360 + actor.profile.stats.defense * 9;
+      actor.action = action === 'rebound' ? 'jump' : 'block';
+      actor.actionTimer = 0.5;
+      actor.cooldown = action === 'rebound' ? 0.9 : 1.1;
+    }
+  }
+
+  // ===================================================================
+  // possessions
+
   private handleCatch(actor: Actor, previousMode: string): void {
-    if (!this.ball) return;
-    const previousTouchTeam = this.ball.lastTouchTeam;
-    const passer = this.ball.passerId;
-    const wasPassToTarget = previousMode === 'pass' && this.ball.targetId === actor.id;
-    const wasAlleyOop = this.ball.isAlleyOop && wasPassToTarget;
-    const wasShotRebound = previousMode === 'shot' || (previousMode === 'loose' && this.lastShotTeam !== null);
+    const ball = this.ball!;
+    const previousTouchTeam = ball.lastTouchTeam;
+    const passer = ball.passerId;
+    const wasPassToTarget = previousMode === 'pass' && ball.targetId === actor.id;
+    const wasAlleyOop = ball.isAlleyOop && wasPassToTarget;
+    const wasShotRebound = this.lastShotTeam !== null && (previousMode === 'shot' || previousMode === 'loose');
 
     if (wasShotRebound) {
       actor.box.rebounds += 1;
-      this.shotClock = this.lastShotTeam === actor.team ? 14 : SHOT_CLOCK_SECONDS;
+      this.stats.rebounds += 1;
+      const offensive = this.lastShotTeam === actor.team;
+      this.shotClock = offensive ? Math.max(this.shotClock, 14) : SHOT_CLOCK_SECONDS;
+      this.popText(actor, offensive ? '공격 리바운드' : '리바운드', '#fff1b6', 80);
       this.lastShotTeam = null;
     } else if (previousMode === 'pass' && actor.team !== previousTouchTeam) {
       actor.box.steals += 1;
+      this.stats.intercepts += 1;
       this.shotClock = SHOT_CLOCK_SECONDS;
-      this.fireStreak[previousTouchTeam] = 0;
-      if (this.onFireTeam === previousTouchTeam) {
-        this.onFireTeam = null;
-        this.onFireTimer = 0;
-      }
-      this.announcement = '패스 차단!';
-      this.announcementTimer = 0.9;
+      this.breakFire(previousTouchTeam);
+      this.announce('패스 차단!', 0.9);
+      this.popText(actor, 'STEAL!', '#ffe36e');
       playSfx('steal', 0.9);
       this.emit(actor.x, actor.y, 28, '#ffe36e', 8, 155);
-    } else if (previousMode === 'loose' && actor.team !== this.possession) {
+    } else if (actor.team !== this.possession) {
       this.shotClock = SHOT_CLOCK_SECONDS;
     }
 
-    if (passer && wasPassToTarget) {
-      this.assistLinks[actor.id] = { passerId: passer, time: this.gameTime };
-    }
-    attachBall(this.ball, actor);
+    if (passer && wasPassToTarget) this.assistLinks[actor.id] = { passerId: passer, time: this.gameTime };
+    const changed = actor.team !== this.possession;
+    ball.shotTeam = null;
+    ball.isDunk = false;
+    attachBall(ball, actor);
     this.possession = actor.team;
-    this.ball.lastTouchTeam = actor.team;
+    ball.lastTouchTeam = actor.team;
     if (actor.team === 0) this.controlledId = actor.id;
-    if (wasAlleyOop) {
-      const hoop = goalXForTeam(actor.team, this.quarter) < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
-      actor.action = 'dunk';
-      actor.actionTimer = 0.62;
-      actor.z = 1;
-      actor.vz = 390 + actor.profile.stats.dunk * 12;
-      shootBall(this.ball, actor, hoop, true, passer);
-      this.ball.vy += (Math.random() - 0.5) * 8;
-      actor.cooldown = 0.95;
-      this.announcement = '앨리웁!';
-      this.announcementTimer = 1.0;
-      this.cameraShake = 0.12;
-      playSfx('dunk', 0.8);
-      return;
+    else if (changed) this.pickDefender();
+    if (wasAlleyOop && actor.z <= 40) {
+      actor.cooldown = 0;
+      this.beginShot(actor, false);
+      if (actor.shot?.kind === 'dunk') {
+        actor.shot.chanceBase = Math.max(actor.shot.chanceBase, 0.9);
+        this.announce('앨리웁!', 1.0);
+      }
+    } else if (previousMode === 'pass') {
+      playSfx('pass', 0.35);
     }
-    if (previousMode === 'pass') {
-      playSfx('pass', 0.4);
-    }
+  }
+
+  /** On a turnover, hand the user the defender nearest to the ball. */
+  private pickDefender(): void {
+    const ball = this.ball!;
+    const mine = this.actors.filter((a) => a.team === 0);
+    const best = mine.sort((a, b) => distance2D(a.x, a.y, ball.x, ball.y) - distance2D(b.x, b.y, ball.x, ball.y))[0];
+    if (best) this.controlledId = best.id;
+  }
+
+  private breakFire(team: TeamId): void {
+    this.fireStreak[team] = 0;
+    if (this.onFireTeam === team) { this.onFireTeam = null; this.onFireTimer = 0; }
   }
 
   private handleScore(): void {
-    if (!this.ball || this.ball.shotTeam === null) return;
-    const team = this.ball.shotTeam;
-    const shooter = this.actors.find((actor) => actor.id === this.ball!.shooterId);
-    const passer = this.ball.passerId;
-    const value = this.ball.shotValue;
+    const ball = this.ball!;
+    if (ball.shotTeam === null) return;
+    const team = ball.shotTeam;
+    const shooter = this.actors.find((actor) => actor.id === ball.shooterId);
+    const value = ball.shotValue;
     this.score[team] += value;
+    this.stats[this.lastShotKind][1] += 1;
     if (shooter) shooter.box.points += value;
-    const assistLink = shooter ? this.assistLinks[shooter.id] : undefined;
-    if (assistLink && this.gameTime - assistLink.time < 8) {
-      const assister = this.actors.find((actor) => actor.id === assistLink.passerId);
+    const link = shooter ? this.assistLinks[shooter.id] : undefined;
+    if (link && this.gameTime - link.time < 7) {
+      const assister = this.actors.find((actor) => actor.id === link.passerId);
       if (assister) assister.box.assists += 1;
     }
     if (shooter) delete this.assistLinks[shooter.id];
-    this.recentScore = value;
+    this.lastScoreTeam = team;
     this.fireStreak[team] += 1;
-    this.fireStreak[(1 - team) as TeamId] = 0;
-    if (this.fireStreak[team] >= 3) {
+    this.breakFire((1 - team) as TeamId);
+    const hoopX = ball.scoredHoop ?? this.hoopFor(team).x;
+    this.netSway[hoopX] = 1;
+    const swish = ball.rimHits === 0 && !ball.isDunk;
+    if (this.fireStreak[team] >= 3 && this.onFireTeam !== team) {
       this.onFireTeam = team;
-      this.onFireTimer = 12;
-      this.announcement = '🔥 불타오른다! 🔥';
-      this.announcementTimer = 1.6;
-      this.emit(this.ball.x, this.ball.y, 30, '#ff6c43', 28, 280);
-      this.emit(this.ball.x, this.ball.y, 20, '#ffc34f', 20, 240);
+      this.onFireTimer = 14;
+      this.announce('🔥 불타오른다! 🔥', 1.6);
+      this.emit(ball.x, ball.y, RIM_Z, '#ff6c43', 24, 240);
+      this.emit(ball.x, ball.y, RIM_Z, '#ffc34f', 16, 200);
     } else {
-      if (this.onFireTeam !== null && this.onFireTeam !== team) {
-        this.onFireTeam = null;
-        this.onFireTimer = 0;
-      }
-      this.announcement = (value === 3 ? '장거리 3점슛! +' : (this.ball.isDunk ? '파워 덩크! +' : '득점! +')) + value;
-      this.announcementTimer = 1.15;
+      this.announce(ball.isDunk ? '파워 덩크! +2' : value === 3 ? '3점슛! +3' : swish ? '스위시! +2' : '득점! +2', 1.1);
     }
-    this.scoreFlash = 0.42;
-    this.cameraShake = this.ball.isDunk ? 0.28 : 0.12;
-    this.cameraZoomPulse = Math.max(this.cameraZoomPulse, this.ball.isDunk ? 0.16 : value === 3 ? 0.1 : 0.06);
-    this.hitStop = this.ball.isDunk ? 0.08 : 0.035;
-    this.emit(this.ball.x, this.ball.y, 42, '#fff1b6', 20, 220);
-    this.emit(this.ball.x, this.ball.y, 24, '#ff9b55', 14, 150);
-    playSfx(this.ball.isDunk ? 'dunk' : value === 3 ? 'score' : 'swish', value === 3 ? 1.25 : 1);
-    const nextTeam = (1 - team) as TeamId;
-    this.startInbound(nextTeam);
+    if (shooter) this.popText({ x: hoopX, y: 300 }, '+' + value, team === 0 ? '#ff9a8f' : '#9cc8ff', RIM_Z + 30);
+    this.scoreFlash = 0.3;
+    this.cameraShake = ball.isDunk ? 0.26 : 0.1;
+    this.cameraZoomPulse = Math.max(this.cameraZoomPulse, ball.isDunk ? 0.14 : value === 3 ? 0.08 : 0.04);
+    this.hitStop = Math.max(this.hitStop, ball.isDunk ? 0.08 : 0.03);
+    this.emit(hoopX, 300, RIM_Z - 8, '#fff1b6', 16, 170);
+    playSfx(ball.isDunk ? 'dunk' : value === 3 ? 'score' : 'swish', value === 3 ? 1.25 : 1);
+    this.killBall((1 - team) as TeamId, hoopX, 0.95);
+    ball.mode = 'dead';
   }
 
-  private startInbound(team: TeamId): void {
-    if (!this.ball) return;
-    releaseOwner(this.ball, this.actors);
+  /** Ends the live ball; the next possession starts after a short pause. */
+  private killBall(nextTeam: TeamId, hoopX: number | null, delay: number): void {
+    const ball = this.ball!;
+    releaseOwner(ball, this.actors);
+    for (const actor of this.actors) {
+      if (actor.shot) { actor.shot = null; actor.action = 'idle'; }
+    }
+    if (this.shotMeter && !this.shotMeter.result) this.shotMeter = null;
+    if (ball.mode !== 'shot') {
+      ball.mode = 'dead';
+      if (ball.z < BALL_RADIUS + 1 && Math.hypot(ball.vx, ball.vy) < 5) ball.vz = 160;
+    }
+    ball.lastTouchTeam = nextTeam;
+    this.possession = nextTeam;
     this.lastShotTeam = null;
+    this.deadTimer = delay;
+    this.deadNext = { team: nextTeam, hoopX };
+  }
+
+  private setFormation(offenseTeam: TeamId): void {
+    const attackX = goalXForTeam(offenseTeam, this.quarter);
+    const dir = attackX > WORLD_WIDTH / 2 ? 1 : -1;
+    const ySlots = [300, 190, 410];
+    for (const actor of this.actors) {
+      const isOffense = actor.team === offenseTeam;
+      actor.x = WORLD_WIDTH / 2 + dir * (isOffense ? -110 - actor.index * 50 : 110 + actor.index * 40);
+      actor.y = ySlots[actor.index];
+      actor.z = 0; actor.vx = 0; actor.vy = 0; actor.vz = 0;
+      actor.hasBall = false; actor.shot = null;
+      actor.action = 'idle'; actor.actionTimer = 0; actor.cooldown = 0;
+      actor.facing = (isOffense ? dir : -dir) as 1 | -1;
+      actor.view = 'side';
+    }
+  }
+
+  private startInbound(team: TeamId, scoredHoopX: number | null, formation: boolean): void {
+    const ball = this.ball!;
+    releaseOwner(ball, this.actors);
+    for (const actor of this.actors) { actor.shot = null; actor.hasBall = false; }
     this.possession = team;
     this.shotClock = SHOT_CLOCK_SECONDS;
-    this.setFormation(team);
-    const receiver = this.actors.find((actor) => actor.team === team)!;
-    const attackRight = goalXForTeam(team, this.quarter) > WORLD_WIDTH / 2;
-    const baselineX = attackRight ? 34 : WORLD_WIDTH - 34;
-    receiver.x = baselineX;
-    receiver.y = 300;
-    receiver.action = 'pass';
-    receiver.actionTimer = 0.7;
-    this.ball.x = baselineX;
-    this.ball.y = 300;
-    this.ball.z = 20;
-    this.ball.vx = 0; this.ball.vy = 0; this.ball.vz = 0;
-    this.ball.mode = 'inbound';
-    this.ball.ownerId = null;
-    this.ball.targetId = receiver.id;
-    this.ball.targetX = null; this.ball.targetY = null;
-    this.ball.shooterId = null;
-    this.ball.shotTeam = null;
-    this.ball.passerId = null;
-    this.ball.lastTouchTeam = team;
-    this.ball.age = 0;
-    this.ball.isDunk = false;
-    this.ball.isAlleyOop = false;
-    this.inboundActorId = receiver.id;
+    this.lastShotTeam = null;
+    if (formation) this.setFormation(team);
+    const ownHoop = this.hoopFor((1 - team) as TeamId); // the basket this team defends
+    const baseHoop = scoredHoopX !== null ? (scoredHoopX < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right) : ownHoop;
+    const teamActors = this.actors.filter((a) => a.team === team);
+    const receiver = teamActors.slice().sort((a, b) => distance2D(a.x, a.y, baseHoop.x, 300) - distance2D(b.x, b.y, baseHoop.x, 300))[0];
+    receiver.x = baseHoop.x - baseHoop.facing * 48;
+    receiver.y = 300 + (receiver.index - 1) * 50 + 40;
+    receiver.vx = 0; receiver.vy = 0; receiver.z = 0;
+    receiver.facing = baseHoop.facing as 1 | -1;
+    receiver.view = 'side';
+    receiver.action = 'idle';
+    attachBall(ball, receiver);
+    ball.mode = 'inbound';
+    ball.shotTeam = null;
+    ball.isDunk = false;
+    ball.isAlleyOop = false;
+    ball.passerId = null;
+    ball.lastTouchTeam = team;
+    this.inboundTimer = formation ? 1.1 : 0.75;
     if (team === 0) this.controlledId = receiver.id;
-    this.inboundTimer = 0.72;
+    else this.pickDefender();
   }
 
   private finishQuarter(): void {
     if (!this.pendingQuarterEnd) return;
     this.pendingQuarterEnd = false;
+    this.deadNext = null;
+    this.deadTimer = 0;
     if (this.quarter === 1) {
       this.quarter = 2;
       this.timeLeft = QUARTER_SECONDS;
-      this.announcement = '2쿼터 시작 — 코트 교대';
-      this.announcementTimer = 1.8;
-      this.startInbound((1 - this.possession) as TeamId);
+      this.announce('2쿼터 시작 — 코트 교대', 1.8);
+      this.startInbound(1, null, true);
+      return;
+    }
+    if (this.score[0] === this.score[1]) {
+      this.quarter += 1;
+      this.timeLeft = 60;
+      this.announce('동점! 1분 연장전', 1.8);
+      playSfx('buzzer', 0.6);
+      this.startInbound((this.quarter % 2) as TeamId, null, true);
       return;
     }
     this.state = 'result';
@@ -642,22 +960,21 @@ export class GameEngine {
       mvp: players[0],
       players
     };
-    this.announcement = this.result.winner === 'draw' ? '경기 종료 — 무승부' : this.result.winner === 0 ? '경기 종료 — 승리!' : '경기 종료 — 패배';
-    this.announcementTimer = 3;
+    this.announce(this.result.winner === 'draw' ? '경기 종료 — 무승부' : this.result.winner === 0 ? '경기 종료 — 승리!' : '경기 종료 — 패배', 3);
   }
 
   private emit(x: number, y: number, z: number, color: string, count: number, speed: number): void {
     for (let i = 0; i < count; i += 1) {
       const angle = Math.random() * Math.PI * 2;
       const velocity = speed * (0.25 + Math.random() * 0.85);
-      const life = 0.3 + Math.random() * 0.62;
+      const life = 0.3 + Math.random() * 0.55;
       this.particles.push({
         x, y, z,
         vx: Math.cos(angle) * velocity,
         vy: Math.sin(angle) * velocity * 0.68,
         vz: 60 + Math.random() * speed * 0.6,
-        life, maxLife: life, size: 2 + Math.random() * 4,
-        color, square: Math.random() > 0.34
+        life, maxLife: life, size: 2 + Math.floor(Math.random() * 3),
+        color, square: true
       });
     }
     if (this.particles.length > 320) this.particles.splice(0, this.particles.length - 320);
@@ -667,12 +984,15 @@ export class GameEngine {
     for (const particle of this.particles) {
       particle.x += particle.vx * dt;
       particle.y += particle.vy * dt;
-      particle.z += particle.vz * dt;
+      particle.z = Math.max(0, particle.z + particle.vz * dt);
       particle.vz -= 440 * dt;
       particle.vx *= Math.pow(0.91, dt * 60);
       particle.vy *= Math.pow(0.91, dt * 60);
       particle.life -= dt;
     }
     this.particles = this.particles.filter((particle) => particle.life > 0);
+    for (const text of this.texts) { text.life -= dt; text.z += 28 * dt; }
+    this.texts = this.texts.filter((t) => t.life > 0);
   }
 }
+

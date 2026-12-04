@@ -1,19 +1,51 @@
-export const VIEW_WIDTH = 960;
-export const VIEW_HEIGHT = 540;
+export const VIEW_WIDTH = 640;
+export const VIEW_HEIGHT = 360;
+/** Full width of the rendered arena scene; the camera scrolls across it. */
+export const SCENE_WIDTH = 960;
 export const WORLD_WIDTH = 1200;
 export const WORLD_HEIGHT = 600;
 export const FIXED_DT = 1 / 60;
 export const GRAVITY = 980;
 export const RIM_Z = 104;
 export const RIM_RADIUS = 17;
+export const RIM_TUBE = 1.6;
+export const BALL_RADIUS = 8.5;
 export const COURT_MARGIN = 28;
 export const QUARTER_SECONDS = 120;
 export const SHOT_CLOCK_SECONDS = 24;
 
+/** Hoop geometry shared by physics, rules and rendering. */
+export const HOOP_X_OFFSET = 70;
+export const BACKBOARD_OFFSET = 26;
+export const BACKBOARD_HALF_WIDTH = 46;
+export const BACKBOARD_Z_MIN = 96;
+export const BACKBOARD_Z_MAX = 162;
+export const THREE_POINT_RADIUS = 300;
+export const THREE_POINT_CORNER_Y = 262;
+export const LANE_LENGTH = 190;
+export const LANE_HALF_WIDTH = 80;
+export const PLAYER_RADIUS = 13;
+
+/** Screen projection of the court. */
+export const COURT_SCREEN_TOP = 112;
+export const COURT_SCREEN_SPAN = 214;
+export const Z_SCALE = 0.78;
+
 export const HOOPS = {
-  left: { x: 76, y: 300, z: RIM_Z, facing: 1 as const },
-  right: { x: 1124, y: 300, z: RIM_Z, facing: -1 as const }
+  left: { x: HOOP_X_OFFSET, y: 300, z: RIM_Z, facing: 1 as const },
+  right: { x: 1200 - HOOP_X_OFFSET, y: 300, z: RIM_Z, facing: -1 as const }
 };
+
+export type HoopSpec = (typeof HOOPS)['left'] | (typeof HOOPS)['right'];
+
+/** True when a shot from (x, y) at the given hoop is worth three points. */
+export function isThreePointSpot(x: number, y: number, hoopX: number, hoopY = 300): boolean {
+  const dx = Math.abs(x - hoopX);
+  const dy = Math.abs(y - hoopY);
+  const cornerDepth = Math.sqrt(THREE_POINT_RADIUS ** 2 - THREE_POINT_CORNER_Y ** 2);
+  if (dy >= THREE_POINT_CORNER_Y && dx <= cornerDepth) return true;
+  return Math.hypot(dx, dy) > THREE_POINT_RADIUS + 2;
+}
 
 export const PALETTE = {
   ink: '#111625',
