@@ -8,8 +8,22 @@ const { poolSize, rarityOf, rarityScore, playerOverallRating, RARITY_ODDS } = re
 const positions = ['PG', 'SG', 'SF', 'PF', 'C'];
 
 assert.equal(PLAYERS.length, 350, 'The draw pool must contain exactly 350 players.');
-assert.equal(STARTER_PLAYERS.length, 3, 'The three starter players must remain unchanged.');
-assert.equal(ALL_PLAYERS.length, 353, 'All players must include 350 draw players and 3 starters.');
+assert.equal(STARTER_PLAYERS.length, 5, 'The game must have five starter players.');
+assert.equal(ALL_PLAYERS.length, 355, 'All players must include 350 draw players and 5 starters.');
+const hanYumin = STARTER_PLAYERS.find((player) => player.name === '한유민');
+const kimTaewan = STARTER_PLAYERS.find((player) => player.name === '김태완');
+assert.ok(hanYumin && kimTaewan, 'Both newly added starter players must exist.');
+assert.deepEqual(hanYumin.stats, { speed: 6, threePoint: 3, dunk: 1, defense: 5 });
+assert.equal(hanYumin.position, 'PG');
+assert.equal(hanYumin.number, 17);
+assert.equal(hanYumin.appearance.hairStyle, 'bowl');
+assert.equal(hanYumin.appearance.accessories.glasses, true);
+assert.deepEqual(kimTaewan.stats, { speed: 5, threePoint: 3, dunk: 1, defense: 4 });
+assert.equal(kimTaewan.position, 'PG');
+assert.equal(kimTaewan.number, 9);
+assert.equal(kimTaewan.appearance.hairStyle, 'middle_part');
+assert.equal(kimTaewan.appearance.beardStyle, 'stubble');
+assert.equal(kimTaewan.appearance.accessories.bracelet, true);
 assert.equal(new Set(PLAYERS.map((player) => player.id)).size, 350, 'Every draw player ID must be unique.');
 assert.equal(new Set(PLAYERS.map((player) => player.name.trim().toLowerCase())).size, 350, 'Every draw player name must be unique.');
 
