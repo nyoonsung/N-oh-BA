@@ -39,7 +39,13 @@ export const HOOPS = {
 export type HoopSpec = (typeof HOOPS)['left'] | (typeof HOOPS)['right'];
 
 /** Backcourt shots (from the half containing the team's own basket) are deliberately low-percentage attempts. */
-export const BACKCOURT_SHOT_CHANCE_MULTIPLIER = 0.25;
+export const BACKCOURT_SHOT_CHANCE_MULTIPLIER = 0.06;
+
+/** Monotonic accuracy curve: shots near the rim keep their skill/timing edge, long shots lose it. */
+export function getShotDistanceMultiplier(distance: number): number {
+  const safeDistance = Number.isFinite(distance) ? Math.max(0, distance) : 1000;
+  return clamp(1.12 - Math.max(0, safeDistance - 50) * 0.001, 0.35, 1.12);
+}
 
 /** True when the shooter is on the half-court side of their own basket, not the target basket. */
 export function isBackcourtShot(shooterX: number, targetHoopX: number): boolean {
