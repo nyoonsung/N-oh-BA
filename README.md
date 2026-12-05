@@ -65,18 +65,18 @@ All art is generated in code — no image files. Every player is built from roun
 
 ## Gold and player draws
 
-- A new save owns only three starter players: 노윤성 (SF), 김대현 (SG) and 권기석 (C).
+- A new save starts with five protected starter players: 노윤성 (SF), 김대현 (SG), 권기석 (C), 한유민 (PG) and 김태완 (PG). The initial lineup uses the first three; the other two can be selected from the roster.
 - Every finished match pays gold: win 100, draw 60, loss 40 (demo mode pays nothing).
-- One draw costs 100 gold. Tier odds: common 70% (54 players), rare 25% (34), legend 5% (12); inside a tier every player is equally likely. Tiers come from the total of the four ratings (32–33 rare, 34+ legend).
-- Drawing a player you already own refunds 30 gold.
-- Gold, owned players and the last lineup are saved in the browser's localStorage, so they are per device / browser.
-- The CPU away team is still picked from the full 200-player pool.
+- One draw costs 100G. Ten draws cost 1,000G and return all ten results together. Tier odds are common 50%, rare 30%, epic 15% and legend 5%; within each tier, every eligible player is equally likely. Rarity is determined from position-weighted ratings with small career-recognition adjustments.
+- Drawing a player you already own refunds 30G per duplicate, including duplicates within the same ten-draw batch.
+- Guest progress is saved in that browser's localStorage. When signed in on the Cloudflare Workers version, gold, owned players, draw count, lineup and league career are saved to the account.
+- The CPU away team is selected from the 400-player collectible roster.
 
 Starter profiles live in STARTER_PLAYERS in src/players.ts; the economy and save logic is in src/progress.ts.
 
 ## Roster
 
-src/players.ts contains 200 player profiles: 40 each at PG, SG, SF, PF and C, including 100 newly added players and a mix of current stars and all-time greats. Each profile stores uniform number, skin tone, height and body width, hair, beard, accessories and speed / three-point / dunk / defense ratings. A runtime integrity assertion checks the roster counts, unique names and profile ranges.
+src/players.ts contains 400 collectible player profiles: 80 each at PG, SG, SF, PF and C, plus five protected starter profiles (405 players total). Each profile stores uniform number, skin tone, height and body width, hair, beard, accessories and speed / three-point / dunk / defense ratings. Runtime integrity checks validate roster counts, unique IDs and names, and profile ranges.
 
 ## GitHub Pages deployment
 
