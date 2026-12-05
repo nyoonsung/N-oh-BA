@@ -1,13 +1,13 @@
 import { PLAYERS, STARTER_PLAYERS, findPlayer, type PlayerProfile } from './players';
 import {
-  DRAW_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, calculatePlayerSale, rollDraw,
+  DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, calculatePlayerSale, rollDraw,
   type DrawRarity, type MatchOutcome
 } from './economy';
 import { apiRequest, isLoggedIn } from './account';
 import { createLeagueCareer, normalizeLeagueCareer, type LeagueCareer } from './league';
 
 export {
-  DRAW_COST, DUPLICATE_REFUND, MATCH_REWARD, SELL_PRICE, RARITY_LABEL, RARITY_ODDS, poolSize, rarityOf, type Rarity
+  DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, SELL_PRICE, RARITY_LABEL, RARITY_ODDS, poolSize, rarityOf, type Rarity
 } from './economy';
 
 /**
@@ -122,8 +122,8 @@ export function saveLineup(players: PlayerProfile[]): void {
   else writeSave();
 }
 
-export function canDraw(): boolean {
-  return save.gold >= DRAW_COST;
+export function canDraw(count: 1 | 10 = 1): boolean {
+  return save.gold >= DRAW_COST * count;
 }
 
 export interface DrawResult {
@@ -157,26 +157,44 @@ export async function sellOwnedPlayer(playerId: string): Promise<SellPlayerResul
   return { player: sale.player, rarity: sale.rarity, goldEarned: sale.goldEarned };
 }
 
-export async function drawPlayer(): Promise<DrawResult | null> {
-  if (!canDraw()) return null;
+export async function drawPlayers(count: 1 | 10): Promise<DrawResult[]> {
+  const cost = DRAW_COST * count;
+  if (!canDraw(count)) return [];
+
   if (isLoggedIn()) {
-    const data = await apiRequest<{ playerId: string; rarity: DrawRarity; isNew: boolean; refund: number; save: SaveData }>('/api/draw', {});
+    const data = await apiRequest<{
+      results: Array<{ playerId: string; rarity: DrawRarity; isNew: boolean; refund: number }>;
+      save: SaveData;
+    }>('/api/draw', { count });
     save = normalizeSave(data.save);
-    const player = findPlayer(data.playerId);
-    return player ? { player, rarity: data.rarity, isNew: data.isNew, refund: data.refund } : null;
+    return data.results.map((result) => {
+      const player = findPlayer(result.playerId);
+      if (!player) throw new Error('뽑기 결과에 등록되지 않은 선수가 있습니다.');
+      return { player, rarity: result.rarity, isNew: result.isNew, refund: result.refund };
+    });
   }
-  const { player, rarity } = rollDraw();
-  const isNew = !save.owned.includes(player.id);
-  save.gold -= DRAW_COST;
-  save.draws += 1;
-  let refund = 0;
-  if (isNew) save.owned.push(player.id);
-  else {
-    refund = DUPLICATE_REFUND;
-    save.gold += refund;
+
+  // Resolve the complete batch locally before persisting so a ten-pull is all-or-nothing.
+  const results: DrawResult[] = [];
+  let refundTotal = 0;
+  save.gold -= cost;
+  for (let i = 0; i < count; i += 1) {
+    const { player, rarity } = rollDraw();
+    const isNew = !save.owned.includes(player.id);
+    const refund = isNew ? 0 : DUPLICATE_REFUND;
+    if (isNew) save.owned.push(player.id);
+    else refundTotal += refund;
+    results.push({ player, rarity, isNew, refund });
   }
+  save.gold += refundTotal;
+  save.draws += count;
   writeSave();
-  return { player, rarity, isNew, refund };
+  return results;
+}
+
+export async function drawPlayer(): Promise<DrawResult | null> {
+  const results = await drawPlayers(1);
+  return results[0] ?? null;
 }
 
 let matchTicket: Promise<string | null> | null = null;
