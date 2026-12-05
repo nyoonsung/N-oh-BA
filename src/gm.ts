@@ -211,8 +211,7 @@ function renderSelected(): void {
   element<HTMLElement>('#gm-selected-meta').textContent =
     (selected.is_online ? '● 현재 접속 중' : '○ 오프라인') +
     ' · 마지막 활동 ' + lastSeenText +
-    ' · 가입일 ' + new Date(selected.created).toLocaleDateString('ko-KR') +
-    ' · 선수 뽑기 ' + selected.draws.toLocaleString('ko-KR') + '회';
+    ' · 가입일 ' + new Date(selected.created).toLocaleDateString('ko-KR');
   element<HTMLElement>('#gm-selected-gold').textContent = selected.gold.toLocaleString('ko-KR') + ' G';
   element<HTMLElement>('#gm-selected-players').textContent = selected.owned.length + '명';
   renderOwned();
@@ -238,8 +237,7 @@ async function loadAccounts(query = ''): Promise<void> {
       const lastSeenText = selected.last_seen > 0 ? new Date(selected.last_seen).toLocaleString('ko-KR') : '기록 없음';
       meta.textContent = (selected.is_online ? '● 현재 접속 중' : '○ 오프라인') +
         ' · 마지막 활동 ' + lastSeenText +
-        ' · 가입일 ' + new Date(selected.created).toLocaleDateString('ko-KR') +
-        ' · 선수 뽑기 ' + selected.draws.toLocaleString('ko-KR') + '회';
+        ' · 가입일 ' + new Date(selected.created).toLocaleDateString('ko-KR');
     }
   } catch (error) {
     if (!gmToken) { await initialize(); return; }
