@@ -4,8 +4,24 @@ export type HairStyle = 'short' | 'fade' | 'afro' | 'braids' | 'dreads' | 'bald'
 export type BeardStyle = 'none' | 'stubble' | 'goatee' | 'full_beard' | 'mustache';
 export type HeadShape = 'round' | 'square' | 'long';
 export type BrowStyle = 'normal' | 'heavy' | 'unibrow';
+export type UniformPattern = 'classic' | 'minimal' | 'pinstripe' | 'side-panel' | 'diagonal' | 'double-stripe' | 'chevron' | 'color-block' | 'gradient-band' | 'vertical-stripe';
+export interface PlayerUniform {
+  id: string;
+  edition: 'association' | 'icon';
+  base: string;
+  shorts: string;
+  trim: string;
+  secondary: string;
+  patternColor: string;
+  dark: string;
+  number: string;
+  mark: string;
+  pattern: UniformPattern;
+}
 
 export interface PlayerProfile {
+  /** Set only for franchise-mode players; practice and PvP retain the classic team colors. */
+  uniform?: PlayerUniform;
   id: string;
   name: string;
   position: Position;
