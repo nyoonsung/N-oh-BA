@@ -279,7 +279,13 @@ function getBackdropLayer(themeId: CourtThemeId = activeCourtTheme): HTMLCanvasE
 
 function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId): void {
   const theme = COURT_PALETTES[themeId];
-  const themeName = COURT_THEMES.find((item) => item.id === themeId)?.name.toUpperCase() ?? 'N-OH-BA COURT';
+  const themeName = ({
+    arena: 'N-OH-BA ARENA',
+    beach: 'COASTLINE COURT',
+    city: 'CITY NIGHT COURT',
+    worn: 'OLD SCHOOL COURT',
+    retro: 'RETRO GYM'
+  } as Record<CourtThemeId, string>)[themeId];
   // Environment fascia: the scenery changes, while the playable court footprint stays fixed.
   rect(ctx, 0, 86, SCENE_WIDTH, 16, theme.wall);
   rect(ctx, 0, 86, SCENE_WIDTH, 2, theme.wallAccent);
