@@ -1442,7 +1442,8 @@ export class GameEngine {
         color, square: true
       });
     }
-    if (this.particles.length > 320) this.particles.splice(0, this.particles.length - 320);
+    const particleLimit = this.networkMode ? 120 : 320;
+    if (this.particles.length > particleLimit) this.particles.splice(0, this.particles.length - particleLimit);
   }
 
   private updateParticles(dt: number): void {
