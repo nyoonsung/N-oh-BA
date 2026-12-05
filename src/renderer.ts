@@ -486,7 +486,8 @@ export function drawCourtPreview(canvas: HTMLCanvasElement, themeId: CourtThemeI
 function drawCrowd(ctx: CanvasRenderingContext2D, time: number, excitement: number, camX: number, lowCost = false, themeId: CourtThemeId = activeCourtTheme): void {
   const offset = Math.round(camX * 0.8);
   if (lowCost) {
-    ctx.drawImage(getPvpCrowdLayer(themeId), -offset, 0);
+    if (themeId === 'arena' || themeId === 'retro') ctx.drawImage(getPvpCrowdLayer(themeId), -offset, 0);
+    else ctx.drawImage(getBackdropLayer(themeId), -offset, 0);
     return;
   }
   ctx.drawImage(getBackdropLayer(themeId), -offset, 0);
