@@ -2,6 +2,13 @@ export interface RandomState { value: number }
 
 let activeRandomState: RandomState | null = null;
 
+/** Swap the deterministic stream without allocating a callback in the PVP frame loop. */
+export function swapGameRandomState(state: RandomState | null): RandomState | null {
+  const previous = activeRandomState;
+  activeRandomState = state;
+  return previous;
+}
+
 export function gameRandom(): number {
   const state = activeRandomState;
   if (!state) return Math.random();
@@ -17,11 +24,10 @@ export function gameRandom(): number {
 export function withSeededRandom<T>(state: RandomState, run: () => T): T {
   // Swap a state reference rather than allocating a new random callback for every
   // deterministic frame. Nested calls still restore the previous stream.
-  const previous = activeRandomState;
-  activeRandomState = state;
+  const previous = swapGameRandomState(state);
   try {
     return run();
   } finally {
-    activeRandomState = previous;
+    swapGameRandomState(previous);
   }
 }
