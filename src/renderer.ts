@@ -718,6 +718,9 @@ function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine
   }
 }
 
+const playerOverlayLabelCache = new Map<string, { name: string; width: number }>();
+const PLAYER_OVERLAY_FONT = 'bold 8px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+
 function drawActorOverlay(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine): void {
   if (actor.id !== game.localControlledId) return;
   const sx = Math.round(worldX(actor.x, actor.y));
@@ -733,9 +736,16 @@ function drawActorOverlay(ctx: CanvasRenderingContext2D, actor: Actor, game: Gam
   rect(ctx, sx - w / 2 - 1, headTop - 14 + bob, w + 2, 4, '#10182c');
   rect(ctx, sx - w / 2, headTop - 13 + bob, w * actor.stamina / 100, 2, actor.stamina > 30 ? '#8be56c' : '#ff8a5c');
   // Name tag.
-  const name = localizePlayerName(actor.profile.name);
-  ctx.font = 'bold 8px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
-  const tw = Math.ceil(ctx.measureText(name).width) + 8;
+  let label = playerOverlayLabelCache.get(actor.profile.id);
+  if (!label) {
+    const name = localizePlayerName(actor.profile.name);
+    ctx.font = PLAYER_OVERLAY_FONT;
+    label = { name, width: Math.ceil(ctx.measureText(name).width) + 8 };
+    playerOverlayLabelCache.set(actor.profile.id, label);
+  }
+  const { name } = label;
+  const tw = label.width;
+  ctx.font = PLAYER_OVERLAY_FONT;
   const ty = Math.round(worldY(actor.y)) + 7;
   rect(ctx, sx - tw / 2, ty, tw, 11, 'rgba(10,15,28,0.85)');
   rect(ctx, sx - tw / 2, ty, 2, 11, '#ffe45c');
