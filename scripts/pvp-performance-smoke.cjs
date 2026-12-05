@@ -22,7 +22,7 @@ assert.match(worker, /type: 'frames', frames: readyFrames/, 'room should broadca
 assert.match(worker, /type: 'frame', \.\.\.ready/, 'room should preserve legacy frame delivery');
 
 assert.match(renderer, /function getPvpCrowdLayer\(/, 'PVP crowd should use a pre-rendered layer');
-assert.match(renderer, /drawCrowd\(ctx, game\.gameTime, Math\.min\(1, excitement\), camX, game\.networkMode\)/, 'only network matches should use the low-cost crowd');
+assert.match(renderer, /drawCrowd\(ctx, game\.gameTime, Math\.min\(1, excitement\), camX, game\.networkMode, activeCourtTheme\)/, 'network rendering should keep the selected venue');
 assert.match(game, /const particleLimit = this\.networkMode \? 120 : 320/, 'PVP particle count should be capped');
 
 console.log('PVP performance regression checks passed: two-frame input batching, compatible frame relay, 60 FPS render cap, cached crowd, and reduced PVP particles.');
