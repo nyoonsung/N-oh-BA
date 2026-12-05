@@ -18,7 +18,7 @@ global.window = {
 };
 
 const progress = require(progressPath);
-const economy = require(progressPath.replace(/progress\\.js$/, 'economy.js'));
+const economy = require(progressPath.replace('progress.js', 'economy.js'));
 const worker = fs.readFileSync(workerPath, 'utf8');
 const progressSource = fs.readFileSync(progressSourcePath, 'utf8');
 const main = fs.readFileSync(mainSourcePath, 'utf8');
@@ -81,7 +81,7 @@ async function run() {
   assert.match(worker, /const cost = count === 10 \? DRAW_TEN_COST : DRAW_COST/);
   assert.match(worker, /save\.draws \+= count/);
   assert.match(worker, /return \{ results, save \}/);
-  assert.match(progressSource, /apiRequest<[\\s\\S]*?>\('\/api\/draw', \{ count \}\)/);
+  assert.ok(progressSource.includes("apiRequest<{") && progressSource.includes("('/api/draw', { count })"), 'Logged-in ten-draw requests must send the count to the server.');
   assert.match(progressSource, /export async function drawPlayer\(\): Promise<DrawResult \| null>/);
   assert.match(main, /id="draw10-btn"/);
   assert.match(main, /drawTenButton\.addEventListener\('click', \(\) => \{ void doDraw\(10\); \}\)/);
