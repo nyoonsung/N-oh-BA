@@ -7,6 +7,7 @@ const main = fs.readFileSync('src/main.ts', 'utf8');
 const worker = fs.readFileSync('worker/index.ts', 'utf8');
 const renderer = fs.readFileSync('src/renderer.ts', 'utf8');
 const game = fs.readFileSync('src/game.ts', 'utf8');
+const ai = fs.readFileSync('src/ai.ts', 'utf8');
 
 assert.match(main, /PVP_INPUT_BATCH_SIZE = 2/, 'PVP input should be sent in two-frame batches');
 assert.match(main, /protocol: 2/, 'new clients should negotiate batched frames');
@@ -36,6 +37,14 @@ assert.match(game, /const drag = Math\.pow\(0\.91, dt \* 60\)/, 'particle drag s
 assert.match(game, /this\.particles\.length = particleWrite/, 'particle expiry should compact in place');
 assert.match(game, /this\.texts\.length = textWrite/, 'floating-text expiry should compact in place');
 assert.match(game, /const ballCarrier = this\.actors\.find/, 'ball carrier should be found once per simulation tick');
+assert.match(game, /private readonly aiTeamActors: \[Actor\[\], Actor\[\]\]/, 'team actor partitions should be reused');
+assert.match(game, /teammates: homeActors, opponents: awayActors/, 'home AI should receive cached team partitions');
+assert.match(game, /teammates: awayActors, opponents: homeActors/, 'away AI should receive cached team partitions');
+assert.match(ai, /ctx\.teammates \?\? actors\.filter/, 'AI should reuse supplied teammate lists');
+assert.match(ai, /ctx\.opponents \?\? actors\.filter/, 'AI should reuse supplied opponent lists');
+assert.match(ai, /const ownDistance = distance2D\(actor\.x, actor\.y, px, py\)/, 'rebound ranking should avoid a sorting allocation');
+assert.doesNotMatch(ai, /const chasers = \[\.\.\.actors\]\.sort/, 'AI should not sort a new chaser array each frame');
+assert.doesNotMatch(ai, /opponents\.slice\(\)\.sort/, 'AI defensive matching should reuse sorted roster order');
 assert.match(renderer, /playerOverlayLabelCache/, 'player name measurements should be cached for rendering');
 assert.match(renderer, /label\.width/, 'rendering should reuse cached player label width');
 
