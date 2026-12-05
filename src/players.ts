@@ -683,7 +683,7 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'B. Beal': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#20191b', headShape: 'round', headband: true, headbandColor: '#f5f0e5' },
   'A. Edwards': { hairStyle: 'short', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#59453b', facialHairColor: '#20191b', headShape: 'square', armTattoos: true },
   'Z. LaVine': { hairStyle: 'fade', beardStyle: 'full_beard', hairColor: '#211a18', hairAccentColor: '#6a4935', facialHairColor: '#49352d', headShape: 'long' },
-  'J. Brown': { hairStyle: 'braids', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#59443b', facialHairColor: '#21191b', headShape: 'square', armTattoos: true },
+  'J. Brown': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#59443b', facialHairColor: '#21191b', headShape: 'square', armTattoos: true },
   'P. George': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#544239', facialHairColor: '#211a1b', headShape: 'long', armTattoos: true },
   'K. Thompson': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#3b2b25', hairAccentColor: '#73543d', facialHairColor: '#3d2e28', headShape: 'square' },
   'D. DeRozan': { hairStyle: 'braids', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#594338', facialHairColor: '#211a1b', headShape: 'long', armTattoos: true },
@@ -1050,7 +1050,8 @@ export const PHOTO_REVALIDATED_OFFICIAL_SOURCES: Array<[string, string]> = [
   ['C. Bosh', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2547.png'],
   ['B. Beal', 'https://cdn.nba.com/headshots/nba/latest/1040x760/203078.png'],
   ['P. George', 'https://cdn.nba.com/headshots/nba/latest/260x190/202331.png'],
-  ['K. Thompson', 'https://cdn.nba.com/headshots/nba/latest/260x190/202691.png']
+  ['K. Thompson', 'https://cdn.nba.com/headshots/nba/latest/260x190/202691.png'],
+  ['J. Brown', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1627759.png']
 ];
 
 const POSITION_STAT_INDEX: Record<Position, number> = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 };
