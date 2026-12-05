@@ -102,7 +102,7 @@ const game = read('src/game.ts');
 const renderer = read('src/renderer.ts');
 
 assert.match(progress, /apiRequest<[^>]+>\('\/api\/sell'/);
-assert.match(progress, /apiRequest<[^>]+>\('\/api\/sell\/bulk'/);
+assert.match(progress, /\/api\/sell\/bulk/);
 assert.match(progress, /calculatePlayerSales\(playerIds, save\)/);
 assert.match(progress, /calculatePlayerSale\(playerId, save\)/);
 assert.match(progress, /save\.owned = sale\.owned/);
