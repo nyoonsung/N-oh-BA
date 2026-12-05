@@ -98,6 +98,11 @@ export function calculatePlayerSales(playerIdsRaw: unknown, state: PlayerSaleSta
     return { ok: false, error: '판매 선수 목록이 올바르지 않습니다.' };
   }
 
+  if (!state || !Array.isArray(state.owned) || !Array.isArray(state.lineup) ||
+      !Number.isSafeInteger(state.gold) || state.gold < 0) {
+    return { ok: false, error: '보유 선수 정보가 올바르지 않습니다.' };
+  }
+
   const playerIds = playerIdsRaw.map((id) => id.trim());
   if (new Set(playerIds).size !== playerIds.length) {
     return { ok: false, error: '중복된 선수가 판매 목록에 포함되어 있습니다.' };
