@@ -1243,6 +1243,7 @@ function showLeagueScreen(): void {
 
 function showTrainingScreen(): void {
   disconnectPvp();
+  setCourtTheme(selectedCourtTheme);
   setPaused(false);
   resultOverlay.hidden = true;
   gameScreen.classList.remove('active', 'overlay-open');
