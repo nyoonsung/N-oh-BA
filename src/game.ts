@@ -3,7 +3,7 @@ import {
   applyBackcourtShotPenalty, clamp, distance2D, getShotDistanceMultiplier, isBackcourtShot, isThreePointSpot, type TeamId
 } from './constants';
 import type { PlayerProfile } from './players';
-import { choosePassTarget, estimateShotChance, getAIIntent, goalXForTeam, passIsSafe } from './ai';
+import { choosePassTarget, estimateShotChance, getAIIntent, goalXForTeam, passIsSafe, type AIIntent } from './ai';
 import {
   attachBall, createActor, createBall, getShotStaminaCost, launchShot, makeLooseBall, moveActor, passBall, releaseOwner, solveArc,
   separateActors, stepBall, updateHeldBall, type Actor, type Ball, type BoxScore
@@ -84,6 +84,10 @@ export class GameEngine {
   actors: Actor[] = [];
   /** Reused team partitions; the roster remains fixed during a match. */
   private readonly aiTeamActors: [Actor[], Actor[]] = [[], []];
+  /** One reusable AI result object per roster slot, allocated once per match. */
+  private readonly aiIntentBuffers: AIIntent[] = Array.from({ length: 6 }, () => ({
+    moveX: 0, moveY: 0, turbo: false, action: 'none'
+  }));
   ball: Ball | null = null;
   score: [number, number] = [0, 0];
   quarter = 1;
@@ -362,8 +366,8 @@ export class GameEngine {
       onFire: this.onFireTeam === 1, skill: this.networkMode ? TEAMMATE_SKILL : this.cpuSkill,
       inbound: inboundPlan
     };
-    const aiContextFor = (team: TeamId) => team === 0 ? homeAiContext : awayAiContext;
-    for (const actor of this.actors) {
+    for (let actorIndex = 0; actorIndex < this.actors.length; actorIndex += 1) {
+      const actor = this.actors[actorIndex];
       actor.aiTimer = Math.max(0, actor.aiTimer - dt);
       let moveX = 0;
       let moveY = 0;
@@ -374,7 +378,9 @@ export class GameEngine {
       } else if (this.networkMode && actor.id === this.remoteControlledId) {
         moveX = remoteInput.moveX; moveY = remoteInput.moveY; turbo = remoteInput.turbo;
       } else {
-        const intent = getAIIntent(actor, aiContextFor(actor.team), this.gameTime);
+        const intent = getAIIntent(
+          actor, actor.team === 0 ? homeAiContext : awayAiContext, this.gameTime, this.aiIntentBuffers[actorIndex]
+        );
         moveX = intent.moveX; moveY = intent.moveY; turbo = intent.turbo;
         if (intent.action !== 'none' && actor.cooldown <= 0 && this.inboundTimer <= 0 && this.deadTimer <= 0 && !this.pendingQuarterEnd) {
           this.executeAIAction(actor, intent.action);
