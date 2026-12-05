@@ -3402,3 +3402,21 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .player-roster-panel .sale-player-card .sale-player-action { grid-column: 4; }
   .player-roster-panel .sale-player-card .sale-select-cell input { width: 15px; height: 15px; }
 }
+
+/* Keep the new fourth action-grid column above the older three-column roster rules. */
+.player-roster-panel .sale-player-card {
+  grid-template-columns: 24px 54px minmax(0, 1fr) 116px;
+}
+.player-roster-panel .sale-player-card .sale-player-action { grid-column: 4; }
+@media (max-width: 700px) {
+  .player-roster-panel .sale-player-card {
+    grid-template-columns: 20px 44px minmax(0, 1fr) 88px;
+  }
+  .player-roster-panel .sale-player-card .sale-player-action { grid-column: 4; }
+}
+@media (max-width: 420px) {
+  .player-roster-panel .sale-player-card {
+    grid-template-columns: 18px 40px minmax(0, 1fr) 78px;
+  }
+  .player-roster-panel .sale-player-card .sale-player-action { grid-column: 4; }
+}
