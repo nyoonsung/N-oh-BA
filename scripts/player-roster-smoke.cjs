@@ -112,7 +112,7 @@ assert.equal(playerByName('R. Westbrook').appearance.beardStyle, 'none');
 assert.equal(playerByName('G. Payton').appearance.hairStyle, 'buzz');
 assert.equal(playerByName('J. Murray').appearance.hairStyle, 'afro');
 const photoReviewed = require(playersPath).PHOTO_REVIEWED_PLAYER_SOURCES;
-assert.equal(photoReviewed.length, 33, 'The visual-review audit list must contain 33 individually checked players.');
+assert.equal(photoReviewed.length, 34, 'The visual-review audit list must contain 34 individually checked players.');
 assert.equal(new Set(photoReviewed.map(([name]) => name)).size, photoReviewed.length, 'Every photo-reviewed player must be listed once.');
 for (const [name, sourceRef] of photoReviewed) {
   assert.ok(PLAYERS.some((player) => player.name === name), 'Photo review must map to a roster player: ' + name);
