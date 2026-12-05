@@ -603,6 +603,8 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'D. Fox': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#151419', hairAccentColor: '#56443b', facialHairColor: '#211b1c', headShape: 'round', armTattoos: true },
   'J. Harden': { hairStyle: 'bald', beardStyle: 'full_beard', hairColor: '#18171a', hairAccentColor: '#514039', facialHairColor: '#21191a', headShape: 'round', armTattoos: true },
   'M. Johnson': { hairStyle: 'short', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#4d3a32', facialHairColor: '#1d1718', headShape: 'square' },
+  'M. Smart': { hairStyle: 'braids', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
+  'T. Rozier': { hairStyle: 'buzz', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
   'A. Hardaway': { hairStyle: 'buzz', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square' },
   'J. Rose': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square' },
   'C. Billups': { hairStyle: 'bald', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#82766a', headShape: 'round' },
@@ -610,7 +612,7 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'G. Hill': { hairStyle: 'buzz', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square' },
   'D. Williams': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#49352d', hairAccentColor: '#98704d', facialHairColor: '#59402f', headShape: 'round' },
   'J. Wall': { hairStyle: 'fade', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
-  'J. Kidd': { hairStyle: 'bald', beardStyle: 'stubble', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'long' },
+  'J. Kidd': { hairStyle: 'bald', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'long' },
   'D. Green': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
   'D. Green PF': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
   'M. Robinson': { hairStyle: 'afro', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round', headband: true, headbandColor: '#f5f0e5' },
@@ -999,6 +1001,30 @@ export const PHOTO_REVIEWED_PLAYER_SOURCES: Array<[string, string]> = [
   [
     "K. Walker",
     "turn567510image6"
+  ],
+  [
+    "B. Davis",
+    "turn829176image0"
+  ],
+  [
+    "C. Sexton",
+    "turn829176image1"
+  ],
+  [
+    "M. Smart",
+    "turn829176image3"
+  ],
+  [
+    "T. Rozier",
+    "turn829176image4"
+  ],
+  [
+    "M. Johnson",
+    "turn829176image5"
+  ],
+  [
+    "J. Kidd",
+    "turn829176image6"
   ]
 ];
 
