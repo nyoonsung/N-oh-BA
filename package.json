@@ -17,7 +17,8 @@
     "test:buzzer": "node scripts/buzzer-replay-smoke.cjs",
     "test:uniforms": "node scripts/uniform-smoke.cjs",
     "test:draw-batch": "node scripts/draw-batch-smoke.cjs",
-    "test:pvp-performance": "node scripts/pvp-performance-smoke.cjs"
+    "test:pvp-performance": "node scripts/pvp-performance-smoke.cjs",
+    "test:courts": "node scripts/court-theme-smoke.cjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261202.1",
