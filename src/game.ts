@@ -328,8 +328,8 @@ export class GameEngine {
     if (this.state !== 'playing') return;
 
     // ---------------- user input ----------------
-    if (input.switchPressed && !this.demoMode) this.switchControlledPlayer(0);
-    if (this.networkMode && remoteInput.switchPressed) this.switchControlledPlayer(1);
+    if (!this.pendingQuarterEnd && input.switchPressed && !this.demoMode) this.switchControlledPlayer(0);
+    if (!this.pendingQuarterEnd && this.networkMode && remoteInput.switchPressed) this.switchControlledPlayer(1);
     const me = this.demoMode ? undefined : this.actors.find((actor) => actor.id === this.controlledId);
     const remote = this.networkMode ? this.actors.find((actor) => actor.id === this.remoteControlledId) : undefined;
     if (me) this.applyHumanInput(me, input, ball);
@@ -368,8 +368,10 @@ export class GameEngine {
     }
     separateActors(this.actors);
     for (const actor of this.actors) this.updateView(actor, dt);
-    this.autoSwitchDefender(dt, 0);
-    if (this.networkMode) this.autoSwitchDefender(dt, 1);
+    if (!this.pendingQuarterEnd) {
+      this.autoSwitchDefender(dt, 0);
+      if (this.networkMode) this.autoSwitchDefender(dt, 1);
+    }
 
     // ---------------- shots in progress ----------------
     for (const actor of this.actors) {
