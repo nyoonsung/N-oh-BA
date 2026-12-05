@@ -74,7 +74,7 @@ assert.equal(playerByName('S. Francis').appearance.hairStyle, 'short');
 assert.equal(playerByName('K. Johnson').appearance.beardStyle, 'mustache');
 assert.equal(playerByName('S. Cassell').appearance.hairStyle, 'bald');
 assert.equal(playerByName('M. Bogues').appearance.beardStyle, 'mustache');
-assert.equal(playerByName('M. Price').appearance.hairColor, '#76533a');
+assert.equal(playerByName('M. Price').appearance.hairColor, '#8a674b');
 assert.equal(playerByName('T. Hardaway PG').appearance.hairStyle, 'bald');
 assert.equal(playerByName('P. Hardaway').appearance.beardStyle, 'goatee');
 assert.equal(playerByName('T. Parker').appearance.hairStyle, 'buzz');
