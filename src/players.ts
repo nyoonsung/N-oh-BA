@@ -748,7 +748,7 @@ if (STARTER_PLAYERS.length !== 5 || invalidStarter || new Set(STARTER_PLAYERS.ma
   throw new Error('Starter roster integrity check failed: expected five unique starters with valid 1.0–10.0 ratings.');
 }
 
-/** Every player that can appear in the game: starters plus the 350-player draw pool. */
+/** Every player that can appear in the game: five starters plus the 400-player collectible pool. */
 export const ALL_PLAYERS: PlayerProfile[] = [...STARTER_PLAYERS, ...PLAYERS];
 
 export function findPlayer(id: string): PlayerProfile | undefined {
