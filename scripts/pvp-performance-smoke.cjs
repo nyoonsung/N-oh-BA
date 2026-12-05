@@ -8,6 +8,8 @@ const worker = fs.readFileSync('worker/index.ts', 'utf8');
 const renderer = fs.readFileSync('src/renderer.ts', 'utf8');
 const game = fs.readFileSync('src/game.ts', 'utf8');
 const ai = fs.readFileSync('src/ai.ts', 'utf8');
+const physics = fs.readFileSync('src/physics.ts', 'utf8');
+const random = fs.readFileSync('src/random.ts', 'utf8');
 
 assert.match(main, /PVP_INPUT_BATCH_SIZE = 2/, 'PVP input should be sent in two-frame batches');
 assert.match(main, /protocol: 2/, 'new clients should negotiate batched frames');
@@ -24,6 +26,27 @@ assert.match(main, /PVP_FRAME_QUEUE_CAPACITY = 600/, 'incoming PVP frames should
 assert.match(main, /pvpFrameQueue: Array<PvpFramePair \| undefined>/, 'incoming PVP frames should use a ring buffer');
 assert.match(main, /pvpFrameQueue\[queueIndex\]/, 'PVP simulation should consume frames by ring-buffer index');
 assert.match(main, /function queuePvpFrame\(/, 'incoming frames should be range-checked before queueing');
+assert.match(main, /PVP_MAX_PENDING_INPUT_FRAMES = 180/, 'outgoing pending inputs should have a hard upper bound');
+assert.match(main, /pvpOutgoingBatch\.length < PVP_MAX_PENDING_INPUT_FRAMES/, 'PVP should stop accumulating input snapshots at its queue limit');
+assert.match(main, /Math\.min\(pvpSimulationAccumulator \+ elapsed, FIXED_DT \* 8\)/, 'PVP catch-up time should be bounded while waiting for paired frames');
+assert.match(main, /swapGameRandomState\(pvpRandomState\)/, 'PVP fixed steps should not allocate a seeded-random callback');
+assert.match(random, /export function swapGameRandomState\(/, 'deterministic random state should support allocation-free swapping');
+
+assert.match(ai, /output\?: AIIntent/, 'AI intent calculation should accept a reusable result object');
+assert.match(ai, /function setIntentToward\(/, 'AI steering should write directly into its result object');
+assert.doesNotMatch(ai, /const intent: AIIntent = \{/, 'AI should not allocate a fresh intent for every player tick');
+assert.match(game, /private readonly aiIntentBuffers: AIIntent\[\]/, 'the match should keep one reusable AI result per roster slot');
+assert.match(game, /this\.aiIntentBuffers\[actorIndex\]/, 'the AI loop should pass its reusable result slot');
+
+assert.match(physics, /const movementProfileCache = new WeakMap<PlayerProfile, MovementProfileCache>/, 'immutable player movement coefficients should be cached');
+assert.match(physics, /profile\.accelRate/, 'movement should reuse cached acceleration coefficients');
+assert.doesNotMatch(physics, /\['shoot', 'dunk', 'pass', 'block', 'jump'\]\.includes\(actor\.action\)/, 'movement should avoid action-state array allocation in the hot loop');
+
+assert.match(game, /const HOOP_X_COORDINATES = \[HOOPS\.left\.x, HOOPS\.right\.x\]/, 'hoop effect iteration should use a static coordinate list');
+assert.doesNotMatch(game, /Object\.keys\(this\.netSway\)/, 'simulation should not allocate object keys every frame');
+assert.match(renderer, /const sceneDrawablePool: SceneDrawable\[\] = \[\]/, 'rendering should pool scene draw commands');
+assert.match(renderer, /sceneDrawableOrder\.sort\(compareSceneDrawables\)/, 'render depth order should be sorted without callback closures');
+assert.doesNotMatch(renderer, /const drawables: Array<\{ y: number; draw: \(\) => void \}>/, 'renderer should not allocate draw closures every frame');
 
 assert.match(worker, /message\.type === 'input-batch'/, 'room should accept batched inputs');
 assert.match(worker, /rawFrames\.length > 4/, 'room should cap batch size');
