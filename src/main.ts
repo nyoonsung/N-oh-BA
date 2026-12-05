@@ -800,7 +800,10 @@ async function sellPlayerFromRoster(playerId: string): Promise<void> {
   if (!accepted) return;
 
   playerSelling = true;
+  rosterGrid.querySelectorAll<HTMLInputElement>('[data-sale-select]').forEach((input) => { input.disabled = true; });
   rosterGrid.querySelectorAll<HTMLButtonElement>('[data-sell-player]').forEach((button) => { button.disabled = true; });
+  bulkSaleSelectAll.disabled = true;
+  bulkSaleButton.disabled = true;
   rosterTip.textContent = '선수를 판매하고 있습니다...';
   try {
     const sold = await sellOwnedPlayer(playerId);
@@ -817,6 +820,7 @@ async function sellPlayerFromRoster(playerId: string): Promise<void> {
     rosterTip.classList.add('error');
   } finally {
     playerSelling = false;
+    syncBulkSaleControls();
   }
 }
 
@@ -834,9 +838,9 @@ async function sellSelectedPlayers(): Promise<void> {
   const names = selected.slice(0, 5).map((player) => localizePlayerName(player.name)).join(', ');
   const more = selected.length > 5 ? ' 외 ' + (selected.length - 5) + '명' : '';
   const accepted = window.confirm(
-    selected.length + '명의 선수를 한 번에 판매할까요?\\n' +
-    names + more + '\\n' +
-    '총 ' + expectedGold.toLocaleString('ko-KR') + 'G를 받습니다.\\n' +
+    selected.length + '명의 선수를 한 번에 판매할까요?\n' +
+    names + more + '\n' +
+    '총 ' + expectedGold.toLocaleString('ko-KR') + 'G를 받습니다.\n' +
     '선발 라인업에 포함된 선수도 자동으로 제외됩니다.'
   );
   if (!accepted) return;
