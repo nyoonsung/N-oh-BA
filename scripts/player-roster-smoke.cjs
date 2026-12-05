@@ -85,7 +85,7 @@ assert.equal(playerByName('J. Brunson').appearance.hairStyle, 'braids');
 assert.equal(playerByName('D. Garland').appearance.hairStyle, 'braids');
 assert.equal(playerByName('D. Garland PG').appearance.hairStyle, 'braids');
 assert.equal(playerByName('C. Cunningham').appearance.hairStyle, 'afro');
-assert.equal(playerByName('J. Murray').appearance.hairStyle, 'dreads');
+assert.equal(playerByName('J. Murray').appearance.hairStyle, 'afro');
 assert.equal(playerByName('T. Maxey').appearance.hairStyle, 'braids');
 assert.equal(playerByName('D. White').appearance.hairStyle, 'bald');
 assert.equal(playerByName('C. Sexton').appearance.hairStyle, 'afro');
