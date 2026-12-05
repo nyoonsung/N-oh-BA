@@ -1,5 +1,5 @@
 import { gameRandom } from './random';
-import { HOOPS, PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH, applyBackcourtShotPenalty, clamp, distance2D, isBackcourtShot, isThreePointSpot } from './constants';
+import { HOOPS, PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH, applyBackcourtShotPenalty, clamp, distance2D, getShotDistanceMultiplier, isBackcourtShot, isThreePointSpot } from './constants';
 import type { Actor, Ball } from './physics';
 
 export interface AIIntent {
@@ -56,7 +56,10 @@ export function estimateShotChance(shooter: Actor, opponents: Actor[], hoopX: nu
   const contest = opponents.reduce((m, o) => Math.min(m, distance2D(shooter.x, shooter.y, o.x, o.y)), 999);
   if (contest < 80) chance -= (80 - contest) * 0.004;
   const inBackcourt = isBackcourtShot(shooter.x, hoopX);
-  if (applyBackcourtPenalty) chance = applyBackcourtShotPenalty(chance, shooter.x, hoopX);
+  if (applyBackcourtPenalty) {
+    chance *= getShotDistanceMultiplier(distance);
+    chance = applyBackcourtShotPenalty(chance, shooter.x, hoopX);
+  }
   return { chance: clamp(chance, applyBackcourtPenalty && inBackcourt ? 0.005 : 0.04, 0.95), value, distance };
 }
 
