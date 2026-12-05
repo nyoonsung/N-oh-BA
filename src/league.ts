@@ -1,4 +1,4 @@
-import { PLAYERS, type PlayerProfile, type Position } from './players';
+import { PLAYERS, type PlayerProfile, type PlayerUniform, type Position, type UniformPattern } from './players';
 
 export type Conference = 'Eastern' | 'Western';
 export type LeagueStage = 'regular' | 'playIn' | 'playoffs' | 'eliminated' | 'champion';
@@ -70,7 +70,7 @@ export const NBA_TEAMS: NBATeam[] = [
   { id:'SAC',name:'Sacramento Kings',conference:'Western',division:'Pacific',strength:85,colors:['#5A2D81','#63727A'],roster:[player('Malik Monk','PG',0,'D. Fox'),player('Zach LaVine','SG',8,'Z. LaVine'),player('Domantas Sabonis','C',11,'D. Sabonis')] },
 
   { id:'DAL',name:'Dallas Mavericks',conference:'Western',division:'Southwest',strength:87,colors:['#00538C','#B8C4CA'],roster:[player('Kyrie Irving','PG',11,'K. Irving'),player('Dereck Lively II','C',2,'C. Holmgren'),player('Naji Marshall','SF',3,'P. George')] },
-  { id:'HOU',name:'Houston Rockets',conference:'Western',division:'Southwest',strength:91,colors:['#CE1141','#000000'],roster:[player('Amen Thompson','PG',1,'D. Fox'),player('Kevin Durant','SF',7,'K. Durant'),player('Fred VanVleet','PG',5,'S. Curry')] },
+  { id:'HOU',name:'Houston Rockets',conference:'Western',division:'Southwest',strength:91,colors:['#CE1141','#FEC524'],roster:[player('Amen Thompson','PG',1,'D. Fox'),player('Kevin Durant','SF',7,'K. Durant'),player('Fred VanVleet','PG',5,'S. Curry')] },
   { id:'MEM',name:'Memphis Grizzlies',conference:'Western',division:'Southwest',strength:85,colors:['#5D76A9','#12173F'],roster:[player('Scotty Pippen Jr.','PG',1,'R. Rondo'),player('Jerami Grant','SF',3,'P. George'),player('Zach Edey','C',14,'S. O\'Neal')] },
   { id:'NOP',name:'New Orleans Pelicans',conference:'Western',division:'Southwest',strength:84,colors:['#0C2340','#C8102E'],roster:[player('Zion Williamson','PF',1,'Z. Williamson'),player('Jordan Poole','SG',3,'J. Harden'),player('Dejounte Murray','PG',5,'D. Rose')] },
   { id:'SAS',name:'San Antonio Spurs',conference:'Western',division:'Southwest',strength:93,colors:['#C4CED4','#000000'],roster:[player('De’Aaron Fox','PG',4,'D. Fox'),player('Victor Wembanyama','C',1,'V. Wembanyama'),player('Dylan Harper','SG',2,'D. Mitchell')] }
@@ -99,9 +99,58 @@ export function getTeam(teamId: string | null | undefined): NBATeam | undefined 
 export function getConferenceTeams(conference: Conference): NBATeam[] {
   return NBA_TEAMS.filter((team) => team.conference === conference);
 }
-export function getTeamRoster(teamId: string): PlayerProfile[] {
+const UNIFORM_PATTERNS: Record<string, UniformPattern> = {
+  ATL: 'side-panel', BOS: 'classic', BKN: 'minimal', NYK: 'side-panel', PHI: 'double-stripe',
+  TOR: 'chevron', CHI: 'diagonal', CLE: 'double-stripe', DET: 'vertical-stripe',
+  IND: 'pinstripe', MIL: 'side-panel', CHA: 'gradient-band', MIA: 'gradient-band', ORL: 'pinstripe',
+  WAS: 'diagonal', DEN: 'side-panel', MIN: 'chevron', OKC: 'diagonal', POR: 'diagonal',
+  UTA: 'gradient-band', GSW: 'side-panel', LAC: 'double-stripe', LAL: 'side-panel',
+  PHX: 'double-stripe', SAC: 'vertical-stripe', DAL: 'diagonal',
+  HOU: 'pinstripe', MEM: 'side-panel', NOP: 'chevron', SAS: 'pinstripe'
+};
+
+function colorLuminance(hex: string): number {
+  const value = hex.replace('#', '');
+  if (!/^[a-f0-9]{6}$/i.test(value)) return 0.5;
+  const channels = [0, 2, 4].map((index) => parseInt(value.slice(index, index + 2), 16) / 255);
+  const linear = channels.map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+  return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+}
+
+function darkenUniformColor(hex: string): string {
+  const value = hex.replace('#', '');
+  if (!/^[a-f0-9]{6}$/i.test(value)) return '#18202a';
+  const channels = [0, 2, 4].map((index) => Math.max(0, Math.round(parseInt(value.slice(index, index + 2), 16) * 0.42)));
+  return '#' + channels.map((channel) => channel.toString(16).padStart(2, '0')).join('');
+}
+
+function makeTeamUniform(team: NBATeam, edition: 'association' | 'icon'): PlayerUniform {
+  const [primary, secondary] = team.colors;
+  const association = edition === 'association';
+  const base = association ? '#F4F2EA' : primary;
+  const numberCandidates = [secondary, '#FFFFFF', '#10141C'];
+  const number = association
+    ? primary
+    : numberCandidates.sort((a, b) => Math.abs(colorLuminance(b) - colorLuminance(base)) - Math.abs(colorLuminance(a) - colorLuminance(base)))[0];
+  return {
+    id: team.id + '-' + edition,
+    edition,
+    base,
+    shorts: base,
+    trim: association ? primary : secondary,
+    secondary,
+    patternColor: association ? primary : (Math.abs(colorLuminance(secondary) - colorLuminance(primary)) > 0.35 ? secondary : '#F4F2EA'),
+    dark: association ? '#B9B7B0' : darkenUniformColor(primary),
+    number,
+    mark: team.id,
+    pattern: UNIFORM_PATTERNS[team.id] ?? 'classic'
+  };
+}
+
+export function getTeamRoster(teamId: string, edition: 'association' | 'icon' = 'icon'): PlayerProfile[] {
   const team = getTeam(teamId);
   if (!team) return [];
+  const uniform = makeTeamUniform(team, edition);
   return team.roster.map((entry, index) => {
     const base = (entry.source ? PLAYERS.find((candidate) => candidate.name === entry.source) : undefined)
       ?? PLAYERS.find((candidate) => candidate.position === entry.position)
@@ -109,6 +158,7 @@ export function getTeamRoster(teamId: string): PlayerProfile[] {
     return {
       ...base,
       id: 'nba-' + team.id + '-' + index,
+      uniform,
       name: entry.name,
       position: entry.position,
       number: entry.number,
