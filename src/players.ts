@@ -610,6 +610,11 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'J. Rose': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square' },
   'C. Billups': { hairStyle: 'bald', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#82766a', headShape: 'round' },
   'K. Walker': { hairStyle: 'buzz', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round' },
+  'M. Beasley': { hairStyle: 'afro', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round', armTattoos: true },
+  'J. Poole': { hairStyle: 'afro', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round', armTattoos: true },
+  'J. Dumars': { hairStyle: 'short', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square' },
+  'R. Hamilton': { hairStyle: 'bald', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'long', headband: true, headbandColor: '#b82d36' },
+  'J. Richardson': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
   'L. Williams': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round', armTattoos: true },
   'J. Crawford': { hairStyle: 'short', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round', armTattoos: true },
   'B. Roy': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square' },
@@ -649,7 +654,7 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'K. Love': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#98724d', hairAccentColor: '#c9a575', facialHairColor: '#80654c', headShape: 'round' },
   'D. Robinson SG': { hairStyle: 'short', beardStyle: 'none', hairColor: '#49352d', hairAccentColor: '#98704d', facialHairColor: '#59402f', headShape: 'long' },
   'J. Hart': { hairStyle: 'braids', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round', headband: true, headbandColor: '#f06a2b' },
-  'B. Hield': { hairStyle: 'braids', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round', headband: true, headbandColor: '#f5f0e5' },
+  'B. Hield': { hairStyle: 'braids', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round', headband: true, headbandColor: '#111116' },
   'M. Monk': { hairStyle: 'afro', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round', armTattoos: true },
   'A. Simons': { hairStyle: 'afro', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round', armTattoos: true },
   'B. Herro': { hairStyle: 'buzz', beardStyle: 'goatee', hairColor: '#6f503a', hairAccentColor: '#a17a55', facialHairColor: '#59402f', headShape: 'long' },
@@ -1107,7 +1112,14 @@ export const PHOTO_REVALIDATED_OFFICIAL_SOURCES: Array<[string, string]> = [
   ['M. Redd', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2072.png'],
   ['J. Terry', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1891.png'],
   ['D. Sprewell', 'https://cdn.nba.com/headshots/nba/latest/1040x760/84.png'],
-  ['J. Stackhouse', 'https://cdn.nba.com/headshots/nba/latest/1040x760/711.png']
+  ['J. Stackhouse', 'https://cdn.nba.com/headshots/nba/latest/1040x760/711.png'],
+  ['B. Hield', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1627741.png'],
+  ['J. Poole', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1629673.png'],
+  ['A. Simons', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1629014.png'],
+  ['M. Beasley', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1627736.png'],
+  ['R. Hamilton', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1888.png'],
+  ['J. Dumars', 'https://cdn.nba.com/headshots/nba/latest/1040x760/247.png'],
+  ['J. Richardson', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2202.png']
 ];
 
 const POSITION_STAT_INDEX: Record<Position, number> = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 };
