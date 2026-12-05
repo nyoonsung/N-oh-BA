@@ -56,6 +56,20 @@ for (const player of roster) {
   const autoRelease = shooting.getShotAutoReleaseTime(mechanics.releaseAt, mechanics.meterCenter);
   assert.ok(Math.abs(shooting.getShotProgress(autoRelease, mechanics.releaseAt, mechanics.meterCenter) - 1) < 1e-9,
     player.name + ': automatic late release must end the meter');
+  assert.deepEqual(shooting.getShotMechanics(player), mechanics, player.name + ': signature timing must be deterministic');
+
+  let previousProgress = -1;
+  let previousFrame = -1;
+  for (let sample = 0; sample <= 100; sample += 1) {
+    const elapsed = autoRelease * sample / 100;
+    const progress = shooting.getShotProgress(elapsed, mechanics.releaseAt, mechanics.meterCenter);
+    const frame = shooting.getShotSpriteFrame(progress);
+    assert.ok(progress >= previousProgress, player.name + ': shot meter progress must never move backwards');
+    assert.ok(frame >= previousFrame, player.name + ': shot pose frame must never move backwards');
+    previousProgress = progress;
+    previousFrame = frame;
+  }
+  assert.equal(previousProgress, 1, player.name + ': the final shot pose must reach the release frame');
 
   for (const view of views) {
     for (let frame = 0; frame < shooting.SHOT_SPRITE_FRAMES; frame += 1) {
