@@ -599,7 +599,7 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'K. Irving': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#554139', facialHairColor: '#21191a', headShape: 'round', armTattoos: true },
   'T. Young': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#79583d', hairAccentColor: '#a7835f', facialHairColor: '#70503b', headShape: 'long' },
   'S. Gilgeous-Alexander': { hairStyle: 'braids', beardStyle: 'goatee', hairColor: '#151419', hairAccentColor: '#4c3831', facialHairColor: '#1d1719', headShape: 'long', headband: true, headbandColor: '#f5f0e5', armTattoos: true },
-  'J. Holiday': { hairStyle: 'dreads', beardStyle: 'none', hairColor: '#171519', hairAccentColor: '#52413a', facialHairColor: '#211a1c', headShape: 'square', headband: true, headbandColor: '#f5f0e5', wristbands: true },
+  'J. Holiday': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#171519', hairAccentColor: '#52413a', facialHairColor: '#211a1c', headShape: 'square', headband: true, headbandColor: '#f5f0e5', wristbands: true },
   'D. Fox': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#151419', hairAccentColor: '#56443b', facialHairColor: '#211b1c', headShape: 'round', armTattoos: true },
   'J. Harden': { hairStyle: 'bald', beardStyle: 'full_beard', hairColor: '#18171a', hairAccentColor: '#514039', facialHairColor: '#21191a', headShape: 'round', armTattoos: true },
   'M. Johnson': { hairStyle: 'short', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#4d3a32', facialHairColor: '#1d1718', headShape: 'square' },
