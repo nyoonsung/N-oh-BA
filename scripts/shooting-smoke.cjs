@@ -82,6 +82,8 @@ for (const player of roster) {
 }
 
 assert.equal(styles.size, 7, 'Expected all seven signature shot families to be used');
+assert.equal(shooting.getShotSpriteFrame(-1), 0, 'Shot sprite frames must clamp below zero');
+assert.equal(shooting.getShotSpriteFrame(2), 7, 'Shot sprite frames must clamp above the final frame');
 const signatureExpectations = {
   'S. Curry': 'one-motion',
   'K. Thompson': 'high-release',
