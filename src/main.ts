@@ -540,7 +540,22 @@ let pvpOutgoingBatch: Array<{ frame: number; input: GameInput }> = [];
 let lastPvpRenderTimestamp = 0;
 const PVP_INPUT_BATCH_SIZE = 2;
 const PVP_RENDER_INTERVAL = 1000 / 60;
-const pvpFrameQueue = new Map<number, PvpFramePair>();
+const PVP_SOCKET_BUFFER_LIMIT = 24 * 1024;
+const PVP_FRAME_QUEUE_CAPACITY = 600;
+const pvpFrameQueue: Array<PvpFramePair | undefined> = new Array(PVP_FRAME_QUEUE_CAPACITY);
+
+function queuePvpFrame(frame: number, home: GameInput, away: GameInput): void {
+  if (!Number.isSafeInteger(frame) || frame < pvpNextIncomingFrame ||
+      frame >= pvpNextIncomingFrame + PVP_FRAME_QUEUE_CAPACITY) return;
+  const index = frame % PVP_FRAME_QUEUE_CAPACITY;
+  const queued = pvpFrameQueue[index];
+  if (queued && queued.frame !== frame && queued.frame >= pvpNextIncomingFrame) return;
+  pvpFrameQueue[index] = { frame, home, away };
+}
+
+function clearPvpFrameQueue(): void {
+  pvpFrameQueue.fill(undefined);
+}
 const gameScreen = document.querySelector<HTMLElement>('#game-screen')!;
 const rosterGrid = document.querySelector<HTMLDivElement>('#roster-grid')!;
 const rosterSelectTab = document.querySelector<HTMLButtonElement>('#roster-select-tab')!;
@@ -1132,7 +1147,7 @@ function launchMatch(
     pvpSimulationAccumulator = 0;
     pvpOutgoingBatch = [];
     lastPvpRenderTimestamp = 0;
-    pvpFrameQueue.clear();
+    clearPvpFrameQueue();
   } else {
     game.start(userRoster, opponentRoster, cpuSkill);
     pvpStarted = false;
@@ -2254,6 +2269,21 @@ function setPvpStatus(message: string, error = false): void {
 function pvpSend(message: Record<string, unknown>): void {
   if (pvpSocket?.readyState === WebSocket.OPEN) pvpSocket.send(JSON.stringify(message));
 }
+
+/** Keep the browser's WebSocket send queue short instead of stacking stale input packets. */
+function flushPvpInputBatch(): void {
+  const socket = pvpSocket;
+  if (!socket || socket.readyState !== WebSocket.OPEN || socket.bufferedAmount > PVP_SOCKET_BUFFER_LIMIT) return;
+  while (pvpOutgoingBatch.length >= PVP_INPUT_BATCH_SIZE && socket.bufferedAmount <= PVP_SOCKET_BUFFER_LIMIT) {
+    const frames = pvpOutgoingBatch.slice(0, PVP_INPUT_BATCH_SIZE);
+    try {
+      socket.send(JSON.stringify({ type: 'input-batch', frames }));
+      pvpOutgoingBatch.splice(0, PVP_INPUT_BATCH_SIZE);
+    } catch {
+      break;
+    }
+  }
+}
 function disconnectPvp(): void {
   pvpIntentionalClose = true;
   if (pvpSocket?.readyState === WebSocket.OPEN) pvpSend({ type: 'leave' });
@@ -2351,18 +2381,12 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
       const frame = Number(message.frame);
       const home = message.home as GameInput;
       const away = message.away as GameInput;
-      if (Number.isSafeInteger(frame) && frame >= pvpNextIncomingFrame && frame < pvpNextIncomingFrame + 600 && home && away) {
-        pvpFrameQueue.set(frame, { frame, home, away });
-      }
+      if (home && away) queuePvpFrame(frame, home, away);
     } else if (message.type === 'frames' && Array.isArray(message.frames)) {
       for (const item of message.frames) {
         if (!item || typeof item !== 'object') continue;
         const pair = item as { frame?: unknown; home?: GameInput; away?: GameInput };
-        const frame = Number(pair.frame);
-        if (Number.isSafeInteger(frame) && frame >= pvpNextIncomingFrame &&
-            frame < pvpNextIncomingFrame + 600 && pair.home && pair.away) {
-          pvpFrameQueue.set(frame, { frame, home: pair.home, away: pair.away });
-        }
+        if (pair.home && pair.away) queuePvpFrame(Number(pair.frame), pair.home, pair.away);
       }
     } else if (message.type === 'verified-result') {
       const verifiedId = String(message.matchId ?? '').toLowerCase();
@@ -2583,10 +2607,7 @@ function frame(timestamp: number): void {
         pvpSendAccumulator -= FIXED_DT;
         sent += 1;
       }
-      if (pvpOutgoingBatch.length >= PVP_INPUT_BATCH_SIZE && pvpSocket?.readyState === WebSocket.OPEN) {
-        const frames = pvpOutgoingBatch.splice(0, PVP_INPUT_BATCH_SIZE);
-        pvpSend({ type: 'input-batch', frames });
-      }
+      if (pvpOutgoingBatch.length >= PVP_INPUT_BATCH_SIZE) flushPvpInputBatch();
       if (sent > 0) {
         pressed.clear();
         released.clear();
@@ -2599,12 +2620,13 @@ function frame(timestamp: number): void {
           pvpResumeAtFrame = null;
           pvpQuarterWaiting = false;
         }
-        const pair = pvpFrameQueue.get(pvpNextIncomingFrame);
-        if (!pair) break;
+        const queueIndex = pvpNextIncomingFrame % PVP_FRAME_QUEUE_CAPACITY;
+        const pair = pvpFrameQueue[queueIndex];
+        if (!pair || pair.frame !== pvpNextIncomingFrame) break;
         if (pvpRandomState) {
           withSeededRandom(pvpRandomState, () => game!.update(FIXED_DT, pair.home, pair.away));
         }
-        pvpFrameQueue.delete(pvpNextIncomingFrame);
+        pvpFrameQueue[queueIndex] = undefined;
         pvpNextIncomingFrame += 1;
         pvpSimulationAccumulator -= FIXED_DT;
         steps += 1;
