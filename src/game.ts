@@ -78,6 +78,7 @@ const EMPTY_INPUT: GameInput = {
 
 const CPU_SKILL = 0.38;
 const TEAMMATE_SKILL = 0.7;
+const HOOP_X_COORDINATES = [HOOPS.left.x, HOOPS.right.x] as const;
 
 export class GameEngine {
   actors: Actor[] = [];
@@ -280,10 +281,9 @@ export class GameEngine {
     this.cameraShake = Math.max(0, this.cameraShake - dt);
     this.cameraZoomPulse = Math.max(0, this.cameraZoomPulse - dt * 0.7);
     this.tickBuzzerReplay(dt);
-    for (const key of Object.keys(this.netSway)) {
-      const k = Number(key);
-      this.netSway[k] = Math.max(0, this.netSway[k] - dt * 1.6);
-      this.rimShake[k] = Math.max(0, this.rimShake[k] - dt * 3);
+    for (const hoopX of HOOP_X_COORDINATES) {
+      this.netSway[hoopX] = Math.max(0, this.netSway[hoopX] - dt * 1.6);
+      this.rimShake[hoopX] = Math.max(0, this.rimShake[hoopX] - dt * 3);
     }
     if (this.shotMeter && this.shotMeter.result) {
       this.shotMeter.resultTimer -= dt;
