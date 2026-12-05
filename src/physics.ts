@@ -9,13 +9,14 @@ import { getDunkAnimationFrame } from './dunking';
 import { getDunkBallHandOffset, getShotBallHandOffset, type SpriteView } from './pixel-sprite';
 import { getShotMechanics, getShotProgress, getShotSpriteFrame } from './shooting';
 
-export const STAMINA_TURBO_DRAIN_PER_SECOND = 28;
-export const STAMINA_NORMAL_MOVE_DRAIN_PER_SECOND = 2;
-export const STAMINA_IDLE_RECOVERY_PER_SECOND = 13;
+// Sprint lasts substantially longer; ordinary movement is intentionally light.
+export const STAMINA_TURBO_DRAIN_PER_SECOND = 12;
+export const STAMINA_NORMAL_MOVE_DRAIN_PER_SECOND = 1;
+export const STAMINA_IDLE_RECOVERY_PER_SECOND = 18;
 export const STAMINA_TURBO_MINIMUM = 10;
 
 export function getShotStaminaCost(kind: 'jumper' | 'layup' | 'dunk'): number {
-  return kind === 'dunk' ? 18 : kind === 'layup' ? 10 : 7;
+  return kind === 'dunk' ? 10 : kind === 'layup' ? 6 : 4;
 }
 
 export interface BoxScore {
