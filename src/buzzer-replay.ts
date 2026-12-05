@@ -14,7 +14,7 @@ export const BUZZER_ZOOM = 1.42;
 export const BUZZER_FLIGHT_ZOOM_SECONDS = 0.46;
 
 const smoothStep = (value: number): number => {
-  const t = Math.max(0, Math.min(1, value));
+  const t = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
   return t * t * (3 - 2 * t);
 };
 
@@ -68,5 +68,5 @@ export function getBuzzerZoom(replay: BuzzerReplay | null): number {
     return 1 + (BUZZER_ZOOM - 1) * smoothStep(replay.elapsed / BUZZER_FLIGHT_ZOOM_SECONDS);
   }
   if (replay.phase === 'result') return BUZZER_ZOOM;
-  return BUZZER_ZOOM - (BUZZER_ZOOM - 1) * smoothStep(replay.elapsed / BUZZER_RETURN_SECONDS);
+  return 1 + (BUZZER_ZOOM - 1) * (1 - smoothStep(replay.elapsed / BUZZER_RETURN_SECONDS));
 }
