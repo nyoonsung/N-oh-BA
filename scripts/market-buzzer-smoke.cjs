@@ -139,7 +139,7 @@ assert.match(worker, /'sell\/bulk'/);
 assert.match(worker, /private sellPlayer\(token: string \| null/);
 assert.match(worker, /calculatePlayerSale\(String\(playerIdRaw \?\? ''\), save\)/);
 assert.match(worker, /sale\.gold, JSON\.stringify\(sale\.owned\), JSON\.stringify\(sale\.lineup\)/);
-assert.match(worker, /'draw', 'sell', 'match\/start'/);
+assert.match(worker, /'draw', 'sell', 'sell\/bulk', 'match\/start'/);
 
 assert.match(game, /this\.buzzerReplay = \{ phase: 'flight'/);
 assert.match(game, /this\.resolveBuzzerReplay\('made'\)/);
