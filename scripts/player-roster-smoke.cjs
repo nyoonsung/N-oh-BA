@@ -56,7 +56,7 @@ assert.equal(playerByName('D. Robinson').appearance.beardStyle, 'none');
 assert.equal(playerByName('P. Ewing').appearance.beardStyle, 'mustache');
 assert.equal(playerByName('M. Bridges').appearance.beardStyle, 'full_beard');
 assert.equal(playerByName('P. George').appearance.hairStyle, 'short');
-assert.equal(playerByName('J. Brown').appearance.hairStyle, 'braids');
+assert.equal(playerByName('J. Brown').appearance.hairStyle, 'short');
 assert.equal(playerByName('O. Anunoby').appearance.hairStyle, 'afro');
 assert.equal(playerByName('J. Williams SF').appearance.hairStyle, 'braids');
 assert.equal(playerByName('P. Banchero').appearance.accessories.headband, true);
@@ -126,7 +126,7 @@ assert.equal(playerByName('G. Payton').appearance.hairStyle, 'buzz');
 assert.equal(playerByName('J. Murray').appearance.hairStyle, 'afro');
 
 const revalidatedPhotos = require(playersPath).PHOTO_REVALIDATED_OFFICIAL_SOURCES;
-assert.equal(revalidatedPhotos.length, 20, 'The current visual recheck batch must contain twenty individually opened official headshots.');
+assert.equal(revalidatedPhotos.length, 21, 'The current visual recheck batch must contain twenty-one individually opened official headshots.');
 assert.equal(new Set(revalidatedPhotos.map(([name]) => name)).size, revalidatedPhotos.length, 'The rechecked headshot list must not contain duplicate player records.');
 for (const [name, sourceUrl] of revalidatedPhotos) {
   assert.ok(PLAYERS.some((player) => player.name === name), 'Rechecked official photo must map to a roster player: ' + name);
