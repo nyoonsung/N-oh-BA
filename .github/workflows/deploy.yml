@@ -32,6 +32,8 @@ jobs:
           npm run test:dunks
           npx tsc src/players.ts src/economy.ts --module commonjs --target ES2022 --moduleResolution node --outDir /tmp/n-oh-ba-market-smoke --strict --skipLibCheck
           npm run test:market-buzzer -- /tmp/n-oh-ba-market-smoke/players.js /tmp/n-oh-ba-market-smoke/economy.js
+          npx tsc src/progress.ts --module commonjs --moduleResolution node --target ES2022 --outDir /tmp/n-oh-ba-draw-smoke --strict --skipLibCheck
+          npm run test:draw-batch -- /tmp/n-oh-ba-draw-smoke/progress.js worker/index.ts src/progress.ts src/main.ts
           npm run test:buzzer
           npx tsc src/physics.ts src/league.ts src/players.ts --module commonjs --moduleResolution node --target ES2022 --outDir /tmp/n-oh-ba-balance-smoke --strict --skipLibCheck
           node scripts/stamina-league-balance-smoke.cjs /tmp/n-oh-ba-balance-smoke/physics.js /tmp/n-oh-ba-balance-smoke/league.js /tmp/n-oh-ba-balance-smoke/players.js
