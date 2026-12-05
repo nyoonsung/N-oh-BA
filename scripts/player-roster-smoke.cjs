@@ -106,17 +106,23 @@ assert.equal(playerByName('M. Monk').appearance.hairStyle, 'afro');
 assert.equal(playerByName('A. Simons').appearance.hairStyle, 'afro');
 assert.equal(playerByName('B. Herro').appearance.hairStyle, 'buzz');
 assert.equal(playerByName('D. DiVincenzo').appearance.beardStyle, 'full_beard');
+assert.equal(playerByName('I. Thomas').appearance.beardStyle, 'none');
+assert.equal(playerByName('T. Parker').appearance.beardStyle, 'stubble');
+assert.equal(playerByName('A. Hardaway').appearance.hairStyle, 'buzz');
+assert.equal(playerByName('J. Rose').appearance.hairStyle, 'short');
+assert.equal(playerByName('C. Billups').appearance.beardStyle, 'full_beard');
+assert.equal(playerByName('K. Walker').appearance.beardStyle, 'full_beard');
 assert.equal(playerByName('J. Holiday').appearance.hairStyle, 'dreads');
 assert.equal(playerByName('J. Holiday').appearance.accessories.headband, true);
 assert.equal(playerByName('R. Westbrook').appearance.beardStyle, 'none');
 assert.equal(playerByName('G. Payton').appearance.hairStyle, 'buzz');
 assert.equal(playerByName('J. Murray').appearance.hairStyle, 'afro');
 const photoReviewed = require(playersPath).PHOTO_REVIEWED_PLAYER_SOURCES;
-assert.equal(photoReviewed.length, 34, 'The visual-review audit list must contain 34 individually checked players.');
+assert.equal(photoReviewed.length, 41, 'The visual-review audit list must contain 41 individually checked players.');
 assert.equal(new Set(photoReviewed.map(([name]) => name)).size, photoReviewed.length, 'Every photo-reviewed player must be listed once.');
 for (const [name, sourceRef] of photoReviewed) {
   assert.ok(PLAYERS.some((player) => player.name === name), 'Photo review must map to a roster player: ' + name);
-  assert.ok(/^turn\\d+image\\d+$/.test(sourceRef), 'Photo review must retain its image source reference: ' + name);
+  assert.ok(new RegExp('^turn[0-9]+image[0-9]+$').test(sourceRef), 'Photo review must retain its image source reference: ' + name);
 }
 assert.equal(playerByName('P. Siakam').appearance.accessories.headband, true);
 assert.equal(playerByName('J. Allen').appearance.accessories.headband, true);
