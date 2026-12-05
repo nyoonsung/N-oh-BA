@@ -126,7 +126,7 @@ assert.equal(playerByName('G. Payton').appearance.hairStyle, 'buzz');
 assert.equal(playerByName('J. Murray').appearance.hairStyle, 'afro');
 
 const revalidatedPhotos = require(playersPath).PHOTO_REVALIDATED_OFFICIAL_SOURCES;
-assert.equal(revalidatedPhotos.length, 70, 'The current visual recheck batch must contain seventy individually opened official headshots.');
+assert.equal(revalidatedPhotos.length, 77, 'The current visual recheck batch must contain seventy-seven individually opened official headshots.');
 assert.equal(new Set(revalidatedPhotos.map(([name]) => name)).size, revalidatedPhotos.length, 'The rechecked headshot list must not contain duplicate player records.');
 for (const [name, sourceUrl] of revalidatedPhotos) {
   assert.ok(PLAYERS.some((player) => player.name === name), 'Rechecked official photo must map to a roster player: ' + name);
@@ -171,6 +171,15 @@ assert.equal(PLAYERS.find((player) => player.name === 'H. Greer').appearance.bea
 assert.equal(PLAYERS.find((player) => player.name === 'W. Davis SG').appearance.beardStyle, 'mustache');
 assert.equal(PLAYERS.find((player) => player.name === 'C. Mobley').appearance.beardStyle, 'none');
 assert.equal(PLAYERS.find((player) => player.name === 'B. Gordon').appearance.beardStyle, 'full_beard');
+assert.equal(PLAYERS.find((player) => player.name === 'D. Waiters').appearance.hairStyle, 'buzz');
+assert.equal(PLAYERS.find((player) => player.name === 'D. Waiters').appearance.beardStyle, 'stubble');
+assert.equal(PLAYERS.find((player) => player.name === 'C. Thomas SG').appearance.hairStyle, 'braids');
+assert.equal(PLAYERS.find((player) => player.name === 'D. Green PF').appearance.beardStyle, 'full_beard');
+assert.equal(PLAYERS.find((player) => player.name === 'A. Afflalo').appearance.hairStyle, 'bald');
+assert.equal(PLAYERS.find((player) => player.name === 'J. Smith SG').appearance.accessories.armTattoos, true);
+assert.equal(PLAYERS.find((player) => player.name === 'B. Rush SG').appearance.hairStyle, 'braids');
+assert.equal(PLAYERS.find((player) => player.name === 'E. Turner SG').appearance.hairStyle, 'afro');
+
 
 
 
