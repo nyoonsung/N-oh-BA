@@ -81,6 +81,8 @@ const TEAMMATE_SKILL = 0.7;
 
 export class GameEngine {
   actors: Actor[] = [];
+  /** Reused team partitions; the roster remains fixed during a match. */
+  private readonly aiTeamActors: [Actor[], Actor[]] = [[], []];
   ball: Ball | null = null;
   score: [number, number] = [0, 0];
   quarter = 1;
@@ -341,14 +343,22 @@ export class GameEngine {
     if (remote) this.applyHumanInput(remote, remoteInput, ball);
 
     // ---------------- movement & AI ----------------
+    const homeActors = this.aiTeamActors[0], awayActors = this.aiTeamActors[1];
+    homeActors.length = 0;
+    awayActors.length = 0;
+    for (const rosterActor of this.actors) {
+      (rosterActor.team === 0 ? homeActors : awayActors).push(rosterActor);
+    }
     const inboundPlan = ball.mode === 'inbound' ? this.inboundPlan : null;
     const homeAiContext = {
-      actors: this.actors, ball, quarter: this.quarter, shotClock: this.shotClock,
-      onFire: this.onFireTeam === 0, skill: this.networkMode ? TEAMMATE_SKILL : TEAMMATE_SKILL,
+      actors: this.actors, teammates: homeActors, opponents: awayActors,
+      ball, quarter: this.quarter, shotClock: this.shotClock,
+      onFire: this.onFireTeam === 0, skill: TEAMMATE_SKILL,
       inbound: inboundPlan
     };
     const awayAiContext = {
-      actors: this.actors, ball, quarter: this.quarter, shotClock: this.shotClock,
+      actors: this.actors, teammates: awayActors, opponents: homeActors,
+      ball, quarter: this.quarter, shotClock: this.shotClock,
       onFire: this.onFireTeam === 1, skill: this.networkMode ? TEAMMATE_SKILL : this.cpuSkill,
       inbound: inboundPlan
     };
