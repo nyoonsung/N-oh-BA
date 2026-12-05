@@ -1,6 +1,6 @@
 import { PLAYERS, STARTER_PLAYERS, findPlayer, type PlayerProfile } from './players';
 import {
-  DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, calculatePlayerSale, rollDraw,
+  DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, calculatePlayerSale, calculatePlayerSales, rollDraw,
   type DrawRarity, type MatchOutcome
 } from './economy';
 import { apiRequest, isLoggedIn } from './account';
@@ -137,6 +137,54 @@ export interface SellPlayerResult {
   player: PlayerProfile;
   rarity: DrawRarity;
   goldEarned: number;
+}
+
+export interface SellPlayersResult {
+  players: SellPlayerResult[];
+  totalGoldEarned: number;
+}
+
+/** Sells a selected group atomically and removes them from any saved lineup. */
+export async function sellOwnedPlayers(playerIds: string[]): Promise<SellPlayersResult> {
+  const sale = calculatePlayerSales(playerIds, save);
+  if (!sale.ok) throw new Error(sale.error);
+
+  if (isLoggedIn()) {
+    const data = await apiRequest<{
+      results: Array<{ playerId: string; rarity: DrawRarity; goldEarned: number }>;
+      totalGoldEarned: number;
+      save: SaveData;
+    }>('/api/sell/bulk', { playerIds: sale.sales.map((item) => item.playerId) });
+
+    const returnedIds = Array.isArray(data.results) ? data.results.map((item) => item.playerId).sort() : [];
+    const expectedIds = sale.sales.map((item) => item.playerId).sort();
+    if (returnedIds.length !== expectedIds.length || returnedIds.some((id, index) => id !== expectedIds[index]) ||
+        data.totalGoldEarned !== sale.totalGoldEarned) {
+      throw new Error('서버의 일괄 판매 결과가 일치하지 않습니다. 보유 선수 정보를 다시 확인해 주세요.');
+    }
+    save = normalizeSave(data.save);
+    return {
+      players: data.results.map((item) => ({
+        player: findPlayer(item.playerId)!,
+        rarity: item.rarity,
+        goldEarned: item.goldEarned
+      })),
+      totalGoldEarned: data.totalGoldEarned
+    };
+  }
+
+  save.gold = sale.gold;
+  save.owned = sale.owned;
+  save.lineup = sale.lineup;
+  writeSave();
+  return {
+    players: sale.sales.map((item) => ({
+      player: item.player,
+      rarity: item.rarity,
+      goldEarned: item.goldEarned
+    })),
+    totalGoldEarned: sale.totalGoldEarned
+  };
 }
 
 /** Sells one owned non-starter player and removes them from any saved lineup. */
