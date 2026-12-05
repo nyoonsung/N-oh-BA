@@ -2623,7 +2623,7 @@ function frame(timestamp: number): void {
         released.clear();
       }
       // Do not bank unbounded wall-time while waiting for the other peer.
-      // This caps catch-up work to the same eight fixed steps processed below.
+      // This caps catch-up work to the same four fixed steps processed below.
       pvpSimulationAccumulator = Math.min(pvpSimulationAccumulator + elapsed, FIXED_DT * PVP_MAX_SIMULATION_STEPS_PER_FRAME);
       let steps = 0;
       while (pvpSimulationAccumulator >= FIXED_DT && steps < PVP_MAX_SIMULATION_STEPS_PER_FRAME) {
