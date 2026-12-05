@@ -1283,7 +1283,7 @@ export function buildPlayerSprite(
   // Team wordmark and player number are part of the uniform, not separate UI labels.
   if (!side) {
     const mark = back
-      ? (player.name.trim().split(/\\s+/).pop() ?? player.name).replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase()
+      ? (player.name.trim().split(/\s+/).pop() ?? player.name).replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase()
       : (uniform?.mark ?? '');
     if (mark) drawUniformMark(pc, mark, cx, Math.round(shY + 1), numberRgb, jersey.deep);
     drawNumber(pc, player.number, cx, Math.round(shY + 8), numberRgb, jersey.deep);
