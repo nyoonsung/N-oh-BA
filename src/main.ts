@@ -10,7 +10,7 @@ import { drawPlayerPortrait } from './player-sprite';
 import { prewarmPlayerSprites, trimPlayerSpriteCache } from './pixel-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
 import { withSeededRandom, type RandomState } from './random';
-import { renderGame, setControlHintMode } from './renderer';
+import { COURT_THEMES, drawCourtPreview, renderGame, setControlHintMode, setCourtTheme, type CourtThemeId } from './renderer';
 import { unlockAudio } from './audio';
 import { ApiError, apiRequest, getProfile, getSessionToken, hasStoredToken, isLoggedIn, login, logout, register, restoreSession, serverAvailable } from './account';
 import { beginMatch, getLeagueCareer, saveLeagueCareer, useAccountSave, type SaveData } from './progress';
@@ -47,6 +47,13 @@ app.innerHTML = `
           <button class="mode-switch-btn" id="trade-btn" type="button" hidden><b>선수 거래</b><small>온라인 이용자 · 선수 / 골드</small></button>
         </div>
       </div>
+      <section class="court-theme-picker" aria-label="구장 디자인 선택">
+        <div class="court-theme-picker-heading">
+          <div><p>COURT SELECT / YOUR HOME FLOOR</p><h3>오늘 경기할 구장을 선택하세요</h3><small>코트 크기와 경기 규칙은 그대로, 경기장 분위기만 바뀝니다.</small></div>
+          <div class="court-theme-current"><span>현재 선택</span><strong data-court-theme-current>네온 실내 체육관</strong></div>
+        </div>
+        <div class="court-theme-options"></div>
+      </section>
       <div class="player-select-window">
         <header class="player-select-header">
           <div>
@@ -155,6 +162,13 @@ app.innerHTML = `
           <div><p>NBA FRANCHISE MODE / 2026-27</p><h2>NBA 리그 모드</h2><span>30개 구단 · 동부 / 서부 콘퍼런스 · 14경기 정규시즌</span></div>
           <button class="hud-btn" id="league-back-btn" type="button">연습 경기로</button>
         </header>
+        <section class="court-theme-picker league-court-theme-picker" aria-label="리그 구장 디자인 선택">
+          <div class="court-theme-picker-heading">
+            <div><p>COURT SELECT / HOME ARENA</p><h3>리그 경기장 디자인</h3><small>선택한 구장은 시즌 경기와 플레이오프에도 적용됩니다.</small></div>
+            <div class="court-theme-current"><span>현재 선택</span><strong data-court-theme-current>네온 실내 체육관</strong></div>
+          </div>
+          <div class="court-theme-options"></div>
+        </section>
         <div id="league-team-select" class="league-team-select">
           <div class="league-section-heading"><div><p>CHOOSE YOUR FRANCHISE</p><h3>응원하는 구단을 선택하세요</h3><span>선택한 구단의 콘퍼런스에서 한 시즌을 치릅니다.</span></div></div>
           <div class="league-conference-tabs"><button class="tab active" id="league-east-btn" type="button">동부 콘퍼런스</button><button class="tab" id="league-west-btn" type="button">서부 콘퍼런스</button></div>
@@ -433,6 +447,61 @@ let leagueConferenceFilter: Conference = 'Eastern';
 let matchMode: 'practice' | 'league' | 'training' | 'pvp' = 'practice';
 let lobbyMode: 'practice' | 'pvp' = 'practice';
 let currentTrainingMode: 'shoot' | 'block' | 'steal' = 'shoot';
+const COURT_THEME_STORAGE_KEY = 'n-oh-ba-court-theme';
+function readSavedCourtTheme(): CourtThemeId {
+  try {
+    const saved = window.localStorage.getItem(COURT_THEME_STORAGE_KEY);
+    return COURT_THEMES.find((theme) => theme.id === saved)?.id ?? 'arena';
+  } catch {
+    return 'arena';
+  }
+}
+let selectedCourtTheme: CourtThemeId = readSavedCourtTheme();
+setCourtTheme(selectedCourtTheme);
+
+function updateCourtThemeSelection(): void {
+  const current = COURT_THEMES.find((theme) => theme.id === selectedCourtTheme) ?? COURT_THEMES[0];
+  document.querySelectorAll<HTMLButtonElement>('.court-theme-card').forEach((button) => {
+    const active = button.dataset.courtTheme === selectedCourtTheme;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+  document.querySelectorAll<HTMLElement>('[data-court-theme-current]').forEach((label) => {
+    label.textContent = current.name;
+  });
+}
+
+function renderCourtThemePickers(): void {
+  document.querySelectorAll<HTMLElement>('.court-theme-options').forEach((container) => {
+    container.innerHTML = COURT_THEMES.map((theme) => `
+      <button class="court-theme-card" type="button" data-court-theme="${theme.id}" aria-pressed="false">
+        <canvas class="court-theme-preview" width="180" height="76" data-court-preview="${theme.id}" aria-hidden="true"></canvas>
+        <span class="court-theme-card-copy"><strong>${theme.name}</strong><small>${theme.tagline}</small></span>
+        <span class="court-theme-check" aria-hidden="true">✓</span>
+      </button>`).join('');
+    container.querySelectorAll<HTMLCanvasElement>('[data-court-preview]').forEach((canvas) => {
+      drawCourtPreview(canvas, canvas.dataset.courtPreview as CourtThemeId);
+    });
+  });
+  updateCourtThemeSelection();
+}
+
+function chooseCourtTheme(themeId: CourtThemeId): void {
+  const theme = COURT_THEMES.find((item) => item.id === themeId);
+  if (!theme) return;
+  selectedCourtTheme = theme.id;
+  setCourtTheme(theme.id);
+  try { window.localStorage.setItem(COURT_THEME_STORAGE_KEY, theme.id); } catch { /* storage may be disabled */ }
+  updateCourtThemeSelection();
+}
+
+renderCourtThemePickers();
+app.addEventListener('click', (event) => {
+  const button = (event.target as Element).closest<HTMLButtonElement>('[data-court-theme]');
+  if (!button) return;
+  chooseCourtTheme(button.dataset.courtTheme as CourtThemeId);
+});
+
 let trainingPlayer: PlayerProfile = getSavedLineup()[0] ?? STARTER_PLAYERS[0];
 let currentLeagueOpponentId: string | null = null;
 type PvpRole = 'host' | 'guest';
@@ -442,6 +511,7 @@ interface PvpMatchReady {
   away: { nickname: string; players: PlayerProfile[] };
   seed: number;
   matchId: string;
+  courtTheme?: CourtThemeId;
 }
 let pvpSocket: WebSocket | null = null;
 let pvpRole: PvpRole | null = null;
@@ -1030,6 +1100,7 @@ function launchMatch(
   if (userRoster.length !== 3 || opponentRoster.length !== 3) return;
   void unlockAudio();
   matchMode = mode;
+  if (mode !== 'pvp') setCourtTheme(selectedCourtTheme);
   pvpQuarterWaiting = false;
   pvpResumeAtFrame = null;
   quarterBreakOverlay.hidden = true;
@@ -1113,6 +1184,7 @@ function startLeagueMatch(): void {
 
 function showLobby(mode: 'practice' | 'pvp' = 'practice'): void {
   disconnectPvp();
+  setCourtTheme(selectedCourtTheme);
   lobbyMode = mode;
   setPaused(false);
   resultOverlay.hidden = true;
@@ -1148,6 +1220,7 @@ function showLobby(mode: 'practice' | 'pvp' = 'practice'): void {
 
 function showLeagueScreen(): void {
   disconnectPvp();
+  setCourtTheme(selectedCourtTheme);
   setPaused(false);
   resultOverlay.hidden = true;
   gameScreen.classList.remove('active', 'overlay-open');
@@ -2217,6 +2290,7 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
     pvpSend({
       type: 'ready',
       protocol: 2,
+      courtTheme: selectedCourtTheme,
       playerIds: selectedPlayers.map((player) => player.id),
       nickname: currentPvpNickname(),
       authToken: getSessionToken()
@@ -2238,6 +2312,9 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
           !ready.home?.players || !ready.away?.players || ready.home.players.length !== 3 || ready.away.players.length !== 3) {
         setPvpStatus('상대 선수 정보를 확인하지 못했어. 방을 다시 만들어 줘.', true);
         return;
+      }
+      if (ready.courtTheme && COURT_THEMES.some((theme) => theme.id === ready.courtTheme)) {
+        setCourtTheme(ready.courtTheme);
       }
       pvpHomeNickname = ready.home.nickname;
       pvpAwayNickname = ready.away.nickname;
