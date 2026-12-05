@@ -32,7 +32,7 @@ const shooting = loadTypeScript('src/shooting.ts');
 const sprites = loadTypeScript('src/pixel-sprite.ts');
 const roster = [...playersModule.STARTER_PLAYERS, ...playersModule.PLAYERS];
 
-assert.equal(roster.length, 405, 'Expected all 400 roster players and five starters');
+assert.equal(roster.length, 505, 'Expected all 500 roster players and five starters');
 const styles = new Set();
 const views = ['side', 'front', 'back'];
 
@@ -111,4 +111,4 @@ assert.match(physicsSource, /getShotBallHandOffset\(owner\.profile, owner\.view,
 const gameSource = fs.readFileSync(path.join(process.cwd(), 'src/game.ts'), 'utf8');
 assert.match(gameSource, /updateHeldBall\(ball, actor\);\s*actor\.shot = null;/, 'Ball must be snapped to the live hand pose immediately before release');
 
-console.log('Shooting mechanics checks passed: 405 players, seven shot families, release/meter alignment, all three views across eight frames, signature assignments, and exact ball/hand attachment.');
+console.log('Shooting mechanics checks passed: 505 players, seven shot families, release/meter alignment, all three views across eight frames, signature assignments, and exact ball/hand attachment.');
