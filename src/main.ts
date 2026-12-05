@@ -447,6 +447,7 @@ let leagueConferenceFilter: Conference = 'Eastern';
 let matchMode: 'practice' | 'league' | 'training' | 'pvp' = 'practice';
 let lobbyMode: 'practice' | 'pvp' = 'practice';
 let currentTrainingMode: 'shoot' | 'block' | 'steal' = 'shoot';
+let pvpSocket: WebSocket | null = null;
 const COURT_THEME_STORAGE_KEY = 'n-oh-ba-court-theme';
 function readSavedCourtTheme(): CourtThemeId {
   try {
@@ -519,7 +520,6 @@ interface PvpMatchReady {
   matchId: string;
   courtTheme?: CourtThemeId;
 }
-let pvpSocket: WebSocket | null = null;
 let pvpRole: PvpRole | null = null;
 let pvpRoomCode = '';
 let pvpMatchId = '';
