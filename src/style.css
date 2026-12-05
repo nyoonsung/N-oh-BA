@@ -3176,3 +3176,112 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .controls-below .touch-controls {
   transform: translateY(-10px);
 }
+
+/* Sale tab: keep one full-width player row and a dedicated sell-action column.
+   These selectors intentionally outrank the shared roster-card grid rules above. */
+.player-roster-panel .roster-grid.sale-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 8px;
+  min-height: 220px;
+}
+.player-roster-panel .sale-player-card {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) 116px;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 92px;
+  gap: 10px;
+  padding: 9px 10px;
+}
+.player-roster-panel .sale-player-card .player-card-info {
+  display: grid;
+  grid-column: auto;
+  min-width: 0;
+}
+.player-roster-panel .sale-player-card .sale-player-action {
+  display: grid;
+  grid-column: 3;
+  align-self: stretch;
+  align-content: center;
+  justify-items: stretch;
+  min-width: 0;
+  gap: 5px;
+  padding-left: 9px;
+  border-left: 1px solid rgba(143, 185, 220, .22);
+  text-align: center;
+}
+.player-roster-panel .sale-player-card .sale-player-action small,
+.player-roster-panel .sale-player-card .sale-player-action strong,
+.player-roster-panel .sale-player-card .sell-player-btn {
+  min-width: 0;
+  white-space: nowrap;
+}
+.player-roster-panel .sale-player-card .sell-player-btn {
+  min-height: 34px;
+  padding: 6px 5px;
+  font-size: 10px;
+}
+@media (max-width: 700px) {
+  .player-roster-panel .roster-grid.sale-view {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 220px;
+  }
+  .player-roster-panel .sale-player-card {
+    grid-template-columns: 44px minmax(0, 1fr) 88px;
+    gap: 7px;
+    min-height: 88px;
+    padding: 7px;
+  }
+  .player-roster-panel .sale-player-card canvas {
+    width: 44px;
+    height: 54px;
+  }
+  .player-roster-panel .sale-player-card .sale-player-action {
+    padding-left: 7px;
+    gap: 4px;
+  }
+  .player-roster-panel .sale-player-card .sale-player-action strong {
+    font-size: 12px;
+  }
+  .player-roster-panel .sale-player-card .sell-player-btn {
+    min-height: 32px;
+    font-size: 9px;
+  }
+}
+@media (max-width: 420px) {
+  .player-roster-panel .sale-player-card {
+    grid-template-columns: 40px minmax(0, 1fr) 78px;
+    gap: 6px;
+    min-height: 84px;
+    padding: 6px;
+  }
+  .player-roster-panel .sale-player-card canvas {
+    width: 40px;
+    height: 50px;
+  }
+  .player-roster-panel .sale-player-card .player-name {
+    font-size: 10px;
+  }
+  .player-roster-panel .sale-player-card .player-rating-labels {
+    gap: 2px;
+    font-size: 6px;
+  }
+  .player-roster-panel .sale-player-card .sale-player-action {
+    padding-left: 6px;
+    gap: 3px;
+  }
+  .player-roster-panel .sale-player-card .sale-player-action small {
+    font-size: 7px;
+  }
+  .player-roster-panel .sale-player-card .sale-player-action strong {
+    font-size: 11px;
+  }
+  .player-roster-panel .sale-player-card .sell-player-btn {
+    min-height: 31px;
+    padding: 4px 3px;
+    font-size: 8px;
+  }
+}
