@@ -642,14 +642,18 @@ function toggleFocusedPlayer(): void {
 function renderRoster(): void {
   const owned = getOwnedPlayers();
   const visible = activePosition === 'ALL' ? owned : owned.filter((player) => player.position === activePosition);
+  const sellableCount = visible.filter((player) => rarityOf(player) !== 'starter').length;
   rosterCount.textContent = '보유 ' + ownedCount() + ' / ' + totalPlayerCount();
   rosterSelectTab.classList.toggle('active', activeRosterView === 'select');
   rosterSellTab.classList.toggle('active', activeRosterView === 'sell');
   rosterSelectTab.setAttribute('aria-pressed', String(activeRosterView === 'select'));
   rosterSellTab.setAttribute('aria-pressed', String(activeRosterView === 'sell'));
+  rosterGrid.classList.toggle('sale-view', activeRosterView === 'sell');
 
   if (activeRosterView === 'sell') {
-    rosterTip.textContent = '등급별 판매가 · 일반 40G / 레어 75G / 에픽 140G / 전설 260G · 기본 지급 선수는 판매할 수 없습니다.';
+    rosterTip.textContent = sellableCount > 0
+      ? '판매 가능 ' + sellableCount + '명 · 일반 40G / 레어 75G / 에픽 140G / 전설 260G · 기본 지급 선수는 판매 보호됩니다.'
+      : '현재 필터에 판매 가능한 선수가 없습니다. 기본 지급 선수는 판매 보호됩니다.';
   } else {
     rosterTip.textContent = visible.length === 0
       ? '이 포지션 선수가 아직 없어요. 경기에서 골드를 모아 선수를 뽑아 보세요.'
