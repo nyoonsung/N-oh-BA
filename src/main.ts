@@ -758,7 +758,7 @@ function getVisibleSellablePlayers(): PlayerProfile[] {
 }
 
 function getSelectedSellablePlayers(): PlayerProfile[] {
-  const byId = new Map(getOwnedPlayers().map((player) => [player.id, player]));
+  const byId = new Map<string, PlayerProfile>(getOwnedPlayers().map((player) => [player.id, player] as const));
   return [...selectedSalePlayerIds]
     .map((id) => byId.get(id))
     .filter((player): player is PlayerProfile => !!player && rarityOf(player) !== 'starter');
