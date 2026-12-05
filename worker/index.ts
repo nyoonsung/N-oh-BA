@@ -1048,17 +1048,16 @@ export class PvpRoom extends DurableObject<Env> {
     if (!raw || typeof raw !== 'object') return null;
     const value = raw as Record<string, unknown>;
     const moveX = Number(value.moveX), moveY = Number(value.moveY);
-    const flags = ['turbo', 'passPressed', 'shootPressed', 'shootHeld', 'shootReleased', 'switchPressed'];
-    if (!Number.isFinite(moveX) || !Number.isFinite(moveY) || flags.some((key) => typeof value[key] !== 'boolean')) return null;
+    const turbo = value.turbo, passPressed = value.passPressed, shootPressed = value.shootPressed;
+    const shootHeld = value.shootHeld, shootReleased = value.shootReleased, switchPressed = value.switchPressed;
+    if (!Number.isFinite(moveX) || !Number.isFinite(moveY) ||
+        typeof turbo !== 'boolean' || typeof passPressed !== 'boolean' ||
+        typeof shootPressed !== 'boolean' || typeof shootHeld !== 'boolean' ||
+        typeof shootReleased !== 'boolean' || typeof switchPressed !== 'boolean') return null;
     return {
       moveX: Math.max(-1, Math.min(1, moveX)),
       moveY: Math.max(-1, Math.min(1, moveY)),
-      turbo: value.turbo as boolean,
-      passPressed: value.passPressed as boolean,
-      shootPressed: value.shootPressed as boolean,
-      shootHeld: value.shootHeld as boolean,
-      shootReleased: value.shootReleased as boolean,
-      switchPressed: value.switchPressed as boolean
+      turbo, passPressed, shootPressed, shootHeld, shootReleased, switchPressed
     };
   }
 
