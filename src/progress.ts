@@ -1,6 +1,6 @@
 import { PLAYERS, STARTER_PLAYERS, findPlayer, type PlayerProfile } from './players';
 import {
-  DRAW_COST, DUPLICATE_REFUND, MATCH_REWARD, SELL_PRICE, STARTER_IDS, rarityOf, rollDraw,
+  DRAW_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, calculatePlayerSale, rollDraw,
   type DrawRarity, type MatchOutcome
 } from './economy';
 import { apiRequest, isLoggedIn } from './account';
@@ -141,26 +141,20 @@ export interface SellPlayerResult {
 
 /** Sells one owned non-starter player and removes them from any saved lineup. */
 export async function sellOwnedPlayer(playerId: string): Promise<SellPlayerResult> {
-  const player = findPlayer(playerId);
-  if (!player || STARTER_IDS.includes(playerId)) throw new Error('기본 지급 선수는 판매할 수 없습니다.');
-  if (!save.owned.includes(playerId)) throw new Error('판매할 선수를 보유하고 있지 않습니다.');
-  const rarity = rarityOf(player);
-  if (rarity === 'starter') throw new Error('기본 지급 선수는 판매할 수 없습니다.');
-  const goldEarned = SELL_PRICE[rarity];
+  const sale = calculatePlayerSale(playerId, save);
+  if (!sale.ok) throw new Error(sale.error);
 
   if (isLoggedIn()) {
-    const data = await apiRequest<{ playerId: string; rarity: DrawRarity; goldEarned: number; save: SaveData }>('/api/sell', { playerId });
+    const data = await apiRequest<{ playerId: string; rarity: DrawRarity; goldEarned: number; save: SaveData }>('/api/sell', { playerId: sale.playerId });
     save = normalizeSave(data.save);
-    return { player, rarity: data.rarity, goldEarned: data.goldEarned };
+    return { player: sale.player, rarity: data.rarity, goldEarned: data.goldEarned };
   }
 
-  const nextGold = save.gold + goldEarned;
-  if (!Number.isSafeInteger(nextGold)) throw new Error('보유 골드가 안전한 숫자 범위를 넘습니다.');
-  save.owned = save.owned.filter((id) => id !== playerId);
-  save.lineup = save.lineup.filter((id) => id !== playerId);
-  save.gold = nextGold;
+  save.gold = sale.gold;
+  save.owned = sale.owned;
+  save.lineup = sale.lineup;
   writeSave();
-  return { player, rarity, goldEarned };
+  return { player: sale.player, rarity: sale.rarity, goldEarned: sale.goldEarned };
 }
 
 export async function drawPlayer(): Promise<DrawResult | null> {
