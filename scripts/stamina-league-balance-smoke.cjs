@@ -6,8 +6,14 @@ const physics = require(path.resolve(process.argv[2]));
 const league = require(path.resolve(process.argv[3]));
 const players = require(path.resolve(process.argv[4]));
 const gameModulePath = process.argv[5];
+const constantsModulePath = process.argv[6];
+const aiModulePath = process.argv[7];
 assert.ok(gameModulePath, 'Expected compiled game.js path.');
+assert.ok(constantsModulePath, 'Expected compiled constants.js path.');
+assert.ok(aiModulePath, 'Expected compiled ai.js path.');
 const { GameEngine } = require(path.resolve(gameModulePath));
+const constants = require(path.resolve(constantsModulePath));
+const ai = require(path.resolve(aiModulePath));
 
 assert.equal(physics.STAMINA_TURBO_DRAIN_PER_SECOND, 12);
 assert.equal(physics.STAMINA_NORMAL_MOVE_DRAIN_PER_SECOND, 1);
@@ -16,6 +22,25 @@ assert.equal(physics.STAMINA_TURBO_MINIMUM, 10);
 assert.equal(physics.getShotStaminaCost('jumper'), 4);
 assert.equal(physics.getShotStaminaCost('layup'), 6);
 assert.equal(physics.getShotStaminaCost('dunk'), 10);
+
+// Long-range attempts lose accuracy monotonically, and own-half heaves receive
+// a severe multiplicative penalty even after ideal release timing.
+assert.equal(constants.BACKCOURT_SHOT_CHANCE_MULTIPLIER, 0.06);
+const nearMultiplier = constants.getShotDistanceMultiplier(70);
+const midMultiplier = constants.getShotDistanceMultiplier(300);
+const deepMultiplier = constants.getShotDistanceMultiplier(650);
+assert.ok(nearMultiplier > midMultiplier && midMultiplier > deepMultiplier,
+  'Shot accuracy must decline as distance from the basket increases.');
+assert.ok(Math.abs(constants.applyBackcourtShotPenalty(0.8, 550, 1130) - 0.048) < 1e-9,
+  'Own-half shots must be reduced to six percent of their adjusted chance.');
+const nearShooter = physics.createActor(players.STARTER_PLAYERS[0], 0, 0, 1030, 300);
+const fartherShooter = physics.createActor(players.STARTER_PLAYERS[0], 0, 0, 850, 300);
+const nearShot = ai.estimateShotChance(nearShooter, [], 1130, false);
+const fartherShot = ai.estimateShotChance(fartherShooter, [], 1130, false);
+assert.equal(nearShot.value, 2);
+assert.equal(fartherShot.value, 2);
+assert.ok(nearShot.chance > fartherShot.chance,
+  'A closer two-point attempt must have a better estimated success rate than a farther one.');
 
 const idle = physics.createActor(players.STARTER_PLAYERS[0], 0, 0, 500, 300);
 idle.stamina = 50;
@@ -110,6 +135,7 @@ const gameSource = fs.readFileSync(path.resolve('src/game.ts'), 'utf8');
 const leagueSource = fs.readFileSync(path.resolve('src/league.ts'), 'utf8');
 const mainSource = fs.readFileSync(path.resolve('src/main.ts'), 'utf8');
 const workerSource = fs.readFileSync(path.resolve('worker/index.ts'), 'utf8');
+const aiModuleSource = fs.readFileSync(path.resolve('src/ai.ts'), 'utf8');
 assert.match(gameSource, /continueQuarter\(\): void/);
 assert.match(gameSource, /this\.quarterBreak = true/);
 assert.match(gameSource, /this\.quarterBreak\) return/);
@@ -126,9 +152,13 @@ assert.match(gameSource, /actor\.stamina >= 22/);
 assert.match(gameSource, /getShotStaminaCost\(kind\)/);
 assert.match(gameSource, /chanceBase \+= \(actor\.stamina - 60\) \* 0\.0017/);
 assert.match(gameSource, /chanceBase -= \(1 - this\.cpuSkill\) \* 0\.16/);
+assert.match(gameSource, /chance \*= getShotDistanceMultiplier\(shotDistance\)/);
+assert.match(gameSource, /chance \*= 0\.65/);
+assert.match(gameSource, /applyBackcourtShotPenalty\(chance, plan\.startX, plan\.hoopX\)/);
+assert.match(aiModuleSource, /chance \*= getShotDistanceMultiplier\(distance\)/);
 assert.match(gameSource, /actor\.team === 1 \? this\.cpuSkill : TEAMMATE_SKILL/);
 assert.match(gameSource, /0\.80 \+ this\.cpuSkill \* 0\.20/);
 assert.match(mainSource, /game\.start\(userRoster, opponentRoster, cpuSkill\)/);
 assert.match(mainSource, /launchMatch\(selectedPlayers, cpuPlayers, 0\.38, 'practice'\)/);
 
-console.log('Gameplay checks passed: stamina balance, Q1 intermission/resume, synchronized PVP readiness, and best-of-three NBA Finals migration and clinch.');
+console.log('Gameplay checks passed: stamina balance, distance-based shooting and backcourt nerf, Q1 intermission/resume, synchronized PVP readiness, and best-of-three Finals.');
