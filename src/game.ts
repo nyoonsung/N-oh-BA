@@ -1,6 +1,6 @@
 import {
   BALL_RADIUS, HOOPS, QUARTER_SECONDS, RIM_RADIUS, RIM_Z, SHOT_CLOCK_SECONDS, WORLD_HEIGHT, WORLD_WIDTH,
-  applyBackcourtShotPenalty, clamp, distance2D, isBackcourtShot, isThreePointSpot, type TeamId
+  applyBackcourtShotPenalty, clamp, distance2D, getShotDistanceMultiplier, isBackcourtShot, isThreePointSpot, type TeamId
 } from './constants';
 import type { PlayerProfile } from './players';
 import { choosePassTarget, estimateShotChance, getAIIntent, goalXForTeam, passIsSafe } from './ai';
@@ -924,10 +924,13 @@ export class GameEngine {
         chance = Math.max(chance, 0.86);
       }
     }
+    // Long shots lose accuracy after all release-timing bonuses, so a perfect
+    // meter cannot turn a half-court heave into a routine scoring option.
+    const shotDistance = distance2D(plan.startX, plan.startY, hoop.x, hoop.y);
+    chance *= getShotDistanceMultiplier(shotDistance);
     // Three-pointers are intentionally harder than close and mid-range shots.
-    // Apply this after timing bonuses (including the manual perfect-release floor).
-    if (plan.value === 3) chance *= 0.70;
-    // A shot from the team's own half is a desperation attempt, even with perfect timing.
+    if (plan.value === 3) chance *= 0.65;
+    // A shot from the team's own half is an extremely low-percentage desperation attempt.
     const inBackcourt = isBackcourtShot(plan.startX, plan.hoopX);
     chance = applyBackcourtShotPenalty(chance, plan.startX, plan.hoopX);
     chance = clamp(chance, inBackcourt ? 0.005 : 0.03, 0.97);
