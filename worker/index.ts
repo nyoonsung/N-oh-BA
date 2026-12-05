@@ -935,6 +935,8 @@ export class PvpRoom extends DurableObject<Env> {
   private nextFrame = 0;
   private resultReports: Partial<Record<PvpRole, [number, number]>> = {};
   private resultVerified = false;
+  private quarterReady: Partial<Record<PvpRole, number>> = {};
+  private resumedQuarters = new Set<number>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -1003,6 +1005,7 @@ export class PvpRoom extends DurableObject<Env> {
   private handleClose(socket: WebSocket, role: PvpRole): void {
     if (!this.sockets.has(socket)) return;
     this.sockets.delete(socket);
+    delete this.quarterReady[role];
     this.broadcast({ type: 'peer-left', role });
     this.frames.clear();
   }
@@ -1074,6 +1077,22 @@ export class PvpRoom extends DurableObject<Env> {
           away: { nickname: away.nickname, players: awayPlayers },
           seed: state.seed
         });
+      }
+      return;
+    }
+    if (message.type === 'quarter-ready') {
+      const quarter = Number(message.quarter);
+      if (!Number.isSafeInteger(quarter) || quarter !== 1 || this.resumedQuarters.has(quarter)) return;
+      this.quarterReady[role] = quarter;
+      const homeReady = this.quarterReady.host;
+      const awayReady = this.quarterReady.guest;
+      if (homeReady === quarter && awayReady === quarter) {
+        this.quarterReady = {};
+        this.resumedQuarters.add(quarter);
+        // Both peers resume immediately before this shared fixed-step frame.
+        this.broadcast({ type: 'quarter-resume', quarter, frame: this.nextFrame });
+      } else {
+        socket.send(JSON.stringify({ type: 'quarter-waiting', quarter }));
       }
       return;
     }
