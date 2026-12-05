@@ -83,6 +83,15 @@ assert.match(main, /data-sell-player=/);
 assert.match(main, /SELL_PRICE\[rarity\]/);
 assert.match(main, /await sellOwnedPlayer\(playerId\)/);
 assert.match(main, /activeRosterView !== 'select'/);
+const styles = read('src/style.css');
+assert.match(styles, /\.player-roster-panel \.roster-grid\.sale-view\\s*\\{[^}]*grid-template-columns:\\s*minmax\\(0,\\s*1fr\\)/s,
+  'Sale tab must stay a single full-width list despite shared responsive roster rules.');
+assert.match(styles, /\.player-roster-panel \.sale-player-card\\s*\\{[^}]*grid-template-columns:\\s*54px\\s+minmax\\(0,\\s*1fr\\)\\s+116px/s,
+  'Each sale row must reserve a third grid column beside the player info for the sale action.');
+assert.match(styles, /\.player-roster-panel \.sale-player-card \.sale-player-action\\s*\\{[^}]*grid-column:\\s*3/s,
+  'The sale price and button must remain beside the player card, not wrap below it.');
+assert.match(styles, /@media \\(max-width: 420px\\)[\\s\\S]*?\.player-roster-panel \.sale-player-card\\s*\\{[^}]*grid-template-columns:\\s*40px\\s+minmax\\(0,\\s*1fr\\)\\s+78px/s,
+  'Narrow phones must retain a dedicated sale button column.');
 
 assert.match(worker, /case 'sell': data = this\.sellPlayer\(token, body\.playerId\)/);
 assert.match(worker, /private sellPlayer\(token: string \| null/);
