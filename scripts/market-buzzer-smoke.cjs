@@ -10,7 +10,7 @@ assert.ok(economyModulePath, 'Expected compiled economy.js path.');
 const playersModule = require(path.resolve(playersModulePath));
 const economy = require(path.resolve(economyModulePath));
 const { PLAYERS, STARTER_PLAYERS } = playersModule;
-const { STARTER_IDS, SELL_PRICE, rarityOf } = economy;
+const { STARTER_IDS, SELL_PRICE, rarityOf, calculatePlayerSale } = economy;
 
 assert.deepEqual(SELL_PRICE, { common: 50, rare: 100, epic: 200, legend: 400 });
 assert.deepEqual(Object.keys(SELL_PRICE), ['common', 'rare', 'epic', 'legend']);
@@ -29,6 +29,37 @@ for (const player of PLAYERS) {
   }
 }
 
+const tiersPresent = new Set();
+for (const rarity of Object.keys(SELL_PRICE)) {
+  const player = PLAYERS.find((entry) => rarityOf(entry) === rarity);
+  assert.ok(player, 'Missing collectible for sale tier: ' + rarity);
+  tiersPresent.add(rarity);
+  const protectedIds = STARTER_IDS.slice(0, 3);
+  const before = {
+    gold: 25,
+    owned: [...protectedIds, player.id, player.id],
+    lineup: [protectedIds[0], player.id, protectedIds[1]]
+  };
+  const sale = calculatePlayerSale(player.id, before);
+  assert.equal(sale.ok, true, rarity + ': valid owned player should be sellable');
+  if (!sale.ok) throw new Error(sale.error);
+  assert.equal(sale.rarity, rarity);
+  assert.equal(sale.goldEarned, SELL_PRICE[rarity]);
+  assert.equal(sale.gold, 25 + SELL_PRICE[rarity]);
+  assert.deepEqual(sale.owned, protectedIds, rarity + ': sale must remove every owned copy');
+  assert.deepEqual(sale.lineup, [protectedIds[0], protectedIds[1]], rarity + ': sale must remove the player from the lineup');
+  assert.deepEqual(before.owned, [...protectedIds, player.id, player.id], 'Sale calculation must not mutate the input save');
+}
+assert.equal(tiersPresent.size, 4);
+const starterState = { gold: 100, owned: [...STARTER_IDS], lineup: STARTER_IDS.slice(0, 3) };
+assert.equal(calculatePlayerSale(STARTER_IDS[0], starterState).ok, false, 'Starter players must be protected');
+assert.equal(calculatePlayerSale('not-a-real-player', starterState).ok, false, 'Unknown players must be rejected');
+const unownedPlayer = PLAYERS.find((player) => !STARTER_IDS.includes(player.id));
+assert.ok(unownedPlayer);
+assert.equal(calculatePlayerSale(unownedPlayer.id, starterState).ok, false, 'Unowned players must be rejected');
+const overflowState = { gold: Number.MAX_SAFE_INTEGER, owned: [unownedPlayer.id], lineup: [unownedPlayer.id] };
+assert.equal(calculatePlayerSale(unownedPlayer.id, overflowState).ok, false, 'Gold overflow must be rejected safely');
+
 const read = (file) => fs.readFileSync(path.resolve(file), 'utf8');
 const progress = read('src/progress.ts');
 const main = read('src/main.ts');
@@ -37,8 +68,9 @@ const game = read('src/game.ts');
 const renderer = read('src/renderer.ts');
 
 assert.match(progress, /apiRequest<[^>]+>\('\/api\/sell'/);
-assert.match(progress, /save\.owned = save\.owned\.filter/);
-assert.match(progress, /save\.lineup = save\.lineup\.filter/);
+assert.match(progress, /calculatePlayerSale\(playerId, save\)/);
+assert.match(progress, /save\.owned = sale\.owned/);
+assert.match(progress, /save\.lineup = sale\.lineup/);
 assert.match(main, /id="roster-sell-tab"/);
 assert.match(main, /data-sell-player=/);
 assert.match(main, /SELL_PRICE\[rarity\]/);
@@ -47,25 +79,28 @@ assert.match(main, /activeRosterView !== 'select'/);
 
 assert.match(worker, /case 'sell': data = this\.sellPlayer\(token, body\.playerId\)/);
 assert.match(worker, /private sellPlayer\(token: string \| null/);
-assert.match(worker, /STARTER_IDS\.includes\(playerId\)/);
-assert.match(worker, /save\.lineup\.filter/);
+assert.match(worker, /calculatePlayerSale\(String\(playerIdRaw \?\? ''\), save\)/);
+assert.match(worker, /sale\.gold, JSON\.stringify\(sale\.owned\), JSON\.stringify\(sale\.lineup\)/);
 assert.match(worker, /'draw', 'sell', 'match\/start'/);
 
 assert.match(game, /this\.buzzerReplay = \{ phase: 'flight'/);
 assert.match(game, /this\.resolveBuzzerReplay\('made'\)/);
 assert.match(game, /this\.resolveBuzzerReplay\('missed'\)/);
 assert.match(game, /private tickBuzzerReplay\(dt: number\)/);
+assert.match(game, /advanceBuzzerReplay\(this\.buzzerReplay, dt\)/);
+assert.match(game, /resolveBuzzerReplayState\(this\.buzzerReplay, outcome\)/);
 assert.match(game, /this\.pendingQuarterEnd && !this\.buzzerReplay/);
-assert.match(game, /if \(this\.pendingQuarterEnd\) return/);
 assert.match(game, /beginShot\(actor: Actor, manual: boolean\): void \{\s*if \(this\.pendingQuarterEnd\) return/);
-assert.match(game, /private executeAIAction\([^\\n]+\): void \{\s*if \(this\.pendingQuarterEnd\) return/);
+assert.match(game, /private executeAIAction\([\s\S]*?\): void \{\s*if \(this\.pendingQuarterEnd\) return/);
+assert.match(game, /if \(this\.buzzerReplay\?\.phase === 'flight'\) \{\s*this\.buzzerReplay\.impactTimer = 0\.32;[\s\S]*?events\.board/s);
 
-assert.match(renderer, /function getBuzzerZoom\(game: GameEngine\)/);
+assert.match(renderer, /import \{ getBuzzerZoom \} from '\.\/buzzer-replay'/);
+assert.match(renderer, /if \(!game\.buzzerReplay\) drawShotMeter\(ctx, game\)/);
 assert.match(renderer, /const followRate = game\.buzzerReplay \? 10 : 4\.5/);
 assert.match(renderer, /function drawBuzzerImpact/);
 assert.match(renderer, /function drawBuzzerBanner/);
 
 console.log(
-  'Market and buzzer checks passed: four rarity sale prices, protected starters, ' +
-  'guest/account lineup cleanup, server validation, and made/missed buzzer replay flow.'
+  'Market and buzzer checks passed: four real sale calculations, protected starters, ' +
+  'lineup cleanup, safe gold bounds, account API validation, and buzzer state-machine wiring.'
 );
