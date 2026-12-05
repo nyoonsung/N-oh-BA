@@ -33,7 +33,7 @@ const roster = [...playersModule.STARTER_PLAYERS, ...playersModule.PLAYERS];
 const styles = ['one-hand', 'two-hand', 'tomahawk', 'windmill', 'cradle', 'reverse', 'double-clutch'];
 const views = ['side', 'front', 'back'];
 
-assert.equal(roster.length, 405, 'Expected all 400 roster players and five starters');
+assert.equal(roster.length, 505, 'Expected all 500 roster players and five starters');
 assert.equal(dunking.DUNK_SPRITE_FRAMES, 8, 'Dunk finish should use eight animation frames');
 assert.equal(sprites.POSE_FRAMES.dunk, dunking.DUNK_SPRITE_FRAMES, 'Sprite and dunk timing frame counts must agree');
 
