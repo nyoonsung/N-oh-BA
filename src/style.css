@@ -3420,3 +3420,146 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   }
   .player-roster-panel .sale-player-card .sale-player-action { grid-column: 4; }
 }
+
+
+/* ---------- selectable court environments ---------- */
+.court-theme-picker {
+  margin: 0 0 14px;
+  padding: 16px 18px 17px;
+  border: 1px solid rgba(111, 156, 201, .24);
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(15, 27, 46, .97), rgba(20, 31, 51, .94));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .16), inset 0 1px rgba(255, 255, 255, .035);
+}
+.court-theme-picker-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.court-theme-picker-heading > div:first-child { min-width: 0; }
+.court-theme-picker-heading p {
+  margin: 0 0 4px;
+  color: #73d5e7;
+  font: 800 9px/1.2 monospace;
+  letter-spacing: .16em;
+}
+.court-theme-picker-heading h3 {
+  margin: 0;
+  color: #f5f0e5;
+  font: 900 15px/1.35 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+.court-theme-picker-heading small {
+  display: block;
+  margin-top: 4px;
+  color: #96a9bf;
+  font: 10px/1.5 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+.court-theme-current {
+  display: grid;
+  gap: 4px;
+  flex: 0 0 auto;
+  min-width: 132px;
+  padding: 8px 11px;
+  border: 1px solid rgba(113, 211, 224, .24);
+  border-radius: 10px;
+  background: rgba(7, 15, 27, .55);
+  text-align: right;
+}
+.court-theme-current span {
+  color: #8fa6bb;
+  font: 800 8px monospace;
+  letter-spacing: .1em;
+}
+.court-theme-current strong {
+  color: #8de3e8;
+  font: 900 11px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+.court-theme-options {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 9px;
+}
+.court-theme-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 8px;
+  padding: 7px;
+  border: 1px solid rgba(132, 157, 187, .22);
+  border-radius: 11px;
+  background: linear-gradient(180deg, rgba(28, 42, 63, .9), rgba(14, 25, 42, .95));
+  color: #e9eff7;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+.court-theme-card:hover { transform: translateY(-2px); border-color: rgba(120, 207, 220, .65); }
+.court-theme-card:focus-visible { outline: 2px solid #8ee5e8; outline-offset: 2px; }
+.court-theme-card.active {
+  border-color: #68d0dc;
+  background: linear-gradient(180deg, rgba(31, 75, 88, .88), rgba(17, 42, 57, .98));
+  box-shadow: 0 0 0 1px rgba(104, 208, 220, .18), 0 7px 18px rgba(0, 0, 0, .18);
+}
+.court-theme-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 180 / 76;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 7px;
+  background: #172033;
+  image-rendering: pixelated;
+}
+.court-theme-card-copy { display: grid; gap: 4px; min-width: 0; padding: 0 2px 1px; }
+.court-theme-card-copy strong {
+  overflow: hidden;
+  color: #f4f1e9;
+  font: 900 10px/1.35 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.court-theme-card-copy small {
+  min-height: 24px;
+  color: #9eafc4;
+  font: 9px/1.4 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+.court-theme-check {
+  position: absolute;
+  top: 11px;
+  right: 11px;
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, .5);
+  border-radius: 50%;
+  background: rgba(4, 12, 22, .78);
+  color: #fff;
+  font: 900 11px monospace;
+  opacity: 0;
+  transform: scale(.75);
+  transition: opacity .16s ease, transform .16s ease;
+}
+.court-theme-card.active .court-theme-check { opacity: 1; transform: scale(1); }
+.league-court-theme-picker { margin: 12px 0 18px; }
+@media (max-width: 900px) {
+  .court-theme-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .court-theme-picker { padding: 12px; border-radius: 12px; }
+  .court-theme-picker-heading { align-items: flex-start; }
+  .court-theme-picker-heading h3 { font-size: 13px; }
+  .court-theme-current { min-width: 104px; padding: 7px 8px; }
+  .court-theme-current strong { font-size: 9px; }
+  .court-theme-options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .court-theme-card { padding: 6px; gap: 6px; }
+  .court-theme-card-copy strong { font-size: 9px; }
+  .court-theme-card-copy small { font-size: 8px; min-height: 22px; }
+}
+@media (max-width: 380px) {
+  .court-theme-picker-heading { flex-direction: column; }
+  .court-theme-current { min-width: 0; width: 100%; text-align: left; }
+}
