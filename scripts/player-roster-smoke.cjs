@@ -7,9 +7,9 @@ const { PLAYERS, PLAYERS_BY_POSITION, ALL_PLAYERS, STARTER_PLAYERS } = require(p
 const { poolSize, rarityOf, rarityScore, playerOverallRating, RARITY_ODDS } = require(economyPath);
 const positions = ['PG', 'SG', 'SF', 'PF', 'C'];
 
-assert.equal(PLAYERS.length, 400, 'The draw pool must contain exactly 350 players.');
+assert.equal(PLAYERS.length, 500, 'The draw pool must contain exactly 500 players.');
 assert.equal(STARTER_PLAYERS.length, 5, 'The game must have five starter players.');
-assert.equal(ALL_PLAYERS.length, 405, 'All players must include 400 draw players and 5 starters.');
+assert.equal(ALL_PLAYERS.length, 505, 'All players must include 500 draw players and 5 starters.');
 const hanYumin = STARTER_PLAYERS.find((player) => player.name === '한유민');
 const kimTaewan = STARTER_PLAYERS.find((player) => player.name === '김태완');
 assert.ok(hanYumin && kimTaewan, 'Both newly added starter players must exist.');
@@ -24,8 +24,8 @@ assert.equal(kimTaewan.number, 9);
 assert.equal(kimTaewan.appearance.hairStyle, 'middle_part');
 assert.equal(kimTaewan.appearance.beardStyle, 'stubble');
 assert.equal(kimTaewan.appearance.accessories.bracelet, true);
-assert.equal(new Set(PLAYERS.map((player) => player.id)).size, 400, 'Every draw player ID must be unique.');
-assert.equal(new Set(PLAYERS.map((player) => player.name.trim().toLowerCase())).size, 400, 'Every draw player name must be unique.');
+assert.equal(new Set(PLAYERS.map((player) => player.id)).size, 500, 'Every draw player ID must be unique.');
+assert.equal(new Set(PLAYERS.map((player) => player.name.trim().toLowerCase())).size, 500, 'Every draw player name must be unique.');
 
 
 const addedByPosition = {
@@ -92,11 +92,141 @@ const addedByPosition = {
 };
 for (const [position, expectedNames] of Object.entries(addedByPosition)) {
   assert.deepEqual(
-    PLAYERS_BY_POSITION[position].slice(70).map((player) => player.name),
+    PLAYERS_BY_POSITION[position].slice(70, 80).map((player) => player.name),
     expectedNames,
     position + ': the newly appended international player group must be complete and ordered.'
   );
 }
+const newestByPosition = {
+  "PG": [
+    "Y. Kawamura",
+    "S. Henderson",
+    "R. Sheppard",
+    "S. Castle",
+    "I. Quickley",
+    "T. Jones",
+    "D. Russell",
+    "M. Brogdon",
+    "J. Nelson",
+    "D. Johnson",
+    "N. Archibald",
+    "B. Cousy",
+    "M. Jackson",
+    "A. Hardaway",
+    "T. Ford",
+    "J. Tinsley",
+    "D. Fisher",
+    "J. Jack",
+    "M. Carter-Williams",
+    "R. Felton"
+  ],
+  "SG": [
+    "D. Bane",
+    "A. Reaves",
+    "S. Moncrief",
+    "H. Greer",
+    "W. Davis SG",
+    "R. Blackman",
+    "C. Mobley",
+    "B. Gordon",
+    "Q. Richardson",
+    "M. Ellis",
+    "T. Allen SG",
+    "J. Barry",
+    "D. Waiters",
+    "C. Thomas SG",
+    "S. Jones",
+    "D. Green SG",
+    "A. Afflalo",
+    "J. Smith SG",
+    "B. Rush SG",
+    "E. Turner SG"
+  ],
+  "SF": [
+    "C. Flagg",
+    "S. Barnes",
+    "R. Barrett",
+    "C. Johnson SF",
+    "D. Brooks",
+    "J. McDaniels",
+    "K. Murray SF",
+    "G. Hayward",
+    "A. Dantley",
+    "R. Barry",
+    "S. Jackson SF",
+    "C. Maggette",
+    "J. Wilkes",
+    "M. Barnes SF",
+    "R. Covington",
+    "P. Tucker SF",
+    "V. Radmanovic",
+    "D. Posey SF",
+    "K. Johnson SF",
+    "J. Vanderbilt SF"
+  ],
+  "PF": [
+    "J. Johnson PF",
+    "T. Harris PF",
+    "T. Lyles",
+    "P. Washington",
+    "C. Laettner",
+    "D. DeBusschere",
+    "M. Harrell",
+    "K. Martin PF",
+    "M. Morris PF",
+    "J. Williams PF",
+    "L. Nance",
+    "L. Nance Jr.",
+    "C. Hayes PF",
+    "C. Villanueva",
+    "J. Sullinger",
+    "D. Favors PF",
+    "P. Patterson",
+    "S. Williams PF",
+    "R. Evans PF",
+    "C. Williamson PF"
+  ],
+  "C": [
+    "J. Noah",
+    "D. Jordan C",
+    "W. Unseld",
+    "W. Reed",
+    "J. Sikma",
+    "E. Okafor",
+    "A. Baynes",
+    "M. Bamba",
+    "J. Poeltl",
+    "D. Theis",
+    "B. Marjanovic",
+    "R. Lopez",
+    "Z. Pachulia",
+    "J. Henson",
+    "E. Kanter",
+    "N. Thurmond",
+    "R. LaFrentz",
+    "T. Thompson C",
+    "J. Thompson C",
+    "K. Perkins C"
+  ]
+};
+for (const [position, expectedNames] of Object.entries(newestByPosition)) {
+  assert.deepEqual(
+    PLAYERS_BY_POSITION[position].slice(80).map((player) => player.name),
+    expectedNames,
+    position + ': the 20 new star players must be complete and ordered.'
+  );
+}
+const cooperFlagg = PLAYERS_BY_POSITION.SF.find((player) => player.name === 'C. Flagg');
+const yukiKawamura = PLAYERS_BY_POSITION.PG.find((player) => player.name === 'Y. Kawamura');
+assert.ok(cooperFlagg, 'Cooper Flagg must be included as a small forward.');
+assert.equal(cooperFlagg.number, 32);
+assert.equal(cooperFlagg.appearance.heightScale, 1.16);
+assert.ok(cooperFlagg.stats.defense >= 9.7, 'Flagg must have elite defensive ratings.');
+assert.ok(yukiKawamura, 'Yuki Kawamura must be included as a point guard.');
+assert.equal(yukiKawamura.number, 8);
+assert.equal(yukiKawamura.appearance.heightScale, 0.9);
+assert.ok(yukiKawamura.stats.speed >= 9.7, 'Kawamura must stand out for speed.');
+
 const jeremyLin = PLAYERS_BY_POSITION.PG.find((player) => player.name === 'J. Lin');
 const haSeungJin = PLAYERS_BY_POSITION.C.find((player) => player.name === 'H. Seung-jin');
 assert.ok(jeremyLin, 'Jeremy Lin must be included in the PG pool.');
@@ -107,11 +237,11 @@ assert.equal(haSeungJin.appearance.heightScale, 1.28);
 
 for (const position of positions) {
   const list = PLAYERS_BY_POSITION[position];
-  assert.equal(list.length, 80, position + ': there must be 80 players.');
+  assert.equal(list.length, 100, position + ': there must be 100 players.');
   assert.deepEqual(
-    list.slice(70).map((player) => player.id),
-    Array.from({ length: 10 }, (_, index) => position + '-' + String(index + 71).padStart(2, '0')),
-    position + ': the 10 newly added players must receive stable appended IDs.'
+    list.slice(80).map((player) => player.id),
+    Array.from({ length: 20 }, (_, index) => position + '-' + String(index + 81).padStart(2, '0')),
+    position + ': the 20 newly added players must receive stable appended IDs.'
   );
   for (const player of list) {
     assert.equal(player.position, position);
@@ -141,7 +271,7 @@ for (const [position, names] of Object.entries(featured)) {
 assert.equal(RARITY_ODDS.reduce((sum, [, odds]) => sum + odds, 0), 1, 'Draw odds must still add up to 100%.');
 const tierSizes = ['common', 'rare', 'epic', 'legend'].map((tier) => poolSize(tier));
 assert.ok(tierSizes.every((size) => size > 0), 'Every draw rarity must have players.');
-assert.equal(tierSizes.reduce((sum, size) => sum + size, 0), 400, 'Rarity pools must include every draw player exactly once.');
+assert.equal(tierSizes.reduce((sum, size) => sum + size, 0), 500, 'Rarity pools must include every draw player exactly once.');
 
 const tierFor = (name) => {
   const player = PLAYERS.find((entry) => entry.name === name);
@@ -165,4 +295,4 @@ console.log('Current rarity pool sizes:', {
   legend: poolSize('legend')
 });
 
-console.log('Player roster and rarity tests passed: 400 players, 80 per position, stat-led hybrid rarity, reviewed star players, unique names, stable IDs, and valid profiles.');
+console.log('Player roster and rarity tests passed: 500 players, 100 per position, stat-led hybrid rarity, reviewed star players, unique names, stable IDs, and valid profiles.');
