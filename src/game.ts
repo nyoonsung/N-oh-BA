@@ -88,7 +88,7 @@ export class GameEngine {
   private awayAiContext: AIContext | null = null;
   /** One reusable AI result object per roster slot, allocated once per match. */
   private readonly aiIntentBuffers: AIIntent[] = Array.from({ length: 6 }, () => ({
-    moveX: 0, moveY: 0, turbo: false, action: 'none'
+    moveX: 0, moveY: 0, turbo: false, action: 'none' as const
   }));
   ball: Ball | null = null;
   score: [number, number] = [0, 0];
