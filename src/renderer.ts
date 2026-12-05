@@ -1031,6 +1031,38 @@ function drawBuzzerBanner(ctx: CanvasRenderingContext2D, game: GameEngine): void
   hangulText(ctx, subtitle, VIEW_WIDTH / 2, y + 27, '#f7efd9', 8);
 }
 
+type SceneHoop = typeof HOOPS.left | typeof HOOPS.right;
+type SceneDrawableKind = 'actor' | 'backboard' | 'rim' | 'ball';
+interface SceneDrawable {
+  y: number;
+  kind: SceneDrawableKind;
+  actor?: Actor;
+  hoop?: SceneHoop;
+}
+
+// Reuse command objects and the order array; no closures or short-lived draw
+// command objects are created during a 60 FPS match render.
+const sceneDrawablePool: SceneDrawable[] = [];
+const sceneDrawableOrder: SceneDrawable[] = [];
+
+function addSceneDrawable(kind: SceneDrawableKind, y: number, actor?: Actor, hoop?: SceneHoop): void {
+  const index = sceneDrawableOrder.length;
+  let item = sceneDrawablePool[index];
+  if (!item) {
+    item = { kind, y };
+    sceneDrawablePool[index] = item;
+  }
+  item.kind = kind;
+  item.y = y;
+  item.actor = actor;
+  item.hoop = hoop;
+  sceneDrawableOrder.push(item);
+}
+
+function compareSceneDrawables(a: SceneDrawable, b: SceneDrawable): number {
+  return a.y - b.y;
+}
+
 export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -1060,19 +1092,26 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
   for (const actor of game.actors) drawActorShadow(ctx, actor, game);
   drawBallShadow(ctx, game);
 
-  const drawables: Array<{ y: number; draw: () => void }> = game.actors.map((actor) => ({ y: actor.y, draw: () => drawActor(ctx, actor, game) }));
+  sceneDrawableOrder.length = 0;
+  for (const actor of game.actors) addSceneDrawable('actor', actor.y, actor);
   for (const hoop of [HOOPS.left, HOOPS.right]) {
-    drawables.push({ y: 300 - BACKBOARD_HALF_WIDTH, draw: () => drawBackboardAndBackRim(ctx, hoop, game) });
-    drawables.push({ y: 300 + 0.5, draw: () => drawNetAndFrontRim(ctx, hoop, game) });
+    addSceneDrawable('backboard', 300 - BACKBOARD_HALF_WIDTH, undefined, hoop);
+    addSceneDrawable('rim', 300 + 0.5, undefined, hoop);
   }
   if (game.ball) {
     const ball = game.ball;
     const nearHoop = Math.abs(ball.x - HOOPS.left.x) < RIM_RADIUS + 4 || Math.abs(ball.x - HOOPS.right.x) < RIM_RADIUS + 4;
     const by = nearHoop && Math.abs(ball.y - 300) < RIM_RADIUS && ball.z < RIM_Z + 12 && ball.z > RIM_Z - 30 ? 300.2 : ball.y + 0.1;
-    drawables.push({ y: by, draw: () => drawBall(ctx, game) });
+    addSceneDrawable('ball', by);
   }
-  drawables.sort((a, b) => a.y - b.y);
-  for (const d of drawables) d.draw();
+  sceneDrawableOrder.sort(compareSceneDrawables);
+  for (let i = 0; i < sceneDrawableOrder.length; i += 1) {
+    const drawable = sceneDrawableOrder[i];
+    if (drawable.kind === 'actor' && drawable.actor) drawActor(ctx, drawable.actor, game);
+    else if (drawable.kind === 'backboard' && drawable.hoop) drawBackboardAndBackRim(ctx, drawable.hoop, game);
+    else if (drawable.kind === 'rim' && drawable.hoop) drawNetAndFrontRim(ctx, drawable.hoop, game);
+    else if (drawable.kind === 'ball') drawBall(ctx, game);
+  }
   for (const actor of game.actors) drawActorOverlay(ctx, actor, game);
 
   for (const p of game.particles) {
