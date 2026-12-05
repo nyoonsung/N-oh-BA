@@ -99,7 +99,7 @@ assert.equal(playerByName('B. Herro').appearance.hairStyle, 'buzz');
 assert.equal(playerByName('D. DiVincenzo').appearance.beardStyle, 'full_beard');
 assert.equal(playerByName('P. Siakam').appearance.accessories.headband, true);
 assert.equal(playerByName('J. Allen').appearance.accessories.headband, true);
-assert.equal(playerByName('J. Allen').appearance.accessories.headbandColor, '#8c2942');
+assert.equal(playerByName('J. Allen').appearance.headbandColor, '#8c2942');
 assert.equal(playerByName('N. Reid').appearance.hairStyle, 'dreads');
 assert.equal(playerByName('C. Capela').appearance.hairStyle, 'buzz');
 assert.equal(playerByName('A. Horford').appearance.beardStyle, 'none');
