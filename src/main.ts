@@ -235,6 +235,16 @@ app.innerHTML = `
               </div>
             </div>
           </div>
+          <div id="quarter-break-overlay" class="result-overlay quarter-break-overlay" hidden>
+            <div class="result-card pause-card quarter-break-card">
+              <div class="result-label">1쿼터 종료 / INTERMISSION</div>
+              <h2 class="result-winner">선수 휴식 시간</h2>
+              <p class="quarter-break-copy" id="quarter-break-note">잠시 휴식한 뒤 계속 진행을 눌러 2쿼터를 시작하세요.</p>
+              <div class="result-actions">
+                <button class="arcade-btn" id="quarter-continue-btn" type="button">계속 진행</button>
+              </div>
+            </div>
+          </div>
           <div id="result-overlay" class="result-overlay" hidden></div>
         </div>
       </div>
@@ -434,6 +444,8 @@ let pvpRoomCode = '';
 let pvpMatchId = '';
 let pvpResultSent = false;
 let pvpResultVerified = false;
+let pvpQuarterWaiting = false;
+let pvpResumeAtFrame: number | null = null;
 let pvpStarted = false;
 let pvpIntentionalClose = false;
 let pvpRandomState: RandomState | null = null;
@@ -456,6 +468,9 @@ const startButton = document.querySelector<HTMLButtonElement>('#start-btn')!;
 const randomButton = document.querySelector<HTMLButtonElement>('#random-btn')!;
 const resultOverlay = document.querySelector<HTMLDivElement>('#result-overlay')!;
 const pauseOverlay = document.querySelector<HTMLDivElement>('#pause-overlay')!;
+const quarterBreakOverlay = document.querySelector<HTMLDivElement>('#quarter-break-overlay')!;
+const quarterBreakNote = document.querySelector<HTMLParagraphElement>('#quarter-break-note')!;
+const quarterContinueButton = document.querySelector<HTMLButtonElement>('#quarter-continue-btn')!;
 const pauseButton = document.querySelector<HTMLButtonElement>('#pause-btn')!;
 const fullscreenButton = document.querySelector<HTMLButtonElement>('#fullscreen-btn')!;
 const gameTopline = document.querySelector<HTMLDivElement>('#game-topline')!;
@@ -891,6 +906,9 @@ function launchMatch(
   if (userRoster.length !== 3 || opponentRoster.length !== 3) return;
   void unlockAudio();
   matchMode = mode;
+  pvpQuarterWaiting = false;
+  pvpResumeAtFrame = null;
+  quarterBreakOverlay.hidden = true;
   trainingExitButton.hidden = true;
   document.querySelector<HTMLButtonElement>('#quit-btn')!.textContent = '선수 다시 선택';
   document.querySelector<HTMLHeadingElement>('.pause-card .result-winner')!.textContent = '잠시 멈췄습니다';
@@ -1623,14 +1641,14 @@ window.addEventListener('keydown', (event) => {
 // Pause
 
 function canPause(): boolean {
-  return !!game && isGameActive() && game.state === 'playing' && !showResult && matchMode !== 'pvp';
+  return !!game && isGameActive() && game.state === 'playing' && !game.quarterBreak && !showResult && matchMode !== 'pvp';
 }
 
 function setPaused(value: boolean): void {
   const next = value && canPause();
   paused = next;
   pauseOverlay.hidden = !next;
-  gameScreen.classList.toggle('overlay-open', next || !resultOverlay.hidden);
+  gameScreen.classList.toggle('overlay-open', next || !!game?.quarterBreak || !resultOverlay.hidden);
   pauseButton.textContent = next ? '계속하기' : '일시정지';
   pauseButton.setAttribute('aria-pressed', String(next));
   pauseButton.disabled = !next && !canPause();
@@ -1639,8 +1657,59 @@ function setPaused(value: boolean): void {
     lastFrame = 0;
     accumulator = 0;
   }
+  syncQuarterBreakOverlay();
 }
 
+function syncQuarterBreakOverlay(): void {
+  const active = !!game?.quarterBreak && !showResult;
+  quarterBreakOverlay.hidden = !active;
+  gameScreen.classList.toggle('overlay-open', paused || active || !resultOverlay.hidden);
+  if (!active) {
+    quarterContinueButton.disabled = false;
+    quarterContinueButton.textContent = '계속 진행';
+    return;
+  }
+
+  if (matchMode === 'pvp') {
+    const connected = pvpStarted && pvpSocket?.readyState === WebSocket.OPEN;
+    quarterContinueButton.disabled = !connected || pvpQuarterWaiting;
+    quarterContinueButton.textContent = pvpQuarterWaiting ? '상대방 대기 중...' : '계속 진행';
+    quarterBreakNote.textContent = !connected
+      ? '상대 연결이 종료되어 경기를 재개할 수 없습니다. PVP 로비로 돌아가 다시 연결해 주세요.'
+      : pvpResumeAtFrame !== null
+        ? '양쪽 준비 완료! 같은 경기 프레임에서 2쿼터를 재개합니다.'
+        : pvpQuarterWaiting
+          ? '준비 완료! 상대 플레이어가 계속 진행을 누르기를 기다리고 있습니다.'
+          : '온라인 대전은 두 플레이어가 모두 계속 진행을 눌러야 2쿼터가 시작됩니다.';
+  } else {
+    quarterContinueButton.disabled = false;
+    quarterContinueButton.textContent = '계속 진행';
+    quarterBreakNote.textContent = '1쿼터가 종료됐습니다. 선수들이 잠시 휴식한 뒤 계속 진행을 눌러 2쿼터를 시작하세요.';
+  }
+}
+
+function requestQuarterContinue(): void {
+  if (!game?.quarterBreak) return;
+  clearInputs();
+  if (matchMode === 'pvp') {
+    if (pvpQuarterWaiting) return;
+    if (!pvpStarted || pvpSocket?.readyState !== WebSocket.OPEN) {
+      syncQuarterBreakOverlay();
+      return;
+    }
+    pvpQuarterWaiting = true;
+    syncQuarterBreakOverlay();
+    pvpSend({ type: 'quarter-ready', quarter: game.quarter });
+    return;
+  }
+
+  game.continueQuarter();
+  lastFrame = 0;
+  accumulator = 0;
+  syncQuarterBreakOverlay();
+}
+
+quarterContinueButton.addEventListener('click', requestQuarterContinue);
 pauseButton.addEventListener('click', () => setPaused(!paused));
 document.querySelector<HTMLButtonElement>('#resume-btn')!.addEventListener('click', () => setPaused(false));
 document.querySelector<HTMLButtonElement>('#restart-btn')!.addEventListener('click', () =>
@@ -1989,6 +2058,8 @@ function disconnectPvp(): void {
   pvpMatchId = '';
   pvpResultSent = false;
   pvpResultVerified = false;
+  pvpQuarterWaiting = false;
+  pvpResumeAtFrame = null;
   pvpStarted = false;
   pvpRandomState = null;
   pvpFrameQueue.clear();
@@ -2048,6 +2119,21 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
       pvpCreateButton.disabled = false;
       pvpJoinForm.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled = false;
       launchMatch(ready.home.players, ready.away.players, 0.7, 'pvp', null, ready.seed);
+    } else if (message.type === 'quarter-waiting') {
+      const quarter = Number(message.quarter);
+      if (quarter === 1 && game?.quarterBreak) {
+        pvpQuarterWaiting = true;
+        syncQuarterBreakOverlay();
+      }
+    } else if (message.type === 'quarter-resume') {
+      const quarter = Number(message.quarter);
+      const resumeFrame = Number(message.frame);
+      if (quarter === 1 && game?.quarterBreak && Number.isSafeInteger(resumeFrame) &&
+          resumeFrame >= pvpNextIncomingFrame && resumeFrame <= pvpNextIncomingFrame + 600) {
+        pvpQuarterWaiting = true;
+        pvpResumeAtFrame = resumeFrame;
+        syncQuarterBreakOverlay();
+      }
     } else if (message.type === 'frame') {
       const frame = Number(message.frame);
       const home = message.home as GameInput;
@@ -2081,6 +2167,9 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
     if (pvpSocket !== socket || pvpIntentionalClose) return;
     pvpSocket = null;
     pvpStarted = false;
+    pvpQuarterWaiting = false;
+    pvpResumeAtFrame = null;
+    syncQuarterBreakOverlay();
     renderLobby();
     setPvpStatus('서버 연결이 종료됐어. 새 방을 만들어 다시 참가해 줘.', true);
   });
@@ -2259,7 +2348,10 @@ function frame(timestamp: number): void {
       pvpSendAccumulator += elapsed;
       let sent = 0;
       while (pvpSendAccumulator >= FIXED_DT && sent < 6) {
-        const rawInput = getInput();
+        const rawInput: GameInput = game.quarterBreak ? {
+          moveX: 0, moveY: 0, turbo: false, passPressed: false,
+          shootPressed: false, shootHeld: false, shootReleased: false, switchPressed: false
+        } : getInput();
         const input = sent === 0 ? rawInput : {
           ...rawInput, passPressed: false, shootPressed: false, shootReleased: false, switchPressed: false
         };
@@ -2277,6 +2369,11 @@ function frame(timestamp: number): void {
       pvpSimulationAccumulator += elapsed;
       let steps = 0;
       while (pvpSimulationAccumulator >= FIXED_DT && steps < 8) {
+        if (game.quarterBreak && pvpResumeAtFrame !== null && pvpNextIncomingFrame >= pvpResumeAtFrame) {
+          game.continueQuarter();
+          pvpResumeAtFrame = null;
+          pvpQuarterWaiting = false;
+        }
         const pair = pvpFrameQueue.get(pvpNextIncomingFrame);
         if (!pair) break;
         if (pvpRandomState) {
@@ -2293,8 +2390,19 @@ function frame(timestamp: number): void {
     }
     syncTouchLabels();
     syncTrainingHud();
+    syncQuarterBreakOverlay();
     renderGame(context!, game);
     if (game.state === 'result' && game.result) renderResult(game.result);
+    return;
+  }
+  if (game.quarterBreak) {
+    pressed.clear();
+    released.clear();
+    accumulator = 0;
+    syncTouchLabels();
+    syncTrainingHud();
+    syncQuarterBreakOverlay();
+    renderGame(context!, game);
     return;
   }
   accumulator += elapsed;
@@ -2313,6 +2421,7 @@ function frame(timestamp: number): void {
   }
   syncTouchLabels();
   syncTrainingHud();
+  syncQuarterBreakOverlay();
   renderGame(context!, game);
   if (game.state === 'result' && game.result) renderResult(game.result);
 }
