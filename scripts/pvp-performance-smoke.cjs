@@ -28,7 +28,8 @@ assert.match(main, /pvpFrameQueue\[queueIndex\]/, 'PVP simulation should consume
 assert.match(main, /function queuePvpFrame\(/, 'incoming frames should be range-checked before queueing');
 assert.match(main, /PVP_MAX_PENDING_INPUT_FRAMES = 180/, 'outgoing pending inputs should have a hard upper bound');
 assert.match(main, /pvpOutgoingBatch\.length < PVP_MAX_PENDING_INPUT_FRAMES/, 'PVP should stop accumulating input snapshots at its queue limit');
-assert.match(main, /Math\.min\(pvpSimulationAccumulator \+ elapsed, FIXED_DT \* 8\)/, 'PVP catch-up time should be bounded while waiting for paired frames');
+assert.match(main, /PVP_MAX_SIMULATION_STEPS_PER_FRAME = 4/, 'PVP catch-up work should be limited to four steps per display frame');
+assert.match(main, /Math\.min\(pvpSimulationAccumulator \+ elapsed, FIXED_DT \* PVP_MAX_SIMULATION_STEPS_PER_FRAME\)/, 'PVP catch-up time should be bounded while waiting for paired frames');
 assert.match(main, /swapGameRandomState\(pvpRandomState\)/, 'PVP fixed steps should not allocate a seeded-random callback');
 assert.match(random, /export function swapGameRandomState\(/, 'deterministic random state should support allocation-free swapping');
 
@@ -36,10 +37,15 @@ assert.match(ai, /output\?: AIIntent/, 'AI intent calculation should accept a re
 assert.match(ai, /function setIntentToward\(/, 'AI steering should write directly into its result object');
 assert.doesNotMatch(ai, /const intent: AIIntent = \{/, 'AI should not allocate a fresh intent for every player tick');
 assert.match(game, /private readonly aiIntentBuffers: AIIntent\[\]/, 'the match should keep one reusable AI result per roster slot');
+assert.match(game, /private homeAiContext: AIContext \| null = null/, 'team AI context objects should be reused across simulation ticks');
+assert.match(game, /this\.homeAiContext \?\? \(this\.homeAiContext =/, 'home AI context should only allocate once per match');
+assert.match(game, /this\.awayAiContext \?\? \(this\.awayAiContext =/, 'away AI context should only allocate once per match');
 assert.match(game, /this\.aiIntentBuffers\[actorIndex\]/, 'the AI loop should pass its reusable result slot');
 
 assert.match(physics, /const movementProfileCache = new WeakMap<PlayerProfile, MovementProfileCache>/, 'immutable player movement coefficients should be cached');
 assert.match(physics, /profile\.accelRate/, 'movement should reuse cached acceleration coefficients');
+assert.match(physics, /collisionMass: clamp\(profile\.appearance\.heightScale \* profile\.appearance\.bodyWidth \*\* 2/, 'actor contact mass should preserve the previous exact collision formula');
+assert.match(physics, /getMovementProfile\(a\.profile\)\.collisionMass/, 'actor separation should reuse the cached collision mass');
 assert.doesNotMatch(physics, /\['shoot', 'dunk', 'pass', 'block', 'jump'\]\.includes\(actor\.action\)/, 'movement should avoid action-state array allocation in the hot loop');
 
 assert.match(game, /const HOOP_X_COORDINATES = \[HOOPS\.left\.x, HOOPS\.right\.x\]/, 'hoop effect iteration should use a static coordinate list');
