@@ -129,7 +129,7 @@ assert.equal(revalidatedPhotos.length, 10, 'The current visual recheck batch mus
 assert.equal(new Set(revalidatedPhotos.map(([name]) => name)).size, revalidatedPhotos.length, 'The rechecked headshot list must not contain duplicate player records.');
 for (const [name, sourceUrl] of revalidatedPhotos) {
   assert.ok(PLAYERS.some((player) => player.name === name), 'Rechecked official photo must map to a roster player: ' + name);
-  assert.ok(/^https:\\/\\/cdn\\.nba\\.com\\/headshots\\/nba\\/latest\\/(1040x760|260x190)\\/\\d+\\.png$/.test(sourceUrl), 'Official headshot URL must have a supported NBA CDN format: ' + name);
+  assert.ok(sourceUrl.startsWith('https://cdn.nba.com/headshots/nba/latest/') && (sourceUrl.endsWith('.png')) && /\/(1040x760|260x190)\/\d+\.png$/.test(sourceUrl), 'Official headshot URL must have a supported NBA CDN format: ' + name);
 }
 assert.equal(PLAYERS.find((player) => player.name === 'C. Paul').appearance.beardStyle, 'stubble');
 assert.equal(PLAYERS.find((player) => player.name === 'I. Thomas').appearance.hairStyle, 'buzz');
