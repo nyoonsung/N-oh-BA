@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { DRAW_COST, DUPLICATE_REFUND, MATCH_REWARD, SELL_PRICE, STARTER_IDS, rarityOf, rollDraw, type MatchOutcome } from '../src/economy';
+import { DRAW_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, calculatePlayerSale, rollDraw, type MatchOutcome } from '../src/economy';
 import { normalizeLeagueCareer, type LeagueCareer } from '../src/league';
 import { findPlayer } from '../src/players';
 
@@ -842,24 +842,19 @@ export class Directory extends DurableObject<Env> {
 
   private sellPlayer(token: string | null, playerIdRaw: unknown): Record<string, unknown> {
     const userId = this.auth(token);
-    const playerId = String(playerIdRaw ?? '').trim();
-    const player = findPlayer(playerId);
-    if (!player) throw new HttpError(400, '선수 목록에서 판매할 선수를 선택해 주세요.');
-    if (STARTER_IDS.includes(playerId)) throw new HttpError(400, '기본 지급 선수는 판매할 수 없습니다.');
     const save = this.saveOf(userId);
-    if (!save.owned.includes(playerId)) throw new HttpError(400, '판매할 선수를 보유하고 있지 않습니다.');
-    const rarity = rarityOf(player);
-    if (rarity === 'starter') throw new HttpError(400, '기본 지급 선수는 판매할 수 없습니다.');
-    const goldEarned = SELL_PRICE[rarity];
-    const nextGold = save.gold + goldEarned;
-    if (!Number.isSafeInteger(nextGold)) throw new HttpError(400, '보유 골드가 안전한 숫자 범위를 넘습니다.');
-    const owned = save.owned.filter((id) => id !== playerId);
-    const lineup = save.lineup.filter((id) => id !== playerId);
+    const sale = calculatePlayerSale(String(playerIdRaw ?? ''), save);
+    if (!sale.ok) throw new HttpError(400, sale.error);
     this.sql.exec(
       'UPDATE saves SET gold = ?, owned = ?, lineup = ? WHERE user_id = ?',
-      nextGold, JSON.stringify(owned), JSON.stringify(lineup), userId
+      sale.gold, JSON.stringify(sale.owned), JSON.stringify(sale.lineup), userId
     );
-    return { playerId, rarity, goldEarned, save: this.saveOf(userId) };
+    return {
+      playerId: sale.playerId,
+      rarity: sale.rarity,
+      goldEarned: sale.goldEarned,
+      save: this.saveOf(userId)
+    };
   }
 
   private async startMatch(token: string | null): Promise<Record<string, unknown>> {
