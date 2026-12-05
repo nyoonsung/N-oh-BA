@@ -9,7 +9,7 @@ import { localizePlayerName } from './localization';
 import { drawPlayerPortrait } from './player-sprite';
 import { prewarmPlayerSprites, trimPlayerSpriteCache } from './pixel-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
-import { withSeededRandom, type RandomState } from './random';
+import { swapGameRandomState, withSeededRandom, type RandomState } from './random';
 import { COURT_THEMES, drawCourtPreview, getCourtTheme, renderGame, setControlHintMode, setCourtTheme, type CourtThemeId } from './renderer';
 import { unlockAudio } from './audio';
 import { ApiError, apiRequest, getProfile, getSessionToken, hasStoredToken, isLoggedIn, login, logout, register, restoreSession, serverAvailable } from './account';
@@ -2635,7 +2635,12 @@ function frame(timestamp: number): void {
         const pair = pvpFrameQueue[queueIndex];
         if (!pair || pair.frame !== pvpNextIncomingFrame) break;
         if (pvpRandomState) {
-          withSeededRandom(pvpRandomState, () => game!.update(FIXED_DT, pair.home, pair.away));
+          const previousRandomState = swapGameRandomState(pvpRandomState);
+          try {
+            game.update(FIXED_DT, pair.home, pair.away);
+          } finally {
+            swapGameRandomState(previousRandomState);
+          }
         }
         pvpFrameQueue[queueIndex] = undefined;
         pvpNextIncomingFrame += 1;
