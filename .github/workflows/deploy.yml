@@ -39,6 +39,8 @@ jobs:
           node scripts/stamina-league-balance-smoke.cjs /tmp/n-oh-ba-balance-smoke/physics.js /tmp/n-oh-ba-balance-smoke/league.js /tmp/n-oh-ba-balance-smoke/players.js /tmp/n-oh-ba-balance-smoke/game.js /tmp/n-oh-ba-balance-smoke/constants.js /tmp/n-oh-ba-balance-smoke/ai.js
       - name: Verify PVP performance and frame batching
         run: npm run test:pvp-performance
+      - name: Verify selectable court theme designs
+        run: npm run test:courts
       - name: Verify 30 franchise uniform designs
         run: |
           npx tsc src/players.ts src/league.ts --module commonjs --moduleResolution node --target ES2022 --outDir /tmp/n-oh-ba-uniform-smoke --strict --skipLibCheck
