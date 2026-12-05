@@ -15,10 +15,10 @@ export const RARITY_LABEL: Record<Rarity, string> = {
 
 /** Gold paid when a non-starter player is sold from the collection. */
 export const SELL_PRICE: Record<DrawRarity, number> = {
-  common: 50,
-  rare: 100,
-  epic: 200,
-  legend: 400
+  common: 40,
+  rare: 75,
+  epic: 140,
+  legend: 260
 };
 
 export interface PlayerSaleState {
