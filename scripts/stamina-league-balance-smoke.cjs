@@ -158,7 +158,8 @@ assert.match(gameSource, /applyBackcourtShotPenalty\(chance, plan\.startX, plan\
 assert.match(aiModuleSource, /chance \*= getShotDistanceMultiplier\(distance\)/);
 assert.match(gameSource, /actor\.team === 1 \? this\.cpuSkill : TEAMMATE_SKILL/);
 assert.match(gameSource, /0\.80 \+ this\.cpuSkill \* 0\.20/);
-assert.match(mainSource, /game\.start\(userRoster, opponentRoster, cpuSkill\)/);
+assert.match(mainSource, /const activeHomeRoster = mode === 'league' \? userRoster : dressRosterForTeam\(userRoster, homeTeamId, 'association'\)/, 'non-league modes must keep the selected player roster and apply the favorite club kit');
+assert.match(mainSource, /game\.start\(activeHomeRoster, activeAwayRoster, cpuSkill\)/, 'the selected player lineup with its franchise uniform must enter the match');
 assert.match(mainSource, /launchMatch\(selectedPlayers, cpuPlayers, 0\.38, 'practice'\)/);
 
 console.log('Gameplay checks passed: stamina balance, distance-based shooting and backcourt nerf, Q1 intermission/resume, synchronized PVP readiness, and best-of-three Finals.');
