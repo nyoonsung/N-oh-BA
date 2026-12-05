@@ -15,6 +15,36 @@ export const STAMINA_NORMAL_MOVE_DRAIN_PER_SECOND = 1;
 export const STAMINA_IDLE_RECOVERY_PER_SECOND = 18;
 export const STAMINA_TURBO_MINIMUM = 10;
 
+interface MovementProfileCache {
+  bodyMass: number;
+  stride: number;
+  massSpeed: number;
+  maxSpeedBase: number;
+  accelRate: number;
+  brakeRate: number;
+}
+
+const movementProfileCache = new WeakMap<PlayerProfile, MovementProfileCache>();
+
+function getMovementProfile(profile: PlayerProfile): MovementProfileCache {
+  const cached = movementProfileCache.get(profile);
+  if (cached) return cached;
+  const height = clamp(profile.appearance.heightScale, 0.88, 1.3);
+  const width = clamp(profile.appearance.bodyWidth, 0.86, 1.4);
+  const bodyMass = clamp(height * width * width, 0.76, 1.48);
+  const agility = clamp(profile.stats.speed / 10, 0.3, 1);
+  const result: MovementProfileCache = {
+    bodyMass,
+    stride: clamp(0.97 + (height - 1) * 0.16, 0.94, 1.04),
+    massSpeed: clamp(1.04 - (bodyMass - 1) * 0.12, 0.91, 1.08),
+    maxSpeedBase: 150 + profile.stats.speed * 15,
+    accelRate: (1050 + agility * 280) / Math.pow(bodyMass, 0.72),
+    brakeRate: (1450 + agility * 420) / Math.pow(bodyMass, 0.38)
+  };
+  movementProfileCache.set(profile, result);
+  return result;
+}
+
 export function getShotStaminaCost(kind: 'jumper' | 'layup' | 'dunk'): number {
   return kind === 'dunk' ? 10 : kind === 'layup' ? 6 : 4;
 }
@@ -448,25 +478,17 @@ export function stepBall(ball: Ball, actors: Actor[], dt: number): BallEvents {
 }
 
 export function moveActor(actor: Actor, moveX: number, moveY: number, dt: number, turbo: boolean, onFire = false, movementMultiplier = 1): void {
-  const stats = actor.profile.stats;
-  const appearance = actor.profile.appearance;
+  const profile = getMovementProfile(actor.profile);
   const slowFactor = clamp(movementMultiplier, 0, 1);
   const carryPenalty = actor.hasBall ? 0.93 : 1;
 
-  // There is no separate measured weight field in the roster. Estimate relative body
-  // mass from the authored height and width proportions; this affects inertia, not ratings.
-  const height = clamp(appearance.heightScale, 0.88, 1.3);
-  const width = clamp(appearance.bodyWidth, 0.86, 1.4);
-  const bodyMass = clamp(height * width * width, 0.76, 1.48);
-  const agility = clamp(stats.speed / 10, 0.3, 1);
-  const stride = clamp(0.97 + (height - 1) * 0.16, 0.94, 1.04);
-  const massSpeed = clamp(1.04 - (bodyMass - 1) * 0.12, 0.91, 1.08);
-
+  // Appearance and rating-derived movement coefficients are immutable for a match.
+  // Cache them once per roster profile instead of recalculating powers every tick.
   // Fatigue gradually reduces top speed instead of applying one abrupt low-stamina penalty.
   const staminaRatio = clamp(actor.stamina / 100, 0, 1);
   const fatigueScale = 0.84 + staminaRatio * 0.16;
   const usingTurbo = turbo && actor.stamina >= STAMINA_TURBO_MINIMUM;
-  const maxSpeed = (150 + stats.speed * 15) * stride * massSpeed
+  const maxSpeed = profile.maxSpeedBase * profile.stride * profile.massSpeed
     * (onFire ? 1.1 : 1) * (usingTurbo ? 1.36 : 1) * slowFactor * carryPenalty * fatigueScale;
   let dx = moveX;
   let dy = moveY;
@@ -477,8 +499,8 @@ export function moveActor(actor: Actor, moveX: number, moveY: number, dt: number
     const targetVX = dx * maxSpeed;
     const targetVY = dy * maxSpeed * 0.92;
     // Agile guards accelerate and cut sharply; tall/heavy builds need more time to redirect.
-    const accelRate = (1050 + agility * 280) / Math.pow(bodyMass, 0.72);
-    const brakeRate = (1450 + agility * 420) / Math.pow(bodyMass, 0.38);
+    const accelRate = profile.accelRate;
+    const brakeRate = profile.brakeRate;
     const stepX = targetVX - actor.vx;
     const stepY = targetVY - actor.vy;
     const len = Math.hypot(stepX, stepY);
@@ -514,15 +536,18 @@ export function moveActor(actor: Actor, moveX: number, moveY: number, dt: number
   actor.cooldown = Math.max(0, actor.cooldown - dt);
   actor.stunned = Math.max(0, actor.stunned - dt);
   actor.actionTimer = Math.max(0, actor.actionTimer - dt);
-  if (actor.actionTimer === 0 && !actor.shot && actor.z <= 0 && ['shoot', 'dunk', 'pass', 'block', 'jump'].includes(actor.action)) {
+  const actionInProgress = actor.action === 'shoot' || actor.action === 'dunk' || actor.action === 'pass'
+    || actor.action === 'block' || actor.action === 'jump';
+  if (actor.actionTimer === 0 && !actor.shot && actor.z <= 0 && actionInProgress) {
     const completedDunk = actor.action === 'dunk';
     actor.action = moving ? 'run' : 'idle';
     if (completedDunk) actor.dunkStyle = null;
   }
   // Sprinting is expensive, ordinary running still costs a little, and only a grounded
   // player outside a shot/action animation can recover stamina.
-  const canRecover = !actor.shot && actor.z <= 0
-    && !['shoot', 'dunk', 'pass', 'block', 'jump'].includes(actor.action);
+  const actionStillInProgress = actor.action === 'shoot' || actor.action === 'dunk' || actor.action === 'pass'
+    || actor.action === 'block' || actor.action === 'jump';
+  const canRecover = !actor.shot && actor.z <= 0 && !actionStillInProgress;
   // Keep the established stamina economy identical; body mass changes handling,
   // while endurance remains governed by the shared sprint/movement rules.
   const drain = usingTurbo && moving ? -STAMINA_TURBO_DRAIN_PER_SECOND
@@ -545,8 +570,8 @@ export function separateActors(actors: Actor[]): void {
       const overlap = (min - d) / 2;
       const ux = dx / d, uy = dy / d;
       // Use the same height/width mass estimate as movement inertia for body contact.
-      const massA = clamp(a.profile.appearance.heightScale * a.profile.appearance.bodyWidth ** 2, 0.76, 1.48);
-      const massB = clamp(b.profile.appearance.heightScale * b.profile.appearance.bodyWidth ** 2, 0.76, 1.48);
+      const massA = getMovementProfile(a.profile).bodyMass;
+      const massB = getMovementProfile(b.profile).bodyMass;
       // The heavier body gives less ground in a shoulder-to-shoulder collision.
       let wa = massA > massB ? 0.4 : 0.6;
       if (a.hasBall) wa = 0.68;
