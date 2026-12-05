@@ -18,6 +18,7 @@ import {
 import { getShotMeterPosition, getShotTiming, timingBonus, type ShotTiming } from './shot-meter';
 import { getShotAutoReleaseTime, getShotMechanics } from './shooting';
 import { chooseDunkStyle } from './dunking';
+import { advanceBuzzerReplay, resolveBuzzerReplayState, type BuzzerReplay } from './buzzer-replay';
 
 export interface GameInput {
   moveX: number;
@@ -98,7 +99,7 @@ export class GameEngine {
   texts: FloatingText[] = [];
   cameraShake = 0;
   cameraZoomPulse = 0;
-  buzzerReplay: { phase: 'flight' | 'result' | 'return'; outcome: 'pending' | 'made' | 'missed'; elapsed: number; impactTimer: number } | null = null;
+  buzzerReplay: BuzzerReplay | null = null;
   shotMeter: ShotMeterState | null = null;
   hitStop = 0;
   gameTime = 0;
@@ -413,7 +414,7 @@ export class GameEngine {
       if (events.rim) {
         playSfx('rim', 0.72);
         if (this.buzzerReplay?.phase === 'flight') {
-          this.buzzerReplay.impactTimer = 0.28;
+          this.buzzerReplay.impactTimer = 0.32;
           this.cameraShake = Math.max(this.cameraShake, 0.12);
           this.emit(ball.x, ball.y, ball.z, '#fff0ad', 12, 190);
         }
@@ -423,6 +424,11 @@ export class GameEngine {
       }
       if (events.board) {
         playSfx('board', 0.75);
+        if (this.buzzerReplay?.phase === 'flight') {
+          this.buzzerReplay.impactTimer = 0.32;
+          this.cameraShake = Math.max(this.cameraShake, 0.08);
+          this.emit(ball.x, ball.y, ball.z, '#e9fbff', 10, 140);
+        }
         this.emit(ball.x, ball.y, ball.z, '#e9fbff', 4, 90);
       }
       if (events.ground && previousMode !== 'dead' && Math.abs(ball.vz) > 120) playSfx('dribble', 0.5);
@@ -598,25 +604,13 @@ export class GameEngine {
   }
 
   private tickBuzzerReplay(dt: number): void {
-    const replay = this.buzzerReplay;
-    if (!replay) return;
-    replay.elapsed += dt;
-    replay.impactTimer = Math.max(0, replay.impactTimer - dt);
-    if (replay.phase === 'result' && replay.elapsed >= 0.9) {
-      replay.phase = 'return';
-      replay.elapsed = 0;
-    } else if (replay.phase === 'return' && replay.elapsed >= 0.68) {
-      this.buzzerReplay = null;
-    }
+    this.buzzerReplay = advanceBuzzerReplay(this.buzzerReplay, dt);
   }
 
   private resolveBuzzerReplay(outcome: 'made' | 'missed'): void {
-    const replay = this.buzzerReplay;
-    if (!replay || replay.phase !== 'flight') return;
-    replay.phase = 'result';
-    replay.outcome = outcome;
-    replay.elapsed = 0;
-    replay.impactTimer = 0.32;
+    const next = resolveBuzzerReplayState(this.buzzerReplay, outcome);
+    if (next === this.buzzerReplay || !next) return;
+    this.buzzerReplay = next;
     this.cameraShake = Math.max(this.cameraShake, outcome === 'made' ? 0.28 : 0.18);
     this.hitStop = Math.max(this.hitStop, outcome === 'made' ? 0.1 : 0.06);
     if (outcome === 'made') {
