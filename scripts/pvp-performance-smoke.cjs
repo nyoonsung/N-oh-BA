@@ -14,6 +14,9 @@ assert.match(main, /protocol: 2/, 'new clients should negotiate batched frames')
 assert.match(main, /type: 'input-batch', frames/, 'client should send batched inputs');
 assert.match(main, /message\.type === 'frames'/, 'client should accept batched authoritative frames');
 assert.match(main, /PVP_RENDER_INTERVAL = 1000 \/ 60/, 'PVP rendering should be capped at 60 FPS');
+assert.match(main, /GAME_RENDER_INTERVAL = 1000 \/ 60/, 'all other game modes should render at no more than 60 FPS');
+assert.match(main, /timestamp - lastGameRenderTimestamp < GAME_RENDER_INTERVAL/, 'non-PVP render work should be skipped between display frames');
+assert.ok(main.indexOf('while (accumulator >= FIXED_DT)') < main.indexOf('timestamp - lastGameRenderTimestamp < GAME_RENDER_INTERVAL'), 'fixed-step simulation should continue before the render cap check');
 assert.match(main, /pvpOutgoingBatch = \[\]/, 'outgoing input buffer should reset between matches');
 assert.match(main, /PVP_SOCKET_BUFFER_LIMIT = 24 \* 1024/, 'PVP sends should apply WebSocket backpressure');
 assert.match(main, /socket\.bufferedAmount > PVP_SOCKET_BUFFER_LIMIT/, 'PVP should avoid growing the browser send queue');
