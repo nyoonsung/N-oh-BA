@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "src/physics.ts"
+      - "src/constants.ts"
+      - "src/ai.ts"
       - "src/league.ts"
       - "src/game.ts"
       - "src/main.ts"
@@ -27,7 +29,7 @@ jobs:
         run: npm install
       - name: TypeScript and Cloudflare build
         run: npm run build:cf
-      - name: Compile balance modules for smoke tests
-        run: npx tsc src/physics.ts src/league.ts src/players.ts --module commonjs --moduleResolution node --target ES2022 --outDir /tmp/n-oh-ba-balance-smoke --strict --skipLibCheck
-      - name: Verify stamina recovery and all league difficulty levels
-        run: node scripts/stamina-league-balance-smoke.cjs /tmp/n-oh-ba-balance-smoke/physics.js /tmp/n-oh-ba-balance-smoke/league.js /tmp/n-oh-ba-balance-smoke/players.js
+      - name: Compile game and balance modules for smoke tests
+        run: npx tsc src/game.ts src/physics.ts src/league.ts src/players.ts --module commonjs --moduleResolution node --target ES2022 --outDir /tmp/n-oh-ba-balance-smoke --strict --skipLibCheck
+      - name: Verify stamina, distance-based shooting and league difficulty
+        run: node scripts/stamina-league-balance-smoke.cjs /tmp/n-oh-ba-balance-smoke/physics.js /tmp/n-oh-ba-balance-smoke/league.js /tmp/n-oh-ba-balance-smoke/players.js /tmp/n-oh-ba-balance-smoke/game.js /tmp/n-oh-ba-balance-smoke/constants.js /tmp/n-oh-ba-balance-smoke/ai.js
