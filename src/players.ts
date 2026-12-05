@@ -680,7 +680,7 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'D. Booker': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#201a19', hairAccentColor: '#60463a', facialHairColor: '#251c1b', headShape: 'square' },
   'J. Green SG': { hairStyle: 'braids', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
   'D. Mitchell': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#564338', facialHairColor: '#20191a', headShape: 'round', armTattoos: true },
-  'B. Beal': { hairStyle: 'fade', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#20191b', headShape: 'round' },
+  'B. Beal': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#20191b', headShape: 'round', headband: true, headbandColor: '#f5f0e5' },
   'A. Edwards': { hairStyle: 'short', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#59453b', facialHairColor: '#20191b', headShape: 'square', armTattoos: true },
   'Z. LaVine': { hairStyle: 'fade', beardStyle: 'full_beard', hairColor: '#211a18', hairAccentColor: '#6a4935', facialHairColor: '#49352d', headShape: 'long' },
   'J. Brown': { hairStyle: 'braids', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#59443b', facialHairColor: '#21191b', headShape: 'square', armTattoos: true },
@@ -1047,7 +1047,10 @@ export const PHOTO_REVALIDATED_OFFICIAL_SOURCES: Array<[string, string]> = [
   ['K. Leonard', 'https://cdn.nba.com/headshots/nba/latest/1040x760/202695.png'],
   ['D. Wade', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2548.png'],
   ['V. Carter', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1713.png'],
-  ['C. Bosh', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2547.png']
+  ['C. Bosh', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2547.png'],
+  ['B. Beal', 'https://cdn.nba.com/headshots/nba/latest/1040x760/203078.png'],
+  ['P. George', 'https://cdn.nba.com/headshots/nba/latest/260x190/202331.png'],
+  ['K. Thompson', 'https://cdn.nba.com/headshots/nba/latest/260x190/202691.png']
 ];
 
 const POSITION_STAT_INDEX: Record<Position, number> = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 };
