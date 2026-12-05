@@ -932,6 +932,7 @@ interface PvpRoster {
   ids: string[];
   nickname: string;
   authToken: string | null;
+  inputBatch: boolean;
 }
 interface PvpFrameInput {
   moveX: number;
@@ -1077,7 +1078,7 @@ export class PvpRoom extends DurableObject<Env> {
       const nickname = String(message.nickname ?? (role === 'host' ? '홈팀' : '원정팀')).trim().replace(/\s+/g, ' ').slice(0, 12);
       const rawToken = String(message.authToken ?? '').trim().toLowerCase();
       const authToken = /^[a-f0-9]{64}$/.test(rawToken) ? rawToken : null;
-      this.rosters[role] = { ids, nickname: nickname || (role === 'host' ? '홈팀' : '원정팀'), authToken };
+      this.rosters[role] = { ids, nickname: nickname || (role === 'host' ? '홈팀' : '원정팀'), authToken, inputBatch: message.protocol === 2 };
       const home = this.rosters.host;
       const away = this.rosters.guest;
       if (home && away) {
@@ -1119,24 +1120,45 @@ export class PvpRoom extends DurableObject<Env> {
       }
       return;
     }
-    if (message.type === 'input') {
-      const frame = Number(message.frame);
-      const input = this.cleanInput(message.input);
-      if (!Number.isSafeInteger(frame) || frame < this.nextFrame || frame > this.nextFrame + 180 || !input) return;
-      let pair = this.frames.get(frame);
-      if (!pair) {
-        if (this.frames.size > 240) return;
-        pair = {};
-        this.frames.set(frame, pair);
+    if (message.type === 'input' || message.type === 'input-batch') {
+      const rawFrames: unknown[] = message.type === 'input'
+        ? [{ frame: message.frame, input: message.input }]
+        : Array.isArray(message.frames) ? message.frames : [];
+      if (rawFrames.length < 1 || rawFrames.length > 4) return;
+      const parsed: Array<{ frame: number; input: PvpFrameInput }> = [];
+      let previousFrame = this.nextFrame - 1;
+      for (const rawFrame of rawFrames) {
+        if (!rawFrame || typeof rawFrame !== 'object') return;
+        const entry = rawFrame as Record<string, unknown>;
+        const frame = Number(entry.frame);
+        const input = this.cleanInput(entry.input);
+        if (!Number.isSafeInteger(frame) || frame < this.nextFrame || frame > this.nextFrame + 180 ||
+            frame <= previousFrame || !input) return;
+        parsed.push({ frame, input });
+        previousFrame = frame;
       }
-      if (role === 'host') pair.home = input;
-      else pair.away = input;
-      while (true) {
+      for (const entry of parsed) {
+        let pair = this.frames.get(entry.frame);
+        if (!pair) {
+          if (this.frames.size > 240) return;
+          pair = {};
+          this.frames.set(entry.frame, pair);
+        }
+        if (role === 'host') pair.home = entry.input;
+        else pair.away = entry.input;
+      }
+      const readyFrames: Array<{ frame: number; home: PvpFrameInput; away: PvpFrameInput }> = [];
+      while (readyFrames.length < 4) {
         const ready = this.frames.get(this.nextFrame);
         if (!ready?.home || !ready.away) break;
-        this.broadcast({ type: 'frame', frame: this.nextFrame, home: ready.home, away: ready.away });
+        readyFrames.push({ frame: this.nextFrame, home: ready.home, away: ready.away });
         this.frames.delete(this.nextFrame);
         this.nextFrame += 1;
+      }
+      if (readyFrames.length) {
+        const useBatch = this.rosters.host?.inputBatch === true && this.rosters.guest?.inputBatch === true;
+        if (useBatch) this.broadcast({ type: 'frames', frames: readyFrames });
+        else for (const ready of readyFrames) this.broadcast({ type: 'frame', ...ready });
       }
       return;
     }
