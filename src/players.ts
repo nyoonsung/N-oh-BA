@@ -592,7 +592,7 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'Y. Kawamura': { hairStyle: 'short', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#30211d', headShape: 'round' },
   'S. Curry': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#352821', hairAccentColor: '#76523b', facialHairColor: '#49352d', headShape: 'round', wristbands: true },
   'L. Doncic': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#76533a', hairAccentColor: '#a77a55', facialHairColor: '#59402f', headShape: 'square', browStyle: 'heavy' },
-  'C. Paul': { hairStyle: 'fade', beardStyle: 'none', hairColor: '#17171b', hairAccentColor: '#55515a', facialHairColor: '#17171b', headShape: 'round', wristbands: true },
+  'C. Paul': { hairStyle: 'fade', beardStyle: 'stubble', hairColor: '#17171b', hairAccentColor: '#55515a', facialHairColor: '#17171b', headShape: 'round', wristbands: true },
   'J. Morant': { hairStyle: 'dreads', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#5c4638', facialHairColor: '#211a1b', headShape: 'round', headband: true, headbandColor: '#f2eee6', armTattoos: true },
   'R. Westbrook': { hairStyle: 'fade', beardStyle: 'none', hairColor: '#16151a', hairAccentColor: '#514047', facialHairColor: '#211b1d', headShape: 'square', wristbands: true },
   'D. Lillard': { hairStyle: 'fade', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#4c3b33', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
@@ -669,7 +669,7 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'B. Griffin': { hairStyle: 'short', beardStyle: 'none', hairColor: '#8f5836', hairAccentColor: '#c68b5b', facialHairColor: '#987657', headShape: 'round' },
   'C. Holmgren': { hairStyle: 'long', beardStyle: 'none', hairColor: '#98764d', hairAccentColor: '#d3b17d', facialHairColor: '#80654c', headShape: 'long' },
 
-  'I. Thomas': { hairStyle: 'short', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#4f3d33', facialHairColor: '#20191a', headShape: 'round' },
+  'I. Thomas': { hairStyle: 'buzz', beardStyle: 'stubble', hairColor: '#17151a', hairAccentColor: '#4f3d33', facialHairColor: '#20191a', headShape: 'round', headband: true, headbandColor: '#f5f0e5' },
   'S. Nash': { hairStyle: 'short', beardStyle: 'none', hairColor: '#a77d54', hairAccentColor: '#d2aa7b', facialHairColor: '#9a795d', headShape: 'long' },
   'J. Stockton': { hairStyle: 'short', beardStyle: 'none', hairColor: '#8a674b', hairAccentColor: '#c09a70', facialHairColor: '#806149', headShape: 'square' },
   'A. Iverson': { hairStyle: 'braids', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#59443b', facialHairColor: '#21191b', headShape: 'round', headband: true, headbandColor: '#f4f0e6', armTattoos: true, wristbands: true },
@@ -1026,6 +1026,21 @@ export const PHOTO_REVIEWED_PLAYER_SOURCES: Array<[string, string]> = [
     "J. Kidd",
     "turn829176image6"
   ]
+];
+
+
+/** Official NBA headshots opened and visually rechecked during the 500-player appearance audit. */
+export const PHOTO_REVALIDATED_OFFICIAL_SOURCES: Array<[string, string]> = [
+  ['L. Doncic', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1629029.png'],
+  ['C. Paul', 'https://cdn.nba.com/headshots/nba/latest/1040x760/101108.png'],
+  ['T. Young', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1629027.png'],
+  ['R. Westbrook', 'https://cdn.nba.com/headshots/nba/latest/260x190/201566.png'],
+  ['S. Gilgeous-Alexander', 'https://cdn.nba.com/headshots/nba/latest/260x190/1628983.png'],
+  ['J. Stockton', 'https://cdn.nba.com/headshots/nba/latest/1040x760/304.png'],
+  ['A. Iverson', 'https://cdn.nba.com/headshots/nba/latest/1040x760/947.png'],
+  ['R. Rondo', 'https://cdn.nba.com/headshots/nba/latest/1040x760/200765.png'],
+  ['I. Thomas', 'https://cdn.nba.com/headshots/nba/latest/1040x760/202738.png'],
+  ['D. Garland', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1629636.png']
 ];
 
 const POSITION_STAT_INDEX: Record<Position, number> = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 };
