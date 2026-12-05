@@ -1,4 +1,6 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const [playersPath, economyPath, localizationPath] = process.argv.slice(2);
 if (!playersPath || !economyPath || !localizationPath) throw new Error('Compiled players.js, economy.js and localization.js paths are required.');
