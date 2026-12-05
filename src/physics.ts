@@ -523,9 +523,10 @@ export function moveActor(actor: Actor, moveX: number, moveY: number, dt: number
   // player outside a shot/action animation can recover stamina.
   const canRecover = !actor.shot && actor.z <= 0
     && !['shoot', 'dunk', 'pass', 'block', 'jump'].includes(actor.action);
-  const massCost = clamp(1 + (bodyMass - 1) * 0.38, 0.82, 1.18);
-  const drain = usingTurbo && moving ? -STAMINA_TURBO_DRAIN_PER_SECOND * massCost
-    : moving ? -STAMINA_NORMAL_MOVE_DRAIN_PER_SECOND * massCost
+  // Keep the established stamina economy identical; body mass changes handling,
+  // while endurance remains governed by the shared sprint/movement rules.
+  const drain = usingTurbo && moving ? -STAMINA_TURBO_DRAIN_PER_SECOND
+    : moving ? -STAMINA_NORMAL_MOVE_DRAIN_PER_SECOND
     : canRecover ? STAMINA_IDLE_RECOVERY_PER_SECOND : 0;
   actor.stamina = clamp(actor.stamina + drain * dt, 0, 100);
 }
