@@ -167,7 +167,7 @@ assert.equal(playerByName('C. Bosh').appearance.hairStyle, 'buzz');
 assert.equal(localizePlayerName('M. Bridges'), '마이칼 브리지스');
 const playerSource = fs.readFileSync(path.resolve('src/players.ts'), 'utf8');
 const signatureStart = playerSource.indexOf('const SIGNATURE_LOOKS:');
-const signatureEnd = playerSource.indexOf('\n};\n\nconst POSITION_STAT_INDEX', signatureStart);
+const signatureEnd = playerSource.indexOf('\n};', signatureStart);
 assert.ok(signatureStart >= 0 && signatureEnd > signatureStart, 'Signature look table must exist.');
 const signatureKeys = [...playerSource.slice(signatureStart, signatureEnd).matchAll(/^\s*(['"])((?:\\.|[^'"])*)\1\s*:/gm)]
   .map((match) => match[2].replace(/\\'/g, "'"));
