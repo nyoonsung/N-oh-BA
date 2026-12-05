@@ -544,6 +544,7 @@ const GAME_RENDER_INTERVAL = 1000 / 60;
 let lastGameRenderTimestamp = 0;
 const PVP_SOCKET_BUFFER_LIMIT = 24 * 1024;
 const PVP_MAX_PENDING_INPUT_FRAMES = 180;
+const PVP_MAX_SIMULATION_STEPS_PER_FRAME = 4;
 const PVP_FRAME_QUEUE_CAPACITY = 600;
 const pvpFrameQueue: Array<PvpFramePair | undefined> = new Array(PVP_FRAME_QUEUE_CAPACITY);
 
@@ -2623,9 +2624,9 @@ function frame(timestamp: number): void {
       }
       // Do not bank unbounded wall-time while waiting for the other peer.
       // This caps catch-up work to the same eight fixed steps processed below.
-      pvpSimulationAccumulator = Math.min(pvpSimulationAccumulator + elapsed, FIXED_DT * 8);
+      pvpSimulationAccumulator = Math.min(pvpSimulationAccumulator + elapsed, FIXED_DT * PVP_MAX_SIMULATION_STEPS_PER_FRAME);
       let steps = 0;
-      while (pvpSimulationAccumulator >= FIXED_DT && steps < 8) {
+      while (pvpSimulationAccumulator >= FIXED_DT && steps < PVP_MAX_SIMULATION_STEPS_PER_FRAME) {
         if (game.quarterBreak && pvpResumeAtFrame !== null && pvpNextIncomingFrame >= pvpResumeAtFrame) {
           game.continueQuarter();
           pvpResumeAtFrame = null;
