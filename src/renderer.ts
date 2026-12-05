@@ -90,6 +90,7 @@ const spectators = Array.from({ length: 5 * CROWD_COLS }, (_, i) => {
 });
 
 let backdropLayer: HTMLCanvasElement | null = null;
+let pvpCrowdLayer: HTMLCanvasElement | null = null;
 const BACKDROP_WIDTH = 940;
 
 function getBackdropLayer(): HTMLCanvasElement {
@@ -251,8 +252,33 @@ function getCourtLayer(): HTMLCanvasElement {
   return courtLayer;
 }
 
-function drawCrowd(ctx: CanvasRenderingContext2D, time: number, excitement: number, camX: number): void {
+function getPvpCrowdLayer(): HTMLCanvasElement {
+  if (pvpCrowdLayer) return pvpCrowdLayer;
+  pvpCrowdLayer = document.createElement('canvas');
+  pvpCrowdLayer.width = BACKDROP_WIDTH;
+  pvpCrowdLayer.height = 100;
+  const layer = pvpCrowdLayer.getContext('2d')!;
+  layer.drawImage(getBackdropLayer(), 0, 0);
+  for (const p of spectators) {
+    if (p.empty) continue;
+    const x = Math.round(p.x);
+    const y = Math.round(p.y);
+    rect(layer, x - 4, y + 6, 9, 7, p.shirt);
+    rect(layer, x - 4, y + 6, 9, 1, 'rgba(255,255,255,0.25)');
+    rect(layer, x - 2, y, 5, 6, p.skin);
+    rect(layer, x - 2, y - 1, 5, 2, p.hair);
+    rect(layer, x - 1, y + 3, 1, 1, '#1d1316');
+    rect(layer, x + 1, y + 3, 1, 1, '#1d1316');
+  }
+  return pvpCrowdLayer;
+}
+
+function drawCrowd(ctx: CanvasRenderingContext2D, time: number, excitement: number, camX: number, lowCost = false): void {
   const offset = Math.round(camX * 0.8);
+  if (lowCost) {
+    ctx.drawImage(getPvpCrowdLayer(), -offset, 0);
+    return;
+  }
   ctx.drawImage(getBackdropLayer(), -offset, 0);
   ctx.save();
   ctx.translate(-offset, 0);
@@ -797,7 +823,7 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
     ctx.translate(-focusX, -focusY);
   }
   const excitement = Math.max(game.scoreFlash * 3, game.onFireTeam !== null ? 0.3 : 0);
-  drawCrowd(ctx, game.gameTime, Math.min(1, excitement), camX);
+  drawCrowd(ctx, game.gameTime, Math.min(1, excitement), camX, game.networkMode);
   ctx.translate(-camX, 0);
   ctx.drawImage(getCourtLayer(), 0, 0);
   drawStanchion(ctx, HOOPS.left);
