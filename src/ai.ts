@@ -19,6 +19,9 @@ export interface AIContext {
   skill: number;
   /** Designated inbound receiver and the spot they come back to. */
   inbound?: { receiverId: string; x: number; y: number } | null;
+  /** Reused team partitions supplied by the match loop to avoid filtering every actor on every AI call. */
+  teammates?: Actor[];
+  opponents?: Actor[];
 }
 
 function goalFor(team: number, quarter: number): number {
@@ -126,8 +129,8 @@ function spacingSpot(actor: Actor, goalX: number, carrier: Actor | null, time: n
 
 export function getAIIntent(actor: Actor, ctx: AIContext, time: number): AIIntent {
   const { actors, ball } = ctx;
-  const teammates = actors.filter((candidate) => candidate.team === actor.team);
-  const opponents = actors.filter((candidate) => candidate.team !== actor.team);
+  const teammates = ctx.teammates ?? actors.filter((candidate) => candidate.team === actor.team);
+  const opponents = ctx.opponents ?? actors.filter((candidate) => candidate.team !== actor.team);
   const goalX = goalFor(actor.team, ctx.quarter);
   const ownGoalX = goalFor(1 - actor.team, ctx.quarter);
   const intent: AIIntent = { moveX: 0, moveY: 0, turbo: false, action: 'none' };
@@ -160,8 +163,16 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number): AIInten
       const fallT = ball.vz > 0 ? (ball.vz / 980) * 1.6 : 0.25;
       const px = clamp(ball.mode === 'shot' ? hoopX + (WORLD_WIDTH / 2 - hoopX) * 0.12 : ball.x + ball.vx * fallT, 20, WORLD_WIDTH - 20);
       const py = clamp(ball.mode === 'shot' ? 300 + (actor.index - 1) * 50 : ball.y + ball.vy * fallT, 30, WORLD_HEIGHT - 30);
-      const chasers = [...actors].sort((a, b) => distance2D(a.x, a.y, px, py) - distance2D(b.x, b.y, px, py));
-      const rank = chasers.findIndex((c) => c.id === actor.id);
+      const ownDistance = distance2D(actor.x, actor.y, px, py);
+      const actorOrder = actors.indexOf(actor);
+      let rank = 0;
+      // Count actors ahead of this one in the distance order without allocating and sorting a new array.
+      for (let i = 0; i < actors.length; i += 1) {
+        if (i === actorOrder) continue;
+        const candidate = actors[i];
+        const candidateDistance = distance2D(candidate.x, candidate.y, px, py);
+        if (candidateDistance < ownDistance || (candidateDistance === ownDistance && i < actorOrder)) rank += 1;
+      }
       const big = actor.profile.position === 'C' || actor.profile.position === 'PF';
       if (rank <= 2 || big) {
         const d = set(px, py, 3);
@@ -255,8 +266,8 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number): AIInten
   }
 
   // ---------------- defense ----------------
-  const marks = opponents.slice().sort((a, b) => a.index - b.index);
-  let mark = marks[actor.index] ?? marks[0];
+  // Team partitions preserve each roster's player-index order.
+  let mark = opponents[actor.index] ?? opponents[0];
   // Switch onto the ball if our man is far and the carrier is unguarded.
   if (carrier && carrier.team !== actor.team) {
     const onBall = teammates.some((t) => t.id !== actor.id && distance2D(t.x, t.y, carrier.x, carrier.y) < 70);
