@@ -20,7 +20,7 @@ export interface PlayerUniform {
 }
 
 export interface PlayerProfile {
-  /** Set only for franchise-mode players; practice and PvP retain the classic team colors. */
+  /** Optional franchise kit; the selected fan club kit is applied to owned players in every game mode. */
   uniform?: PlayerUniform;
   id: string;
   name: string;

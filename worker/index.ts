@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, calculatePlayerSale, calculatePlayerSales, rollDraw, type MatchOutcome } from '../src/economy';
-import { normalizeLeagueCareer, type LeagueCareer } from '../src/league';
+import { getTeam, normalizeLeagueCareer, type LeagueCareer } from '../src/league';
 import { findPlayer } from '../src/players';
 
 /**
@@ -930,6 +930,7 @@ interface PvpRoomState {
 }
 interface PvpRoster {
   ids: string[];
+  favoriteTeamId: string;
   nickname: string;
   authToken: string | null;
   inputBatch: boolean;
@@ -1077,13 +1078,19 @@ export class PvpRoom extends DurableObject<Env> {
         socket.send(JSON.stringify({ type: 'error', message: '선발 선수 구성이 올바르지 않습니다.' }));
         return;
       }
-      const nickname = String(message.nickname ?? (role === 'host' ? '홈팀' : '원정팀')).trim().replace(/\s+/g, ' ').slice(0, 12);
+      const favoriteTeamId = String(message.favoriteTeamId ?? '').trim().toUpperCase();
+      if (!getTeam(favoriteTeamId)) {
+        socket.send(JSON.stringify({ type: 'error', message: '응원 구단 정보가 올바르지 않습니다. 구단을 다시 선택해 주세요.' }));
+        return;
+      }
+      const nickname = String(message.nickname ?? (role === 'host' ? '홈팀' : '원정팀')).trim().replace(/\\s+/g, ' ').slice(0, 12);
       const rawToken = String(message.authToken ?? '').trim().toLowerCase();
       const authToken = /^[a-f0-9]{64}$/.test(rawToken) ? rawToken : null;
       const requestedTheme = String(message.courtTheme ?? 'arena');
       const courtTheme = VALID_COURT_THEMES.has(requestedTheme) ? requestedTheme : 'arena';
       this.rosters[role] = {
         ids,
+        favoriteTeamId,
         nickname: nickname || (role === 'host' ? '홈팀' : '원정팀'),
         authToken,
         inputBatch: message.protocol === 2,
@@ -1107,8 +1114,8 @@ export class PvpRoom extends DurableObject<Env> {
         this.broadcast({
           type: 'match-ready',
           matchId: state.matchId,
-          home: { nickname: home.nickname, players: homePlayers },
-          away: { nickname: away.nickname, players: awayPlayers },
+          home: { nickname: home.nickname, players: homePlayers, favoriteTeamId: home.favoriteTeamId },
+          away: { nickname: away.nickname, players: awayPlayers, favoriteTeamId: away.favoriteTeamId },
           seed: state.seed,
           courtTheme: home.courtTheme
         });

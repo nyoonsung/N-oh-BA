@@ -147,6 +147,12 @@ function makeTeamUniform(team: NBATeam, edition: 'association' | 'icon'): Player
   };
 }
 
+/** Returns a club kit without replacing the user's selected player profiles. */
+export function getTeamUniform(teamId: string, edition: 'association' | 'icon' = 'icon'): PlayerUniform | null {
+  const team = getTeam(teamId);
+  return team ? makeTeamUniform(team, edition) : null;
+}
+
 export function getTeamRoster(teamId: string, edition: 'association' | 'icon' = 'icon'): PlayerProfile[] {
   const team = getTeam(teamId);
   if (!team) return [];

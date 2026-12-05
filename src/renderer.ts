@@ -815,56 +815,69 @@ function hangulText(ctx: CanvasRenderingContext2D, text: string, x: number, y: n
 
 const isAscii = (t: string): boolean => /^[\x20-\x7e]*$/.test(t);
 
+export interface ScoreboardTeamInfo {
+  shortName: string;
+  primary: string;
+  accent: string;
+}
+
+let scoreboardTeams: [ScoreboardTeamInfo, ScoreboardTeamInfo] = [
+  { shortName: 'HOME', primary: '#b8424b', accent: '#f4c5c8' },
+  { shortName: 'AWAY', primary: '#345e91', accent: '#b8d9ff' }
+];
+
+/** Sets the club labels and colors shown in the in-game score bug. */
+export function setScoreboardTeams(home: ScoreboardTeamInfo, away: ScoreboardTeamInfo): void {
+  scoreboardTeams = [{ ...home }, { ...away }];
+}
+
 function drawScoreboard(ctx: CanvasRenderingContext2D, game: GameEngine): void {
-  // Broadcast-style score bug: anchored to the upper-left and kept outside
-  // the camera transform so it stays readable while the court camera moves.
-  const w = 286, h = 54, left = 10, top = 10;
-  const teamW = 82, centerLeft = left + teamW, centerW = w - teamW * 2;
-  rect(ctx, left - 2, top - 2, w + 4, h + 4, '#03070e');
-  rect(ctx, left, top, w, h, '#0b1423');
-  rect(ctx, left, top, w, 2, '#e7c879');
-  rect(ctx, left + 1, top + h - 2, w - 2, 1, '#31445e');
+  // Compact two-row broadcast score bug, anchored outside the moving camera.
+  const left = 8, top = 8;
+  const teamW = 44, scoreW = 27, clockW = 62;
+  const rowH = 14, gap = 1;
+  const w = teamW + scoreW + clockW;
+  const h = rowH * 2 + gap + 4;
+  const clockX = left + teamW + scoreW;
+
+  rect(ctx, left - 2, top - 2, w + 4, h + 4, '#03070d');
+  rect(ctx, left, top, w, h, '#111a28');
+  rect(ctx, left, top, w, 1, '#d8e1eb');
 
   for (const team of [0, 1] as const) {
-    const x = team === 0 ? left : left + w - teamW;
-    const color = TEAM_COLORS[team];
+    const y = top + 2 + team * (rowH + gap);
+    const info = scoreboardTeams[team];
     const flash = game.scoreFlash > 0 && game.lastScoreTeam === team && Math.floor(game.gameTime * 16) % 2 === 0;
-    const isHome = team === 0;
-    rect(ctx, x + 1, top + 3, teamW - 2, h - 6, color.dark);
-    rect(ctx, isHome ? x + 1 : x + teamW - 4, top + 3, 3, h - 6, color.jersey);
-    drawPixelText(ctx, isHome ? 'HOME' : 'AWAY', isHome ? x + 8 : x + teamW - 8, top + 9, color.glow, { align: isHome ? 'left' : 'right' });
+
+    rect(ctx, left + 1, y, teamW - 1, rowH, info.primary);
+    rect(ctx, left + 1, y, 2, rowH, info.accent);
+    drawPixelText(ctx, info.shortName.slice(0, 4), left + teamW / 2 + 1, y + 4, '#ffffff', { align: 'center' });
+
+    rect(ctx, left + teamW, y, scoreW, rowH, flash ? '#fff0bd' : '#edf0f3');
+    drawPixelText(ctx, String(game.score[team]).padStart(2, '0'), left + teamW + scoreW / 2, y + 4,
+      '#151b24', { align: 'center' });
 
     if (game.onFireTeam === team) {
-      drawPixelText(ctx, 'FIRE', isHome ? x + 8 : x + teamW - 8, top + 25, '#ff9145', { align: isHome ? 'left' : 'right' });
+      rect(ctx, left + teamW - 3, y + 2, 2, rowH - 4, '#ff9c45');
     } else if (game.possession === team) {
-      const bx = isHome ? x + 9 : x + teamW - 14;
-      rect(ctx, bx + 1, top + 27, 3, 5, '#ff9b45');
-      rect(ctx, bx, top + 28, 5, 3, '#ff9b45');
-      rect(ctx, bx + 1, top + 28, 1, 1, '#ffd29a');
+      rect(ctx, left + teamW - 3, y + 4, 2, 6, '#f6b84d');
     }
-    drawPixelText(ctx, String(game.score[team]).padStart(2, '0'),
-      isHome ? x + teamW - 7 : x + 7, top + 22,
-      flash ? '#ffffff' : '#fff3d6', { scale: 2, align: isHome ? 'right' : 'left' });
   }
 
-  // The center strip separates the two teams and gives the game clock priority.
-  rect(ctx, centerLeft + 1, top + 4, centerW - 2, h - 8, '#101d30');
-  rect(ctx, centerLeft, top + 4, 1, h - 8, '#53647e');
-  rect(ctx, centerLeft + centerW - 1, top + 4, 1, h - 8, '#53647e');
-  const quarterLabel = game.quarter <= 2 ? game.quarter + 'Q' : game.quarter === 3 ? 'OT' : 'OT' + (game.quarter - 2);
+  rect(ctx, clockX, top + 1, clockW - 1, h - 2, '#182334');
+  rect(ctx, clockX, top + 1, 1, h - 2, '#53647d');
   if (game.trainingMode) {
     const drill = game.trainingMode === 'shoot' ? 'SHOT' : game.trainingMode === 'block' ? 'BLOCK' : 'STEAL';
-    drawPixelText(ctx, 'TRAIN', centerLeft + centerW / 2, top + 17, '#f1c66f', { align: 'center' });
-    drawPixelText(ctx, drill, centerLeft + centerW / 2, top + 34, '#fff4d8', { align: 'center' });
+    drawPixelText(ctx, 'TRAIN', clockX + clockW / 2, top + 8, '#f3d27f', { align: 'center' });
+    drawPixelText(ctx, drill, clockX + clockW / 2, top + 23, '#e5edf6', { align: 'center' });
   } else {
-    drawPixelText(ctx, quarterLabel, centerLeft + 8, top + 11, '#f1c66f');
-    drawPixelText(ctx, formatClock(game.timeLeft), centerLeft + 62, top + 13,
-      game.timeLeft < 10 ? '#ff7a6e' : '#fff4d8', { scale: 1.25, align: 'center' });
-    const shotX = centerLeft + centerW - 30;
-    rect(ctx, shotX, top + 7, 26, 40, '#070d18');
-    drawPixelText(ctx, 'SC', shotX + 13, top + 15, '#9bb0ca', { align: 'center' });
-    drawPixelText(ctx, String(Math.ceil(game.shotClock)).padStart(2, '0'), shotX + 13, top + 27,
-      game.shotClock <= 5 ? '#ff5a4e' : '#ffb347', { scale: 1.5, align: 'center', shadow: null });
+    const period = game.quarter <= 2
+      ? (game.quarter === 1 ? '1ST' : '2ND')
+      : game.quarter === 3 ? 'OT' : 'OT' + (game.quarter - 2);
+    drawPixelText(ctx, formatClock(game.timeLeft), clockX + clockW / 2, top + 8,
+      game.timeLeft < 10 ? '#ff877d' : '#ffffff', { align: 'center' });
+    drawPixelText(ctx, period + ' ' + String(Math.ceil(game.shotClock)).padStart(2, '0'),
+      clockX + clockW / 2, top + 23, game.shotClock <= 5 ? '#ff7e73' : '#c8d4e3', { align: 'center' });
   }
 }
 

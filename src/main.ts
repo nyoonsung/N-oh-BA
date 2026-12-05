@@ -10,11 +10,11 @@ import { drawPlayerPortrait } from './player-sprite';
 import { prewarmPlayerSprites, trimPlayerSpriteCache } from './pixel-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
 import { swapGameRandomState, withSeededRandom, type RandomState } from './random';
-import { COURT_THEMES, drawCourtPreview, getCourtTheme, renderGame, setControlHintMode, setCourtTheme, type CourtThemeId } from './renderer';
+import { COURT_THEMES, drawCourtPreview, getCourtTheme, renderGame, setControlHintMode, setCourtTheme, setScoreboardTeams, type CourtThemeId, type ScoreboardTeamInfo } from './renderer';
 import { unlockAudio } from './audio';
 import { ApiError, apiRequest, getProfile, getSessionToken, hasStoredToken, isLoggedIn, login, logout, register, restoreSession, serverAvailable } from './account';
 import { beginMatch, getLeagueCareer, saveLeagueCareer, useAccountSave, type SaveData } from './progress';
-import { AI_LEVELS, NBA_TEAMS, getTeam, getTeamRoster, getCurrentLeagueRound, getLeagueOpponent, startLeagueSeason, startNextLeagueSeason, applyLeagueResult, type LeagueCareer, type Conference } from './league';
+import { AI_LEVELS, NBA_TEAMS, getTeam, getTeamRoster, getTeamUniform, getCurrentLeagueRound, getLeagueOpponent, startLeagueSeason, startNextLeagueSeason, applyLeagueResult, type LeagueCareer, type Conference } from './league';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('앱을 표시할 #app 요소를 찾을 수 없습니다.');
@@ -28,12 +28,37 @@ app.innerHTML = `
       </div>
       <div class="topbar-right">
         <div class="topbar-tag">픽셀 농구<br>2026 · 코트를 누벼라</div>
+        <button class="favorite-team-topbar-btn" id="favorite-team-button" type="button" hidden aria-label="응원 구단 변경">
+          <span class="favorite-team-topbar-mark" id="favorite-team-mark">NBA</span>
+          <span class="favorite-team-topbar-copy"><small>MY FRANCHISE</small><b id="favorite-team-name">응원 구단 선택</b></span>
+          <span class="favorite-team-topbar-change">변경</span>
+        </button>
         <div class="account-box" id="account-box" hidden>
           <span class="account-name" id="account-name">게스트</span>
           <button class="hud-btn" id="account-btn" type="button">로그인</button>
         </div>
       </div>
     </header>
+
+    <section id="favorite-team-setup" class="favorite-team-overlay" hidden aria-label="응원 구단 선택">
+      <div class="favorite-team-dialog">
+        <header class="favorite-team-dialog-heading">
+          <div>
+            <p>YOUR NBA FRANCHISE</p>
+            <h2>가장 좋아하는 NBA 구단은?</h2>
+            <span>게임을 시작하기 전에 응원하는 팀을 선택하세요. 선택한 팀은 모든 모드의 유니폼에 적용됩니다.</span>
+          </div>
+          <button class="favorite-team-close" id="favorite-team-close" type="button" hidden>닫기</button>
+        </header>
+        <div class="favorite-team-conference-tabs">
+          <button class="tab active" id="favorite-team-east-btn" type="button">동부 콘퍼런스</button>
+          <button class="tab" id="favorite-team-west-btn" type="button">서부 콘퍼런스</button>
+        </div>
+        <div class="favorite-team-grid" id="favorite-team-grid"></div>
+        <p class="favorite-team-note">연습 경기·연습장·PVP에서는 내가 보유하거나 뽑은 선수를 사용합니다. 구단 현역 선수 3인 로스터는 리그 모드에서만 사용합니다.</p>
+        <p class="favorite-team-status" id="favorite-team-status" role="status" aria-live="polite"></p>
+      </div>
+    </section>
 
     <section id="lobby-screen" class="screen active">
       <div class="mode-switch">
@@ -432,6 +457,13 @@ const trainingSelectedLabel = document.querySelector<HTMLElement>('#training-sel
 const trainingExitButton = document.querySelector<HTMLButtonElement>('#training-exit-btn')!;
 const leagueTeamSelect = document.querySelector<HTMLDivElement>('#league-team-select')!;
 const leagueTeamGrid = document.querySelector<HTMLDivElement>('#league-team-grid')!;
+const favoriteTeamSetup = document.querySelector<HTMLElement>('#favorite-team-setup')!;
+const favoriteTeamGrid = document.querySelector<HTMLDivElement>('#favorite-team-grid')!;
+const favoriteTeamButton = document.querySelector<HTMLButtonElement>('#favorite-team-button')!;
+const favoriteTeamMark = document.querySelector<HTMLElement>('#favorite-team-mark')!;
+const favoriteTeamName = document.querySelector<HTMLElement>('#favorite-team-name')!;
+const favoriteTeamCloseButton = document.querySelector<HTMLButtonElement>('#favorite-team-close')!;
+const favoriteTeamStatus = document.querySelector<HTMLParagraphElement>('#favorite-team-status')!;
 const leagueDashboard = document.querySelector<HTMLDivElement>('#league-dashboard')!;
 const leagueTeamBanner = document.querySelector<HTMLDivElement>('#league-team-banner')!;
 const leagueMetrics = document.querySelector<HTMLDivElement>('#league-metrics')!;
@@ -444,6 +476,97 @@ const leagueActionNote = document.querySelector<HTMLParagraphElement>('#league-a
 const leagueActionButton = document.querySelector<HTMLButtonElement>('#league-action-btn')!;
 let leagueCareer: LeagueCareer = getLeagueCareer();
 let leagueConferenceFilter: Conference = 'Eastern';
+let favoriteTeamConference: Conference = 'Eastern';
+
+function renderFavoriteTeamGrid(): void {
+  const currentId = leagueCareer.favoriteTeamId;
+  favoriteTeamGrid.innerHTML = NBA_TEAMS
+    .filter((team) => team.conference === favoriteTeamConference)
+    .map((team) => {
+      const selected = team.id === currentId;
+      return '<button class="favorite-team-card ' + (selected ? 'selected' : '') +
+        '" type="button" data-favorite-team-id="' + team.id + '" aria-pressed="' + selected +
+        '" style="--franchise-color:' + team.colors[0] + ';--franchise-accent:' + team.colors[1] + '">' +
+        '<span class="favorite-team-card-mark">' + team.id + '</span>' +
+        '<strong>' + escapeText(team.name) + '</strong>' +
+        '<small>' + team.division + ' DIVISION</small>' +
+        '<em>' + (selected ? '현재 응원 구단' : '응원 구단으로 선택') + '</em></button>';
+    }).join('');
+}
+
+function syncFavoriteTeamUi(): void {
+  const team = getTeam(leagueCareer.favoriteTeamId);
+  favoriteTeamButton.hidden = !team;
+  favoriteTeamCloseButton.hidden = !team;
+  if (!team) return;
+  favoriteTeamMark.textContent = team.id;
+  favoriteTeamName.textContent = team.name;
+  favoriteTeamButton.style.setProperty('--franchise-color', team.colors[0]);
+  favoriteTeamButton.style.setProperty('--franchise-accent', team.colors[1]);
+}
+
+function openFavoriteTeamSetup(): void {
+  renderFavoriteTeamGrid();
+  syncFavoriteTeamUi();
+  favoriteTeamStatus.textContent = getTeam(leagueCareer.favoriteTeamId)
+    ? '현재 응원 구단을 바꾸면 다음 경기부터 새 유니폼이 적용됩니다.'
+    : '구단을 선택해야 게임 모드로 들어갈 수 있습니다.';
+  favoriteTeamSetup.hidden = false;
+}
+
+async function selectFavoriteTeam(teamId: string): Promise<void> {
+  const team = getTeam(teamId);
+  if (!team) return;
+  const previousCareer = leagueCareer;
+  if (leagueCareer.favoriteTeamId === team.id) {
+    favoriteTeamSetup.hidden = true;
+    return;
+  }
+  if (leagueCareer.favoriteTeamId && leagueCareer.season && leagueCareer.season.teamId !== team.id) {
+    const confirmed = window.confirm('응원 구단을 바꾸면 진행 중인 리그 시즌이 초기화됩니다. 구단을 변경할까요?');
+    if (!confirmed) return;
+  }
+  leagueCareer = {
+    ...leagueCareer,
+    favoriteTeamId: team.id,
+    season: leagueCareer.favoriteTeamId && leagueCareer.favoriteTeamId !== team.id ? null : leagueCareer.season
+  };
+  favoriteTeamGrid.querySelectorAll<HTMLButtonElement>('button').forEach((button) => { button.disabled = true; });
+  favoriteTeamStatus.textContent = team.name + ' 응원 구단 저장 중...';
+  try {
+    await saveLeagueCareer(leagueCareer);
+    syncFavoriteTeamUi();
+    favoriteTeamSetup.hidden = true;
+    renderLobby();
+    if (leagueScreen.classList.contains('active')) renderLeagueScreen();
+  } catch (error) {
+    leagueCareer = previousCareer;
+    renderFavoriteTeamGrid();
+    syncFavoriteTeamUi();
+    favoriteTeamStatus.textContent = '구단을 저장하지 못했습니다: ' + (error instanceof Error ? error.message : '저장 오류');
+  }
+}
+
+favoriteTeamButton.addEventListener('click', openFavoriteTeamSetup);
+favoriteTeamCloseButton.addEventListener('click', () => {
+  if (getTeam(leagueCareer.favoriteTeamId)) favoriteTeamSetup.hidden = true;
+});
+favoriteTeamGrid.addEventListener('click', (event) => {
+  const button = (event.target as Element).closest<HTMLButtonElement>('[data-favorite-team-id]');
+  if (button?.dataset.favoriteTeamId) void selectFavoriteTeam(button.dataset.favoriteTeamId);
+});
+document.querySelector<HTMLButtonElement>('#favorite-team-east-btn')!.addEventListener('click', () => {
+  favoriteTeamConference = 'Eastern';
+  document.querySelector<HTMLButtonElement>('#favorite-team-east-btn')!.classList.add('active');
+  document.querySelector<HTMLButtonElement>('#favorite-team-west-btn')!.classList.remove('active');
+  renderFavoriteTeamGrid();
+});
+document.querySelector<HTMLButtonElement>('#favorite-team-west-btn')!.addEventListener('click', () => {
+  favoriteTeamConference = 'Western';
+  document.querySelector<HTMLButtonElement>('#favorite-team-west-btn')!.classList.add('active');
+  document.querySelector<HTMLButtonElement>('#favorite-team-east-btn')!.classList.remove('active');
+  renderFavoriteTeamGrid();
+});
 let matchMode: 'practice' | 'league' | 'training' | 'pvp' = 'practice';
 let lobbyMode: 'practice' | 'pvp' = 'practice';
 let currentTrainingMode: 'shoot' | 'block' | 'steal' = 'shoot';
@@ -511,11 +634,15 @@ app.addEventListener('click', (event) => {
 
 let trainingPlayer: PlayerProfile = getSavedLineup()[0] ?? STARTER_PLAYERS[0];
 let currentLeagueOpponentId: string | null = null;
+let pvpHomeTeamId: string | null = null;
+let pvpAwayTeamId: string | null = null;
+let matchHomeTeamId: string | null = null;
+let matchAwayTeamId: string | null = null;
 type PvpRole = 'host' | 'guest';
 interface PvpFramePair { frame: number; home: GameInput; away: GameInput; }
 interface PvpMatchReady {
-  home: { nickname: string; players: PlayerProfile[] };
-  away: { nickname: string; players: PlayerProfile[] };
+  home: { nickname: string; players: PlayerProfile[]; favoriteTeamId: string };
+  away: { nickname: string; players: PlayerProfile[]; favoriteTeamId: string };
   seed: number;
   matchId: string;
   courtTheme?: CourtThemeId;
@@ -1114,6 +1241,25 @@ function clearInputs(): void {
   releaseTouchInputs();
 }
 
+function getPracticeAwayTeamId(homeTeamId: string | null): string | null {
+  if (NBA_TEAMS.length < 2) return null;
+  const homeIndex = NBA_TEAMS.findIndex((team) => team.id === homeTeamId);
+  return NBA_TEAMS[(homeIndex >= 0 ? homeIndex + 1 : 1) % NBA_TEAMS.length].id;
+}
+
+function dressRosterForTeam(players: PlayerProfile[], teamId: string | null, edition: 'association' | 'icon'): PlayerProfile[] {
+  if (!teamId) return players;
+  const uniform = getTeamUniform(teamId, edition);
+  return uniform ? players.map((player) => ({ ...player, uniform })) : players;
+}
+
+function scoreboardTeamInfo(teamId: string | null, fallback: string): ScoreboardTeamInfo {
+  const team = getTeam(teamId);
+  return team
+    ? { shortName: team.id, primary: team.colors[0], accent: team.colors[1] }
+    : { shortName: fallback, primary: fallback === 'CPU' ? '#385d87' : '#4a5669', accent: '#d9e4f2' };
+}
+
 function launchMatch(
   userRoster: PlayerProfile[],
   opponentRoster: PlayerProfile[],
@@ -1133,16 +1279,32 @@ function launchMatch(
   document.querySelector<HTMLButtonElement>('#quit-btn')!.textContent = '선수 다시 선택';
   document.querySelector<HTMLHeadingElement>('.pause-card .result-winner')!.textContent = '잠시 멈췄습니다';
   currentLeagueOpponentId = mode === 'league' ? opponentId : null;
+
+  const homeTeamId = mode === 'league'
+    ? leagueCareer.season?.teamId ?? leagueCareer.favoriteTeamId
+    : mode === 'pvp' ? pvpHomeTeamId ?? leagueCareer.favoriteTeamId : leagueCareer.favoriteTeamId;
+  const awayTeamId = mode === 'league'
+    ? opponentId
+    : mode === 'pvp' ? pvpAwayTeamId : getPracticeAwayTeamId(homeTeamId);
+  matchHomeTeamId = homeTeamId;
+  matchAwayTeamId = awayTeamId;
+  const activeHomeRoster = mode === 'league' ? userRoster : dressRosterForTeam(userRoster, homeTeamId, 'association');
+  const activeAwayRoster = mode === 'league' ? opponentRoster : dressRosterForTeam(opponentRoster, awayTeamId, 'icon');
+  setScoreboardTeams(
+    scoreboardTeamInfo(homeTeamId, 'HOME'),
+    scoreboardTeamInfo(awayTeamId, mode === 'pvp' ? 'VIS' : 'CPU')
+  );
+
   trimPlayerSpriteCache([
-    ...userRoster.map((player) => ({ player, team: 0 as const })),
-    ...opponentRoster.map((player) => ({ player, team: 1 as const }))
+    ...activeHomeRoster.map((player) => ({ player, team: 0 as const })),
+    ...activeAwayRoster.map((player) => ({ player, team: 1 as const }))
   ]);
-  for (const player of userRoster) prewarmPlayerSprites(player, 0);
-  for (const player of opponentRoster) prewarmPlayerSprites(player, 1);
+  for (const player of activeHomeRoster) prewarmPlayerSprites(player, 0);
+  for (const player of activeAwayRoster) prewarmPlayerSprites(player, 1);
   game = new GameEngine();
   if (mode === 'pvp') {
     pvpRandomState = { value: (pvpSeed ?? 1) >>> 0 || 1 };
-    withSeededRandom(pvpRandomState, () => game!.start(userRoster, opponentRoster, 0.7));
+    withSeededRandom(pvpRandomState, () => game!.start(activeHomeRoster, activeAwayRoster, 0.7));
     game.enableNetworkControls(pvpRole === 'guest' ? 1 : 0);
     pvpStarted = true;
     pvpNextOutgoingFrame = 0;
@@ -1153,7 +1315,7 @@ function launchMatch(
     lastPvpRenderTimestamp = 0;
     clearPvpFrameQueue();
   } else {
-    game.start(userRoster, opponentRoster, cpuSkill);
+    game.start(activeHomeRoster, activeAwayRoster, cpuSkill);
     pvpStarted = false;
   }
   if (!new URLSearchParams(location.search).has('demo') && mode !== 'pvp') beginMatch();
@@ -1175,7 +1337,7 @@ function launchMatch(
   const title = gameTopline.querySelector('h2');
   const subtitle = gameTopline.querySelector('span');
   if (mode === 'league' && opponentId) {
-    const home = getTeam(leagueCareer.season?.teamId);
+    const home = getTeam(homeTeamId);
     const away = getTeam(opponentId);
     if (title) title.textContent = (home?.name ?? '우리 팀') + ' vs ' + (away?.name ?? '상대 팀');
     if (subtitle) subtitle.textContent = getCurrentLeagueRound(leagueCareer) + ' · ' + (AI_LEVELS[leagueCareer.aiLevel - 1]?.name ?? '초급 1') + ' AI · ' + getCourtThemeName();
@@ -1183,12 +1345,13 @@ function launchMatch(
     if (title) title.textContent = pvpHomeNickname + ' vs ' + pvpAwayNickname;
     if (subtitle) subtitle.textContent = '온라인 PVP · 실시간 3대3 · ' + getCourtThemeName() + ' · C키로 조작 선수 교체';
   } else {
-    if (title) title.textContent = '연습 경기 / ' + getCourtThemeName();
-    if (subtitle) subtitle.textContent = '쿼터당 2분 · 공격 제한 시간 24초 · 자유롭게 연습';
+    const home = getTeam(homeTeamId);
+    const away = getTeam(awayTeamId);
+    if (title) title.textContent = (home?.name ?? '연습 경기') + ' vs ' + (away?.name ?? 'CPU');
+    if (subtitle) subtitle.textContent = '내 보유 선수 3명 · ' + getCourtThemeName() + ' · 쿼터당 2분';
   }
   layoutStage();
 }
-
 function startMatch(): void {
   if (selectedPlayers.length !== 3) return;
   cpuPlayers = cpuPlayers.length === 3 ? cpuPlayers : makeCpuRoster();
@@ -1322,14 +1485,23 @@ function startTrainingMatch(mode: 'shoot' | 'block' | 'steal'): void {
   currentLeagueOpponentId = null;
   const opponentPool = PLAYERS.filter((player) => player.id !== trainingPlayer.id);
   const opponent = mode === 'shoot' ? undefined : opponentPool[Math.floor(Math.random() * opponentPool.length)];
+  const homeTeamId = leagueCareer.favoriteTeamId;
+  const awayTeamId = getPracticeAwayTeamId(homeTeamId);
+  matchHomeTeamId = homeTeamId;
+  matchAwayTeamId = awayTeamId;
+  const dressedTrainingPlayer = dressRosterForTeam([trainingPlayer], homeTeamId, 'association')[0];
+  const dressedOpponent = opponent
+    ? dressRosterForTeam([opponent], awayTeamId, 'icon')[0]
+    : undefined;
+  setScoreboardTeams(scoreboardTeamInfo(homeTeamId, 'HOME'), scoreboardTeamInfo(awayTeamId, 'DRL'));
   trimPlayerSpriteCache([
-    { player: trainingPlayer, team: 0 as const },
-    ...(opponent ? [{ player: opponent, team: 1 as const }] : [])
+    { player: dressedTrainingPlayer, team: 0 as const },
+    ...(dressedOpponent ? [{ player: dressedOpponent, team: 1 as const }] : [])
   ]);
-  prewarmPlayerSprites(trainingPlayer, 0);
-  if (opponent) prewarmPlayerSprites(opponent, 1);
+  prewarmPlayerSprites(dressedTrainingPlayer, 0);
+  if (dressedOpponent) prewarmPlayerSprites(dressedOpponent, 1);
   game = new GameEngine();
-  game.startTraining(mode, trainingPlayer, opponent);
+  game.startTraining(mode, dressedTrainingPlayer, dressedOpponent);
   (window as unknown as { __nohba?: GameEngine }).__nohba = game;
   lobbyScreen.classList.remove('active');
   leagueScreen.classList.remove('active');
@@ -1359,7 +1531,6 @@ function startTrainingMatch(mode: 'shoot' | 'block' | 'steal'): void {
   document.querySelector<HTMLHeadingElement>('.pause-card .result-winner')!.textContent = '훈련을 잠시 멈췄습니다';
   layoutStage();
 }
-
 function syncTrainingHud(): void {
   if (!game || matchMode !== 'training') return;
   const subtitle = gameTopline.querySelector('span');
@@ -1585,11 +1756,8 @@ leagueTeamGrid.addEventListener('click', (event) => {
 leagueActionButton.addEventListener('click', startOrContinueLeague);
 
 function formatTeam(team: number): string {
-  if (matchMode === 'league') {
-    const teamId = team === 0 ? leagueCareer.season?.teamId : currentLeagueOpponentId;
-    return getTeam(teamId)?.name ?? (team === 0 ? '우리 팀' : '상대 팀');
-  }
-  return team === 0 ? '홈팀' : '원정팀';
+  const teamId = team === 0 ? matchHomeTeamId : matchAwayTeamId;
+  return getTeam(teamId)?.name ?? (team === 0 ? '우리 팀' : matchMode === 'training' ? '훈련 상대' : '상대 팀');
 }
 
 function renderResult(result: MatchResult): void {
@@ -2304,6 +2472,8 @@ function disconnectPvp(): void {
   pvpResumeAtFrame = null;
   pvpStarted = false;
   pvpRandomState = null;
+  pvpHomeTeamId = null;
+  pvpAwayTeamId = null;
   clearPvpFrameQueue();
   pvpNextOutgoingFrame = 0;
   pvpNextIncomingFrame = 0;
@@ -2334,6 +2504,7 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
       type: 'ready',
       protocol: 2,
       courtTheme: selectedCourtTheme,
+      favoriteTeamId: leagueCareer.favoriteTeamId,
       playerIds: selectedPlayers.map((player) => player.id),
       nickname: currentPvpNickname(),
       authToken: getSessionToken()
@@ -2352,7 +2523,8 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
     } else if (message.type === 'match-ready') {
       const ready = message as unknown as PvpMatchReady;
       if (!ready.matchId || !/^[a-f0-9]{32}$/i.test(ready.matchId) ||
-          !ready.home?.players || !ready.away?.players || ready.home.players.length !== 3 || ready.away.players.length !== 3) {
+          !ready.home?.players || !ready.away?.players || ready.home.players.length !== 3 || ready.away.players.length !== 3 ||
+          !getTeam(ready.home.favoriteTeamId) || !getTeam(ready.away.favoriteTeamId)) {
         setPvpStatus('상대 선수 정보를 확인하지 못했어. 방을 다시 만들어 줘.', true);
         return;
       }
@@ -2361,6 +2533,8 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
       }
       pvpHomeNickname = ready.home.nickname;
       pvpAwayNickname = ready.away.nickname;
+      pvpHomeTeamId = ready.home.favoriteTeamId;
+      pvpAwayTeamId = ready.away.favoriteTeamId;
       pvpMatchId = ready.matchId.toLowerCase();
       pvpResultSent = false;
       pvpResultVerified = false;
@@ -3027,8 +3201,11 @@ function applySave(save: SaveData | null): void {
   focusedPlayer = selectedPlayers[0] ?? STARTER_PLAYERS[0];
   cpuPlayers = [];
   syncAccountUi();
+  syncFavoriteTeamUi();
   renderRoster();
   renderLobby();
+  if (getTeam(leagueCareer.favoriteTeamId)) favoriteTeamSetup.hidden = true;
+  else openFavoriteTeamSetup();
 }
 
 const accountCancel = document.querySelector<HTMLButtonElement>('#account-cancel')!;
@@ -3049,7 +3226,10 @@ accountButton.addEventListener('click', () => {
 document.querySelectorAll<HTMLButtonElement>('[data-account-mode]').forEach((tab) => {
   tab.addEventListener('click', () => setAccountMode(tab.dataset.accountMode === 'register' ? 'register' : 'login'));
 });
-accountCancel.addEventListener('click', () => { accountOverlay.hidden = true; });
+accountCancel.addEventListener('click', () => {
+  accountOverlay.hidden = true;
+  if (!getTeam(leagueCareer.favoriteTeamId)) openFavoriteTeamSetup();
+});
 accountForm.addEventListener('submit', (event) => {
   event.preventDefault();
   accountError.textContent = '';
@@ -3075,17 +3255,26 @@ accountForm.addEventListener('submit', (event) => {
 window.setInterval(() => { void sendPresenceHeartbeat(); }, 30_000);
 
 void serverAvailable().then(async (online) => {
-  if (!online) return;
-  accountBox.hidden = false;
-  tradeButton.hidden = false;
-  syncAccountUi();
-  if (hasStoredToken()) {
-    const session = await restoreSession<SaveData>();
-    if (session) { applySave(session.save); void sendPresenceHeartbeat(); }
-    else syncAccountUi();
+  if (online) {
+    accountBox.hidden = false;
+    tradeButton.hidden = false;
+    syncAccountUi();
+    if (hasStoredToken()) {
+      const session = await restoreSession<SaveData>();
+      if (session) { applySave(session.save); void sendPresenceHeartbeat(); }
+      else syncAccountUi();
+    }
+    // Not logged in: start with the login screen (guests can skip it).
+    if (!isLoggedIn() && !isGameActive()) {
+      openAccount(true);
+      return;
+    }
   }
-  // Not logged in: start with the login screen (guests can skip it).
-  if (!isLoggedIn() && !isGameActive()) openAccount(true);
+  syncFavoriteTeamUi();
+  if (!getTeam(leagueCareer.favoriteTeamId)) openFavoriteTeamSetup();
+}).catch(() => {
+  syncFavoriteTeamUi();
+  if (!getTeam(leagueCareer.favoriteTeamId)) openFavoriteTeamSetup();
 });
 
 setTouchMode(detectTouchDevice());
