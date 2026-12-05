@@ -341,11 +341,18 @@ export class GameEngine {
     if (remote) this.applyHumanInput(remote, remoteInput, ball);
 
     // ---------------- movement & AI ----------------
-    const aiContextFor = (team: TeamId) => ({
+    const inboundPlan = ball.mode === 'inbound' ? this.inboundPlan : null;
+    const homeAiContext = {
       actors: this.actors, ball, quarter: this.quarter, shotClock: this.shotClock,
-      onFire: this.onFireTeam === team, skill: this.networkMode ? TEAMMATE_SKILL : team === 1 ? this.cpuSkill : TEAMMATE_SKILL,
-      inbound: ball.mode === 'inbound' ? this.inboundPlan : null
-    });
+      onFire: this.onFireTeam === 0, skill: this.networkMode ? TEAMMATE_SKILL : TEAMMATE_SKILL,
+      inbound: inboundPlan
+    };
+    const awayAiContext = {
+      actors: this.actors, ball, quarter: this.quarter, shotClock: this.shotClock,
+      onFire: this.onFireTeam === 1, skill: this.networkMode ? TEAMMATE_SKILL : this.cpuSkill,
+      inbound: inboundPlan
+    };
+    const aiContextFor = (team: TeamId) => team === 0 ? homeAiContext : awayAiContext;
     for (const actor of this.actors) {
       actor.aiTimer = Math.max(0, actor.aiTimer - dt);
       let moveX = 0;
@@ -372,7 +379,8 @@ export class GameEngine {
       }
     }
     separateActors(this.actors);
-    for (const actor of this.actors) this.updateView(actor, dt);
+    const ballCarrier = this.actors.find((actor) => actor.hasBall);
+    for (const actor of this.actors) this.updateView(actor, dt, ballCarrier);
     if (!this.pendingQuarterEnd) {
       this.autoSwitchDefender(dt, 0);
       if (this.networkMode) this.autoSwitchDefender(dt, 1);
@@ -639,7 +647,7 @@ export class GameEngine {
     this.texts.push({ x: actor.x, y: actor.y, z, text, color, life: 1.1, maxLife: 1.1 });
   }
 
-  private updateView(actor: Actor, dt: number): void {
+  private updateView(actor: Actor, dt: number, carrier?: Actor): void {
     const speed = Math.hypot(actor.vx, actor.vy);
     let desired = actor.view;
     let facing = actor.facing;
@@ -653,7 +661,6 @@ export class GameEngine {
       if (Math.abs(actor.vy) > Math.abs(actor.vx) * 1.3) desired = actor.vy > 0 ? 'front' : 'back';
       else { desired = 'side'; facing = actor.vx > 0 ? 1 : -1; }
     } else {
-      const carrier = this.actors.find((a) => a.hasBall);
       const onDefense = carrier ? carrier.team !== actor.team : false;
       if (onDefense && carrier) {
         desired = Math.abs(carrier.x - actor.x) < 30 ? (carrier.y > actor.y ? 'front' : 'back') : 'side';
@@ -1447,18 +1454,31 @@ export class GameEngine {
   }
 
   private updateParticles(dt: number): void {
-    for (const particle of this.particles) {
+    // The decay factor is identical for every particle in this fixed simulation step.
+    const drag = Math.pow(0.91, dt * 60);
+    let particleWrite = 0;
+    for (let i = 0; i < this.particles.length; i += 1) {
+      const particle = this.particles[i];
       particle.x += particle.vx * dt;
       particle.y += particle.vy * dt;
       particle.z = Math.max(0, particle.z + particle.vz * dt);
       particle.vz -= 440 * dt;
-      particle.vx *= Math.pow(0.91, dt * 60);
-      particle.vy *= Math.pow(0.91, dt * 60);
+      particle.vx *= drag;
+      particle.vy *= drag;
       particle.life -= dt;
+      if (particle.life > 0) this.particles[particleWrite++] = particle;
     }
-    this.particles = this.particles.filter((particle) => particle.life > 0);
-    for (const text of this.texts) { text.life -= dt; text.z += 28 * dt; }
-    this.texts = this.texts.filter((t) => t.life > 0);
+    // Compact in place to avoid allocating a new array on every simulation tick.
+    this.particles.length = particleWrite;
+
+    let textWrite = 0;
+    for (let i = 0; i < this.texts.length; i += 1) {
+      const floatingText = this.texts[i];
+      floatingText.life -= dt;
+      floatingText.z += 28 * dt;
+      if (floatingText.life > 0) this.texts[textWrite++] = floatingText;
+    }
+    this.texts.length = textWrite;
   }
 }
 
