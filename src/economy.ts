@@ -1,4 +1,4 @@
-import { PLAYERS, STARTER_PLAYERS, type PlayerProfile, type Position } from './players';
+import { PLAYERS, STARTER_PLAYERS, findPlayer, type PlayerProfile, type Position } from './players';
 
 /** Shared by the browser (guest saves) and the server (account saves). */
 export const MATCH_REWARD = { win: 100, draw: 60, loss: 40 } as const;
@@ -20,6 +20,55 @@ export const SELL_PRICE: Record<DrawRarity, number> = {
   epic: 200,
   legend: 400
 };
+
+export interface PlayerSaleState {
+  gold: number;
+  owned: readonly string[];
+  lineup: readonly string[];
+}
+
+export type PlayerSaleCalculation =
+  | {
+      ok: true;
+      playerId: string;
+      rarity: DrawRarity;
+      goldEarned: number;
+      gold: number;
+      owned: string[];
+      lineup: string[];
+      player: PlayerProfile;
+    }
+  | { ok: false; error: string };
+
+/** Pure sale calculation shared by guest saves and the account API. */
+export function calculatePlayerSale(playerIdRaw: string, state: PlayerSaleState): PlayerSaleCalculation {
+  const playerId = typeof playerIdRaw === 'string' ? playerIdRaw.trim() : '';
+  const player = findPlayer(playerId);
+  if (!player) return { ok: false, error: '선수 목록에서 판매할 선수를 선택해 주세요.' };
+  if (STARTER_IDS.includes(playerId)) return { ok: false, error: '기본 지급 선수는 판매할 수 없습니다.' };
+  if (!Array.isArray(state.owned) || !state.owned.includes(playerId)) {
+    return { ok: false, error: '판매할 선수를 보유하고 있지 않습니다.' };
+  }
+  if (!Array.isArray(state.lineup) || !Number.isSafeInteger(state.gold) || state.gold < 0) {
+    return { ok: false, error: '보유 선수 정보가 올바르지 않습니다.' };
+  }
+  const rarity = rarityOf(player);
+  if (rarity === 'starter') return { ok: false, error: '기본 지급 선수는 판매할 수 없습니다.' };
+  const goldEarned = SELL_PRICE[rarity];
+  const gold = state.gold + goldEarned;
+  if (!Number.isSafeInteger(gold)) return { ok: false, error: '보유 골드가 안전한 숫자 범위를 넘습니다.' };
+
+  return {
+    ok: true,
+    playerId,
+    rarity,
+    goldEarned,
+    gold,
+    owned: state.owned.filter((id) => id !== playerId),
+    lineup: state.lineup.filter((id) => id !== playerId),
+    player
+  };
+}
 
 /** Tier odds are applied first; the player is then selected evenly inside that tier. */
 export const RARITY_ODDS: Array<[DrawRarity, number]> = [
