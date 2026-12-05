@@ -10,7 +10,7 @@ import { drawPlayerPortrait } from './player-sprite';
 import { prewarmPlayerSprites, trimPlayerSpriteCache } from './pixel-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
 import { withSeededRandom, type RandomState } from './random';
-import { COURT_THEMES, drawCourtPreview, renderGame, setControlHintMode, setCourtTheme, type CourtThemeId } from './renderer';
+import { COURT_THEMES, drawCourtPreview, getCourtTheme, renderGame, setControlHintMode, setCourtTheme, type CourtThemeId } from './renderer';
 import { unlockAudio } from './audio';
 import { ApiError, apiRequest, getProfile, getSessionToken, hasStoredToken, isLoggedIn, login, logout, register, restoreSession, serverAvailable } from './account';
 import { beginMatch, getLeagueCareer, saveLeagueCareer, useAccountSave, type SaveData } from './progress';
@@ -458,6 +458,10 @@ function readSavedCourtTheme(): CourtThemeId {
 }
 let selectedCourtTheme: CourtThemeId = readSavedCourtTheme();
 setCourtTheme(selectedCourtTheme);
+
+function getCourtThemeName(themeId: CourtThemeId = getCourtTheme()): string {
+  return COURT_THEMES.find((theme) => theme.id === themeId)?.name ?? '네온 실내 체육관';
+}
 
 function updateCourtThemeSelection(): void {
   const current = COURT_THEMES.find((theme) => theme.id === selectedCourtTheme) ?? COURT_THEMES[0];
@@ -1154,12 +1158,12 @@ function launchMatch(
     const home = getTeam(leagueCareer.season?.teamId);
     const away = getTeam(opponentId);
     if (title) title.textContent = (home?.name ?? '우리 팀') + ' vs ' + (away?.name ?? '상대 팀');
-    if (subtitle) subtitle.textContent = getCurrentLeagueRound(leagueCareer) + ' · ' + (AI_LEVELS[leagueCareer.aiLevel - 1]?.name ?? '초급 1') + ' AI';
+    if (subtitle) subtitle.textContent = getCurrentLeagueRound(leagueCareer) + ' · ' + (AI_LEVELS[leagueCareer.aiLevel - 1]?.name ?? '초급 1') + ' AI · ' + getCourtThemeName();
   } else if (mode === 'pvp') {
     if (title) title.textContent = pvpHomeNickname + ' vs ' + pvpAwayNickname;
-    if (subtitle) subtitle.textContent = '온라인 PVP · 실시간 3대3 · C키로 조작 선수 교체';
+    if (subtitle) subtitle.textContent = '온라인 PVP · 실시간 3대3 · ' + getCourtThemeName() + ' · C키로 조작 선수 교체';
   } else {
-    if (title) title.textContent = '연습 경기 / 네온 체육관';
+    if (title) title.textContent = '연습 경기 / ' + getCourtThemeName();
     if (subtitle) subtitle.textContent = '쿼터당 2분 · 공격 제한 시간 24초 · 자유롭게 연습';
   }
   layoutStage();
