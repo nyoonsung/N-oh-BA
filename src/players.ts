@@ -693,7 +693,7 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'P. Ewing': { hairStyle: 'fade', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#554137', facialHairColor: '#21191a', headShape: 'square' },
   'M. Malone': { hairStyle: 'bald', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#58443a', facialHairColor: '#21191b', headShape: 'round' },
   'B. Walton': { hairStyle: 'long', beardStyle: 'full_beard', hairColor: '#a65f3c', hairAccentColor: '#d8945e', facialHairColor: '#a65f3c', headShape: 'long' },
-  'A. Sabonis': { hairStyle: 'long', beardStyle: 'full_beard', hairColor: '#70523c', hairAccentColor: '#a88869', facialHairColor: '#614633', headShape: 'square' }
+  'A. Sabonis': { hairStyle: 'long', beardStyle: 'full_beard', hairColor: '#70523c', hairAccentColor: '#a88869', facialHairColor: '#614633', headShape: 'square' },
 
   // Additional player-specific appearance corrections. Newer player looks
   // are checked against official NBA headshots; historic entries use familiar
