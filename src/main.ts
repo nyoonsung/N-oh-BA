@@ -540,6 +540,8 @@ let pvpOutgoingBatch: Array<{ frame: number; input: GameInput }> = [];
 let lastPvpRenderTimestamp = 0;
 const PVP_INPUT_BATCH_SIZE = 2;
 const PVP_RENDER_INTERVAL = 1000 / 60;
+const GAME_RENDER_INTERVAL = 1000 / 60;
+let lastGameRenderTimestamp = 0;
 const PVP_SOCKET_BUFFER_LIMIT = 24 * 1024;
 const PVP_FRAME_QUEUE_CAPACITY = 600;
 const pvpFrameQueue: Array<PvpFramePair | undefined> = new Array(PVP_FRAME_QUEUE_CAPACITY);
@@ -1165,6 +1167,7 @@ function launchMatch(
   setPaused(false);
   clearInputs();
   lastFrame = 0;
+  lastGameRenderTimestamp = 0;
   accumulator = 0;
   lastLabelMode = '';
   const title = gameTopline.querySelector('h2');
@@ -1338,6 +1341,7 @@ function startTrainingMatch(mode: 'shoot' | 'block' | 'steal'): void {
   setPaused(false);
   clearInputs();
   lastFrame = 0;
+  lastGameRenderTimestamp = 0;
   accumulator = 0;
   lastLabelMode = '';
   const titles = {
@@ -2649,10 +2653,13 @@ function frame(timestamp: number): void {
     pressed.clear();
     released.clear();
     accumulator = 0;
-    syncTouchLabels();
-    syncTrainingHud();
-    syncQuarterBreakOverlay();
-    renderGame(context!, game);
+    if (timestamp - lastGameRenderTimestamp >= GAME_RENDER_INTERVAL) {
+      lastGameRenderTimestamp = timestamp;
+      syncTouchLabels();
+      syncTrainingHud();
+      syncQuarterBreakOverlay();
+      renderGame(context!, game);
+    }
     return;
   }
   accumulator += elapsed;
@@ -2669,6 +2676,8 @@ function frame(timestamp: number): void {
     pressed.clear();
     released.clear();
   }
+  if (timestamp - lastGameRenderTimestamp < GAME_RENDER_INTERVAL) return;
+  lastGameRenderTimestamp = timestamp;
   syncTouchLabels();
   syncTrainingHud();
   syncQuarterBreakOverlay();
