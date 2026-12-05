@@ -390,7 +390,7 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId): v
     ctx.stroke();
   };
 
-  for (const hoop of [HOOPS.left, HOOPS.right]) {
+  for (const hoop of SCENE_HOOPS) {
     const f = hoop.facing;
     const baseX = hoop.x - f * HOOP_TO_BASELINE;
     const laneEnd = hoop.x + f * (LANE_LENGTH - HOOP_TO_BASELINE + 0);
@@ -1032,6 +1032,7 @@ function drawBuzzerBanner(ctx: CanvasRenderingContext2D, game: GameEngine): void
 }
 
 type SceneHoop = typeof HOOPS.left | typeof HOOPS.right;
+const SCENE_HOOPS: readonly SceneHoop[] = [HOOPS.left, HOOPS.right];
 type SceneDrawableKind = 'actor' | 'backboard' | 'rim' | 'ball';
 interface SceneDrawable {
   y: number;
@@ -1094,7 +1095,7 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
 
   sceneDrawableOrder.length = 0;
   for (const actor of game.actors) addSceneDrawable('actor', actor.y, actor);
-  for (const hoop of [HOOPS.left, HOOPS.right]) {
+  for (const hoop of SCENE_HOOPS) {
     addSceneDrawable('backboard', 300 - BACKBOARD_HALF_WIDTH, undefined, hoop);
     addSceneDrawable('rim', 300 + 0.5, undefined, hoop);
   }
