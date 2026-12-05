@@ -933,7 +933,10 @@ interface PvpRoster {
   nickname: string;
   authToken: string | null;
   inputBatch: boolean;
+  courtTheme: string;
 }
+
+const VALID_COURT_THEMES = new Set(['arena', 'beach', 'city', 'worn', 'retro']);
 interface PvpFrameInput {
   moveX: number;
   moveY: number;
@@ -1078,7 +1081,15 @@ export class PvpRoom extends DurableObject<Env> {
       const nickname = String(message.nickname ?? (role === 'host' ? '홈팀' : '원정팀')).trim().replace(/\s+/g, ' ').slice(0, 12);
       const rawToken = String(message.authToken ?? '').trim().toLowerCase();
       const authToken = /^[a-f0-9]{64}$/.test(rawToken) ? rawToken : null;
-      this.rosters[role] = { ids, nickname: nickname || (role === 'host' ? '홈팀' : '원정팀'), authToken, inputBatch: message.protocol === 2 };
+      const requestedTheme = String(message.courtTheme ?? 'arena');
+      const courtTheme = VALID_COURT_THEMES.has(requestedTheme) ? requestedTheme : 'arena';
+      this.rosters[role] = {
+        ids,
+        nickname: nickname || (role === 'host' ? '홈팀' : '원정팀'),
+        authToken,
+        inputBatch: message.protocol === 2,
+        courtTheme
+      };
       const home = this.rosters.host;
       const away = this.rosters.guest;
       if (home && away) {
@@ -1099,7 +1110,8 @@ export class PvpRoom extends DurableObject<Env> {
           matchId: state.matchId,
           home: { nickname: home.nickname, players: homePlayers },
           away: { nickname: away.nickname, players: awayPlayers },
-          seed: state.seed
+          seed: state.seed,
+          courtTheme: home.courtTheme
         });
       }
       return;
