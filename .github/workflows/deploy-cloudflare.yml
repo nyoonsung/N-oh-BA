@@ -45,7 +45,7 @@ jobs:
         if: env.HAS_TOKEN == 'true'
         run: |
           npx tsc src/game.ts src/physics.ts src/league.ts src/players.ts --module commonjs --moduleResolution node --target ES2022 --outDir /tmp/n-oh-ba-balance-smoke --strict --skipLibCheck
-          node scripts/stamina-league-balance-smoke.cjs /tmp/n-oh-ba-balance-smoke/physics.js /tmp/n-oh-ba-balance-smoke/league.js /tmp/n-oh-ba-balance-smoke/players.js /tmp/n-oh-ba-balance-smoke/game.js
+          node scripts/stamina-league-balance-smoke.cjs /tmp/n-oh-ba-balance-smoke/physics.js /tmp/n-oh-ba-balance-smoke/league.js /tmp/n-oh-ba-balance-smoke/players.js /tmp/n-oh-ba-balance-smoke/game.js /tmp/n-oh-ba-balance-smoke/constants.js /tmp/n-oh-ba-balance-smoke/ai.js
       - name: Verify 30 franchise uniform designs
         run: |
           npx tsc src/players.ts src/league.ts --module commonjs --moduleResolution node --target ES2022 --outDir /tmp/n-oh-ba-uniform-smoke --strict --skipLibCheck
