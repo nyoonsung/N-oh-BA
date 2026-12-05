@@ -106,6 +106,18 @@ assert.equal(playerByName('M. Monk').appearance.hairStyle, 'afro');
 assert.equal(playerByName('A. Simons').appearance.hairStyle, 'afro');
 assert.equal(playerByName('B. Herro').appearance.hairStyle, 'buzz');
 assert.equal(playerByName('D. DiVincenzo').appearance.beardStyle, 'full_beard');
+assert.equal(playerByName('J. Holiday').appearance.hairStyle, 'dreads');
+assert.equal(playerByName('J. Holiday').appearance.accessories.headband, true);
+assert.equal(playerByName('R. Westbrook').appearance.beardStyle, 'none');
+assert.equal(playerByName('G. Payton').appearance.hairStyle, 'buzz');
+assert.equal(playerByName('J. Murray').appearance.hairStyle, 'afro');
+const photoReviewed = require(playersPath).PHOTO_REVIEWED_PLAYER_SOURCES;
+assert.equal(photoReviewed.length, 33, 'The visual-review audit list must contain 33 individually checked players.');
+assert.equal(new Set(photoReviewed.map(([name]) => name)).size, photoReviewed.length, 'Every photo-reviewed player must be listed once.');
+for (const [name, sourceRef] of photoReviewed) {
+  assert.ok(PLAYERS.some((player) => player.name === name), 'Photo review must map to a roster player: ' + name);
+  assert.ok(/^turn\\d+image\\d+$/.test(sourceRef), 'Photo review must retain its image source reference: ' + name);
+}
 assert.equal(playerByName('P. Siakam').appearance.accessories.headband, true);
 assert.equal(playerByName('J. Allen').appearance.accessories.headband, true);
 assert.equal(playerByName('J. Allen').appearance.headbandColor, '#8c2942');
