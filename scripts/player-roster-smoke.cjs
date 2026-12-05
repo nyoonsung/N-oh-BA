@@ -1,10 +1,11 @@
 const assert = require('node:assert/strict');
 
-const [playersPath, economyPath] = process.argv.slice(2);
-if (!playersPath || !economyPath) throw new Error('Compiled players.js and economy.js paths are required.');
+const [playersPath, economyPath, localizationPath] = process.argv.slice(2);
+if (!playersPath || !economyPath || !localizationPath) throw new Error('Compiled players.js, economy.js and localization.js paths are required.');
 
 const { PLAYERS, PLAYERS_BY_POSITION, ALL_PLAYERS, STARTER_PLAYERS } = require(playersPath);
 const { poolSize, rarityOf, rarityScore, playerOverallRating, RARITY_ODDS } = require(economyPath);
+const { localizePlayerName } = require(localizationPath);
 const positions = ['PG', 'SG', 'SF', 'PF', 'C'];
 
 assert.equal(PLAYERS.length, 500, 'The draw pool must contain exactly 500 players.');
@@ -26,6 +27,13 @@ assert.equal(kimTaewan.appearance.beardStyle, 'stubble');
 assert.equal(kimTaewan.appearance.accessories.bracelet, true);
 assert.equal(new Set(PLAYERS.map((player) => player.id)).size, 500, 'Every draw player ID must be unique.');
 assert.equal(new Set(PLAYERS.map((player) => player.name.trim().toLowerCase())).size, 500, 'Every draw player name must be unique.');
+const untranslatedPlayers = PLAYERS.filter((player) => localizePlayerName(player.name) === player.name);
+assert.deepEqual(untranslatedPlayers.map((player) => player.name), [], 'Every one of the 500 draw players must have a Korean display name.');
+assert.equal(localizePlayerName('C. Flagg'), '쿠퍼 플래그');
+assert.equal(localizePlayerName('Y. Kawamura'), '카와무라 유키');
+assert.equal(localizePlayerName('S. Henderson'), '스쿳 헨더슨');
+assert.equal(localizePlayerName('R. Sheppard'), '리드 셰퍼드');
+assert.equal(localizePlayerName('S. Castle'), '스테폰 캐슬');
 
 
 const addedByPosition = {
