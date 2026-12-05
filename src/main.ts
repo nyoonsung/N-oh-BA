@@ -3,7 +3,7 @@ import { FIXED_DT } from './constants';
 import { PLAYERS, STARTER_PLAYERS, findPlayer, type PlayerProfile, type Position } from './players';
 import {
   DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, RARITY_LABEL, RARITY_ODDS, SELL_PRICE, awardMatchGold, canDraw, drawPlayers,
-  getGold, getOwnedPlayers, getSavedLineup, ownedCount, poolSize, rarityOf, saveLineup, sellOwnedPlayer, totalPlayerCount, type DrawResult
+  getGold, getOwnedPlayers, getSavedLineup, ownedCount, poolSize, rarityOf, saveLineup, sellOwnedPlayer, sellOwnedPlayers, totalPlayerCount, type DrawResult
 } from './progress';
 import { localizePlayerName } from './localization';
 import { drawPlayerPortrait } from './player-sprite';
@@ -117,6 +117,11 @@ app.innerHTML = `
                 <button class="tab" data-position="PF">PF</button>
                 <button class="tab" data-position="C">C</button>
               </div>
+            </div>
+            <div class="bulk-sale-toolbar" id="bulk-sale-toolbar" hidden>
+              <label class="bulk-sale-select-all"><input id="bulk-sale-select-all" type="checkbox"><span>현재 포지션 모두 선택</span></label>
+              <span class="bulk-sale-summary" id="bulk-sale-summary">선택 0명 · 0G</span>
+              <button class="arcade-btn bulk-sale-button" id="bulk-sale-button" type="button" disabled>선택 선수 일괄 판매</button>
             </div>
             <div class="roster-grid" id="roster-grid"></div>
             <p class="roster-tip" id="roster-tip"></p>
@@ -460,6 +465,10 @@ const gameScreen = document.querySelector<HTMLElement>('#game-screen')!;
 const rosterGrid = document.querySelector<HTMLDivElement>('#roster-grid')!;
 const rosterSelectTab = document.querySelector<HTMLButtonElement>('#roster-select-tab')!;
 const rosterSellTab = document.querySelector<HTMLButtonElement>('#roster-sell-tab')!;
+const bulkSaleToolbar = document.querySelector<HTMLDivElement>('#bulk-sale-toolbar')!;
+const bulkSaleSelectAll = document.querySelector<HTMLInputElement>('#bulk-sale-select-all')!;
+const bulkSaleSummary = document.querySelector<HTMLSpanElement>('#bulk-sale-summary')!;
+const bulkSaleButton = document.querySelector<HTMLButtonElement>('#bulk-sale-button')!;
 const lineupList = document.querySelector<HTMLDivElement>('#lineup-list')!;
 const rosterCount = document.querySelector<HTMLDivElement>('#roster-count')!;
 const pickCount = document.querySelector<HTMLSpanElement>('#pick-count')!;
@@ -540,6 +549,7 @@ let cpuPlayers: PlayerProfile[] = [];
 let activePosition: Position | 'ALL' = 'ALL';
 let activeRosterView: 'select' | 'sell' = 'select';
 let playerSelling = false;
+const selectedSalePlayerIds = new Set<string>();
 let focusedPlayer: PlayerProfile = STARTER_PLAYERS[0];
 let game: GameEngine | null = null;
 let showResult = false;
@@ -669,12 +679,15 @@ function renderRoster(): void {
   const owned = getOwnedPlayers();
   const visible = activePosition === 'ALL' ? owned : owned.filter((player) => player.position === activePosition);
   const sellableCount = visible.filter((player) => rarityOf(player) !== 'starter').length;
+  const ownedSellableIds = new Set(owned.filter((player) => rarityOf(player) !== 'starter').map((player) => player.id));
+  for (const id of selectedSalePlayerIds) if (!ownedSellableIds.has(id)) selectedSalePlayerIds.delete(id);
   rosterCount.textContent = '보유 ' + ownedCount() + ' / ' + totalPlayerCount();
   rosterSelectTab.classList.toggle('active', activeRosterView === 'select');
   rosterSellTab.classList.toggle('active', activeRosterView === 'sell');
   rosterSelectTab.setAttribute('aria-pressed', String(activeRosterView === 'select'));
   rosterSellTab.setAttribute('aria-pressed', String(activeRosterView === 'sell'));
   rosterGrid.classList.toggle('sale-view', activeRosterView === 'sell');
+  bulkSaleToolbar.hidden = activeRosterView !== 'sell';
 
   if (activeRosterView === 'sell') {
     rosterTip.textContent = sellableCount > 0
@@ -711,6 +724,9 @@ function renderRoster(): void {
       const price = protectedPlayer ? 0 : SELL_PRICE[rarity];
       return `
         <article class="player-card sale-player-card" data-player-id="${player.id}" data-rarity="${rarity}">
+          <label class="sale-select-cell">
+            <input type="checkbox" data-sale-select="${player.id}" ${selectedSalePlayerIds.has(player.id) ? 'checked' : ''} ${protectedPlayer ? 'disabled' : ''} aria-label="${escapeText(localizePlayerName(player.name))} 일괄 판매 선택">
+          </label>
           <canvas width="48" height="60" data-card-player="${player.id}"></canvas>
           <span class="player-card-info">
             <span class="player-name">${escapeText(localizePlayerName(player.name))}</span>
@@ -732,7 +748,34 @@ function renderRoster(): void {
   });
   rosterGrid.scrollTop = 0;
   syncRoster();
+  syncBulkSaleControls();
 }
+
+function getVisibleSellablePlayers(): PlayerProfile[] {
+  return getOwnedPlayers().filter((player) =>
+    rarityOf(player) !== 'starter' && (activePosition === 'ALL' || player.position === activePosition)
+  );
+}
+
+function getSelectedSellablePlayers(): PlayerProfile[] {
+  const byId = new Map(getOwnedPlayers().map((player) => [player.id, player]));
+  return [...selectedSalePlayerIds]
+    .map((id) => byId.get(id))
+    .filter((player): player is PlayerProfile => !!player && rarityOf(player) !== 'starter');
+}
+
+function syncBulkSaleControls(): void {
+  const visible = getVisibleSellablePlayers();
+  const selectedVisible = visible.filter((player) => selectedSalePlayerIds.has(player.id)).length;
+  const selected = getSelectedSellablePlayers();
+  const estimate = selected.reduce((sum, player) => sum + SELL_PRICE[rarityOf(player) as Exclude<ReturnType<typeof rarityOf>, 'starter'>], 0);
+  bulkSaleSelectAll.checked = visible.length > 0 && selectedVisible === visible.length;
+  bulkSaleSelectAll.indeterminate = selectedVisible > 0 && selectedVisible < visible.length;
+  bulkSaleSelectAll.disabled = playerSelling || visible.length === 0;
+  bulkSaleSummary.textContent = '선택 ' + selected.length + '명 · 예상 +' + estimate.toLocaleString('ko-KR') + 'G';
+  bulkSaleButton.disabled = playerSelling || selected.length === 0;
+}
+
 function syncRoster(): void {
   if (activeRosterView !== 'select') return;
   rosterGrid.querySelectorAll<HTMLButtonElement>('.player-card').forEach((card) => {
@@ -761,6 +804,7 @@ async function sellPlayerFromRoster(playerId: string): Promise<void> {
   rosterTip.textContent = '선수를 판매하고 있습니다...';
   try {
     const sold = await sellOwnedPlayer(playerId);
+    selectedSalePlayerIds.delete(playerId);
     selectedPlayers = selectedPlayers.filter((entry) => entry.id !== playerId);
     if (focusedPlayer.id === playerId) focusedPlayer = getOwnedPlayers()[0] ?? STARTER_PLAYERS[0];
     activeRosterView = 'sell';
@@ -775,6 +819,78 @@ async function sellPlayerFromRoster(playerId: string): Promise<void> {
     playerSelling = false;
   }
 }
+
+async function sellSelectedPlayers(): Promise<void> {
+  if (playerSelling) return;
+  const selected = getSelectedSellablePlayers();
+  if (selected.length === 0) {
+    rosterTip.textContent = '먼저 판매할 선수를 선택해 주세요.';
+    rosterTip.classList.add('error');
+    return;
+  }
+
+  const expectedGold = selected.reduce((sum, player) =>
+    sum + SELL_PRICE[rarityOf(player) as Exclude<ReturnType<typeof rarityOf>, 'starter'>], 0);
+  const names = selected.slice(0, 5).map((player) => localizePlayerName(player.name)).join(', ');
+  const more = selected.length > 5 ? ' 외 ' + (selected.length - 5) + '명' : '';
+  const accepted = window.confirm(
+    selected.length + '명의 선수를 한 번에 판매할까요?\\n' +
+    names + more + '\\n' +
+    '총 ' + expectedGold.toLocaleString('ko-KR') + 'G를 받습니다.\\n' +
+    '선발 라인업에 포함된 선수도 자동으로 제외됩니다.'
+  );
+  if (!accepted) return;
+
+  playerSelling = true;
+  rosterGrid.querySelectorAll<HTMLInputElement>('[data-sale-select]').forEach((input) => { input.disabled = true; });
+  rosterGrid.querySelectorAll<HTMLButtonElement>('[data-sell-player]').forEach((button) => { button.disabled = true; });
+  bulkSaleSelectAll.disabled = true;
+  bulkSaleButton.disabled = true;
+  rosterTip.textContent = '선택한 선수 ' + selected.length + '명을 일괄 판매하고 있습니다...';
+  try {
+    const sold = await sellOwnedPlayers(selected.map((player) => player.id));
+    const soldIds = new Set(sold.players.map((item) => item.player.id));
+    selectedSalePlayerIds.clear();
+    selectedPlayers = selectedPlayers.filter((player) => !soldIds.has(player.id));
+    if (soldIds.has(focusedPlayer.id)) focusedPlayer = getOwnedPlayers()[0] ?? STARTER_PLAYERS[0];
+    activeRosterView = 'sell';
+    renderRoster();
+    renderLobby();
+    rosterTip.textContent = sold.players.length + '명 일괄 판매 완료! 총 +' +
+      sold.totalGoldEarned.toLocaleString('ko-KR') + 'G';
+  } catch (error) {
+    renderRoster();
+    rosterTip.textContent = error instanceof Error ? error.message : '선수들을 일괄 판매하지 못했습니다.';
+    rosterTip.classList.add('error');
+  } finally {
+    playerSelling = false;
+    syncBulkSaleControls();
+  }
+}
+
+bulkSaleSelectAll.addEventListener('change', () => {
+  if (playerSelling) return;
+  for (const player of getVisibleSellablePlayers()) {
+    if (bulkSaleSelectAll.checked) selectedSalePlayerIds.add(player.id);
+    else selectedSalePlayerIds.delete(player.id);
+  }
+  rosterGrid.querySelectorAll<HTMLInputElement>('[data-sale-select]').forEach((input) => {
+    if (!input.disabled) input.checked = selectedSalePlayerIds.has(input.dataset.saleSelect ?? '');
+  });
+  syncBulkSaleControls();
+});
+
+bulkSaleButton.addEventListener('click', () => { void sellSelectedPlayers(); });
+
+rosterGrid.addEventListener('change', (event) => {
+  const input = (event.target as Element).closest<HTMLInputElement>('[data-sale-select]');
+  if (!input || playerSelling) return;
+  const id = input.dataset.saleSelect;
+  if (!id) return;
+  if (input.checked) selectedSalePlayerIds.add(id);
+  else selectedSalePlayerIds.delete(id);
+  syncBulkSaleControls();
+});
 
 rosterSelectTab.addEventListener('click', () => {
   activeRosterView = 'select';
