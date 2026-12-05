@@ -460,6 +460,10 @@ let pvpNextOutgoingFrame = 0;
 let pvpNextIncomingFrame = 0;
 let pvpSendAccumulator = 0;
 let pvpSimulationAccumulator = 0;
+let pvpOutgoingBatch: Array<{ frame: number; input: GameInput }> = [];
+let lastPvpRenderTimestamp = 0;
+const PVP_INPUT_BATCH_SIZE = 2;
+const PVP_RENDER_INTERVAL = 1000 / 60;
 const pvpFrameQueue = new Map<number, PvpFramePair>();
 const gameScreen = document.querySelector<HTMLElement>('#game-screen')!;
 const rosterGrid = document.querySelector<HTMLDivElement>('#roster-grid')!;
@@ -1049,6 +1053,8 @@ function launchMatch(
     pvpNextIncomingFrame = 0;
     pvpSendAccumulator = 0;
     pvpSimulationAccumulator = 0;
+    pvpOutgoingBatch = [];
+    lastPvpRenderTimestamp = 0;
     pvpFrameQueue.clear();
   } else {
     game.start(userRoster, opponentRoster, cpuSkill);
@@ -2187,6 +2193,8 @@ function disconnectPvp(): void {
   pvpNextIncomingFrame = 0;
   pvpSendAccumulator = 0;
   pvpSimulationAccumulator = 0;
+  pvpOutgoingBatch = [];
+  lastPvpRenderTimestamp = 0;
   renderLobby();
 }
 function currentPvpNickname(): string {
@@ -2208,6 +2216,7 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
     if (pvpSocket !== socket) return;
     pvpSend({
       type: 'ready',
+      protocol: 2,
       playerIds: selectedPlayers.map((player) => player.id),
       nickname: currentPvpNickname(),
       authToken: getSessionToken()
@@ -2260,6 +2269,16 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
       const away = message.away as GameInput;
       if (Number.isSafeInteger(frame) && frame >= pvpNextIncomingFrame && frame < pvpNextIncomingFrame + 600 && home && away) {
         pvpFrameQueue.set(frame, { frame, home, away });
+      }
+    } else if (message.type === 'frames' && Array.isArray(message.frames)) {
+      for (const item of message.frames) {
+        if (!item || typeof item !== 'object') continue;
+        const pair = item as { frame?: unknown; home?: GameInput; away?: GameInput };
+        const frame = Number(pair.frame);
+        if (Number.isSafeInteger(frame) && frame >= pvpNextIncomingFrame &&
+            frame < pvpNextIncomingFrame + 600 && pair.home && pair.away) {
+          pvpFrameQueue.set(frame, { frame, home: pair.home, away: pair.away });
+        }
       }
     } else if (message.type === 'verified-result') {
       const verifiedId = String(message.matchId ?? '').toLowerCase();
@@ -2475,12 +2494,14 @@ function frame(timestamp: number): void {
         const input = sent === 0 ? rawInput : {
           ...rawInput, passPressed: false, shootPressed: false, shootReleased: false, switchPressed: false
         };
-        try {
-          pvpSend({ type: 'input', frame: pvpNextOutgoingFrame, input });
-          pvpNextOutgoingFrame += 1;
-          pvpSendAccumulator -= FIXED_DT;
-          sent += 1;
-        } catch { break; }
+        pvpOutgoingBatch.push({ frame: pvpNextOutgoingFrame, input });
+        pvpNextOutgoingFrame += 1;
+        pvpSendAccumulator -= FIXED_DT;
+        sent += 1;
+      }
+      if (pvpOutgoingBatch.length >= PVP_INPUT_BATCH_SIZE && pvpSocket?.readyState === WebSocket.OPEN) {
+        const frames = pvpOutgoingBatch.splice(0, PVP_INPUT_BATCH_SIZE);
+        pvpSend({ type: 'input-batch', frames });
       }
       if (sent > 0) {
         pressed.clear();
@@ -2508,11 +2529,14 @@ function frame(timestamp: number): void {
     } else {
       pvpSendAccumulator = 0;
     }
-    syncTouchLabels();
-    syncTrainingHud();
-    syncQuarterBreakOverlay();
-    renderGame(context!, game);
-    if (game.state === 'result' && game.result) renderResult(game.result);
+    if (timestamp - lastPvpRenderTimestamp >= PVP_RENDER_INTERVAL) {
+      lastPvpRenderTimestamp = timestamp;
+      syncTouchLabels();
+      syncTrainingHud();
+      syncQuarterBreakOverlay();
+      renderGame(context!, game);
+      if (game.state === 'result' && game.result) renderResult(game.result);
+    }
     return;
   }
   if (game.quarterBreak) {
