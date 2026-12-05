@@ -464,6 +464,8 @@ function updateCourtThemeSelection(): void {
   document.querySelectorAll<HTMLButtonElement>('.court-theme-card').forEach((button) => {
     const active = button.dataset.courtTheme === selectedCourtTheme;
     button.classList.toggle('active', active);
+    button.disabled = !!pvpSocket;
+    button.title = pvpSocket ? 'PVP 방 연결 중에는 구장을 바꿀 수 없습니다.' : '';
     button.setAttribute('aria-pressed', String(active));
   });
   document.querySelectorAll<HTMLElement>('[data-court-theme-current]').forEach((label) => {
