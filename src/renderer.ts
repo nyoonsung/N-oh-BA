@@ -67,11 +67,75 @@ function arcPoints(cx: number, cy: number, r: number, a0: number, a1: number, st
 }
 
 // ---------------------------------------------------------------------------
-// Static layers (court + arena) are rendered once.
+export const COURT_THEMES = [
+  { id: 'arena', name: '네온 실내 체육관', tagline: '광택 원목 · 관중석 · 전광판' },
+  { id: 'beach', name: '해변 코트', tagline: '모래빛 바닥 · 바다 · 야자수' },
+  { id: 'city', name: '도시 야외 코트', tagline: '야간 스카이라인 · 콘크리트 · 네온' },
+  { id: 'worn', name: '낡은 우레탄 구장', tagline: '바랜 고무 바닥 · 금 간 라인 · 철망' },
+  { id: 'retro', name: '레트로 체육관', tagline: '짙은 원목 · 오래된 관중석 · 빈티지' }
+] as const;
 
-let courtLayer: HTMLCanvasElement | null = null;
+export type CourtThemeId = typeof COURT_THEMES[number]['id'];
+export const DEFAULT_COURT_THEME: CourtThemeId = 'arena';
 
-const CROWD_SHIRTS = ['#e8505b', '#f2c14e', '#57b8a8', '#5b8de0', '#e9e4d8', '#c97bb8', '#f08a4b', '#3c4b6b'];
+interface CourtPalette {
+  surface: 'wood' | 'sand' | 'concrete' | 'rubber' | 'retro';
+  floorBase: string;
+  floorTones: string[];
+  apron: string;
+  apronStripe: string;
+  wall: string;
+  wallAccent: string;
+  ledA: string;
+  ledB: string;
+  lines: string;
+  laneHome: string;
+  laneAway: string;
+  centerFill: string;
+  centerText: string;
+  table: string;
+  tableAccent: string;
+  seam: string;
+}
+
+const COURT_PALETTES: Record<CourtThemeId, CourtPalette> = {
+  arena: {
+    surface: 'wood', floorBase: '#d9a86c', floorTones: ['#dcae72', '#d4a265', '#e0b57b', '#d8a96d'],
+    apron: '#23345a', apronStripe: '#2d4372', wall: '#121a2d', wallAccent: '#34456b',
+    ledA: '#1f2c4a', ledB: '#24345a', lines: '#fbf5e6', laneHome: '#b8424c', laneAway: '#3c6fc4',
+    centerFill: 'rgba(37,56,96,0.85)', centerText: '#ffd45b', table: '#0d1324', tableAccent: '#c79b52', seam: 'rgba(120,74,36,0.35)'
+  },
+  beach: {
+    surface: 'sand', floorBase: '#d9bd83', floorTones: ['#e5cb95', '#d7b77b', '#e9d09a', '#d2b477'],
+    apron: '#247b86', apronStripe: '#55c2bd', wall: '#14566b', wallAccent: '#54c3c1',
+    ledA: '#287b87', ledB: '#165d70', lines: '#fff9df', laneHome: 'rgba(20,145,151,0.68)', laneAway: 'rgba(236,133,91,0.62)',
+    centerFill: 'rgba(22,139,148,0.30)', centerText: '#fff5cf', table: '#174d58', tableAccent: '#f5ce83', seam: 'rgba(137,104,57,0.22)'
+  },
+  city: {
+    surface: 'concrete', floorBase: '#55575c', floorTones: ['#5d6065', '#505359', '#62646a', '#55585d'],
+    apron: '#252b35', apronStripe: '#16a9be', wall: '#121a26', wallAccent: '#19bfd0',
+    ledA: '#153746', ledB: '#39264b', lines: '#f4e5b5', laneHome: 'rgba(197,65,91,0.62)', laneAway: 'rgba(28,155,180,0.58)',
+    centerFill: 'rgba(12,30,42,0.52)', centerText: '#73e2e5', table: '#101721', tableAccent: '#e4a94f', seam: 'rgba(15,20,27,0.4)'
+  },
+  worn: {
+    surface: 'rubber', floorBase: '#51776b', floorTones: ['#5c8174', '#496e64', '#557b6e', '#4b7065'],
+    apron: '#77786f', apronStripe: '#a6a18c', wall: '#39463f', wallAccent: '#8b927e',
+    ledA: '#56675b', ledB: '#6a715f', lines: '#e7dfb6', laneHome: 'rgba(192,112,75,0.48)', laneAway: 'rgba(76,125,159,0.45)',
+    centerFill: 'rgba(50,77,68,0.48)', centerText: '#f1e4b8', table: '#343b37', tableAccent: '#a59b78', seam: 'rgba(31,53,47,0.34)'
+  },
+  retro: {
+    surface: 'retro', floorBase: '#9a6548', floorTones: ['#a66e4e', '#925b41', '#ad7655', '#9d6749'],
+    apron: '#51352f', apronStripe: '#855044', wall: '#291e25', wallAccent: '#6e4a3d',
+    ledA: '#503329', ledB: '#644336', lines: '#f3e6c8', laneHome: '#b66b4d', laneAway: '#527d91',
+    centerFill: 'rgba(83,49,43,0.48)', centerText: '#f8d995', table: '#241b1c', tableAccent: '#c18a59', seam: 'rgba(54,29,21,0.38)'
+  }
+};
+
+let activeCourtTheme: CourtThemeId = DEFAULT_COURT_THEME;
+const courtLayers = new Map<CourtThemeId, HTMLCanvasElement>();
+const pvpCrowdLayers = new Map<CourtThemeId, HTMLCanvasElement>();
+
+const CROWD_SHIRTSconst CROWD_SHIRTS = ['#e8505b', '#f2c14e', '#57b8a8', '#5b8de0', '#e9e4d8', '#c97bb8', '#f08a4b', '#3c4b6b'];
 const CROWD_SKIN = ['#f1c5a0', '#dea672', '#c68a58', '#9a6137', '#6c4429'];
 const CROWD_COLS = 62;
 const spectators = Array.from({ length: 5 * CROWD_COLS }, (_, i) => {
@@ -89,89 +153,229 @@ const spectators = Array.from({ length: 5 * CROWD_COLS }, (_, i) => {
   };
 });
 
-let backdropLayer: HTMLCanvasElement | null = null;
-let pvpCrowdLayer: HTMLCanvasElement | null = null;
+let backdropLayers = new Map<CourtThemeId, HTMLCanvasElement>();
 const BACKDROP_WIDTH = 940;
 
-function getBackdropLayer(): HTMLCanvasElement {
-  if (backdropLayer) return backdropLayer;
-  backdropLayer = document.createElement('canvas');
-  backdropLayer.width = BACKDROP_WIDTH;
-  backdropLayer.height = 100;
-  const ctx = backdropLayer.getContext('2d')!;
-  const g = ctx.createLinearGradient(0, 0, 0, 100);
-  g.addColorStop(0, '#080c18');
-  g.addColorStop(1, '#162038');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, BACKDROP_WIDTH, 100);
-  for (let row = 0; row < 6; row += 1) {
-    const y = 6 + row * 15;
-    rect(ctx, 0, y + 12, BACKDROP_WIDTH, 3, row % 2 ? '#1b2642' : '#1f2b4a');
-    rect(ctx, 0, y + 12, BACKDROP_WIDTH, 1, '#2c3b60');
-  }
-  // Aisles.
-  for (let x = 120; x < BACKDROP_WIDTH; x += 230) rect(ctx, x, 0, 8, 90, '#121a30');
-  return backdropLayer;
+export function setCourtTheme(themeId: CourtThemeId): void {
+  if (!COURT_THEMES.some((theme) => theme.id === themeId)) return;
+  activeCourtTheme = themeId;
 }
 
-function drawCourtLayer(ctx: CanvasRenderingContext2D): void {
-  // Arena wall with LED ribbon between the stands and the floor.
-  rect(ctx, 0, 86, SCENE_WIDTH, 16, '#121a2d');
-  rect(ctx, 0, 86, SCENE_WIDTH, 2, '#34456b');
-  for (let x = 0; x < SCENE_WIDTH; x += 4) rect(ctx, x, 91, 3, 6, Math.floor(x / 64) % 2 ? '#1f2c4a' : '#24345a');
-  drawPixelText(ctx, 'N-OH-BA ARENA', 180, 91, '#ffcf6a', { shadow: null });
-  drawPixelText(ctx, '3 ON 3 ARCADE', 640, 91, '#7fd6ff', { shadow: null });
+export function getCourtTheme(): CourtThemeId {
+  return activeCourtTheme;
+}
 
-  // Out-of-bounds apron.
-  polygon(ctx, [[-60, -26], [WORLD_WIDTH + 60, -26], [WORLD_WIDTH + 60, WORLD_HEIGHT + 34], [-60, WORLD_HEIGHT + 34]]);
-  ctx.fillStyle = '#23345a';
-  ctx.fill();
-  polygon(ctx, [[-60, -26], [WORLD_WIDTH + 60, -26], [WORLD_WIDTH + 60, -18], [-60, -18]]);
-  ctx.fillStyle = '#2d4372';
-  ctx.fill();
-
-  // Maple floor: lengthwise planks with alternating tones.
-  polygon(ctx, [[0, 0], [WORLD_WIDTH, 0], [WORLD_WIDTH, WORLD_HEIGHT], [0, WORLD_HEIGHT]]);
-  ctx.fillStyle = '#d9a86c';
-  ctx.fill();
-  const plankRows = 24;
-  for (let row = 0; row < plankRows; row += 1) {
-    const y0 = row * (WORLD_HEIGHT / plankRows);
-    const y1 = y0 + WORLD_HEIGHT / plankRows;
-    let x = -((row * 137) % 160);
-    let k = 0;
-    while (x < WORLD_WIDTH) {
-      const len = 150 + ((row * 31 + k * 57) % 90);
-      const x0 = Math.max(0, x), x1 = Math.min(WORLD_WIDTH, x + len);
-      polygon(ctx, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
-      const tone = (row * 3 + k * 5) % 4;
-      ctx.fillStyle = ['#dcae72', '#d4a265', '#e0b57b', '#d8a96d'][tone];
-      ctx.fill();
-      // Plank end seam.
-      polyline(ctx, [[x1, y0], [x1, y1]]);
-      ctx.strokeStyle = 'rgba(120,74,36,0.35)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      x += len;
-      k += 1;
-    }
-    polyline(ctx, [[0, y1], [WORLD_WIDTH, y1]]);
-    ctx.strokeStyle = 'rgba(134,86,44,0.28)';
-    ctx.lineWidth = 1;
+function drawPalm(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number): void {
+  ctx.strokeStyle = '#5b4932';
+  ctx.lineWidth = Math.max(2, 4 * scale);
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.quadraticCurveTo(x + 7 * scale, y - 22 * scale, x - 2 * scale, y - 48 * scale);
+  ctx.stroke();
+  ctx.strokeStyle = '#286b56';
+  ctx.lineWidth = Math.max(2, 3 * scale);
+  for (let i = 0; i < 6; i += 1) {
+    const angle = -Math.PI * 0.95 + i * Math.PI * 0.31;
+    ctx.beginPath();
+    ctx.moveTo(x - 2 * scale, y - 47 * scale);
+    ctx.quadraticCurveTo(x + Math.cos(angle) * 18 * scale, y - 66 * scale + Math.sin(angle) * 8 * scale, x + Math.cos(angle) * 34 * scale, y - 45 * scale + Math.sin(angle) * 24 * scale);
     ctx.stroke();
   }
-  // Gloss: soft reflection band of the arena lights.
-  const top = worldY(0), bottom = worldY(WORLD_HEIGHT);
-  const gloss = ctx.createLinearGradient(0, top, 0, bottom);
-  gloss.addColorStop(0, 'rgba(255,240,210,0.16)');
-  gloss.addColorStop(0.35, 'rgba(255,240,210,0.02)');
-  gloss.addColorStop(0.6, 'rgba(255,255,255,0.0)');
-  gloss.addColorStop(1, 'rgba(60,30,10,0.12)');
-  polygon(ctx, [[0, 0], [WORLD_WIDTH, 0], [WORLD_WIDTH, WORLD_HEIGHT], [0, WORLD_HEIGHT]]);
-  ctx.fillStyle = gloss;
+}
+
+function getBackdropLayer(themeId: CourtThemeId = activeCourtTheme): HTMLCanvasElement {
+  const cached = backdropLayers.get(themeId);
+  if (cached) return cached;
+  const canvas = document.createElement('canvas');
+  canvas.width = BACKDROP_WIDTH;
+  canvas.height = 100;
+  const ctx = canvas.getContext('2d')!;
+  if (themeId === 'arena' || themeId === 'retro') {
+    const retro = themeId === 'retro';
+    const g = ctx.createLinearGradient(0, 0, 0, 100);
+    g.addColorStop(0, retro ? '#241a1a' : '#080c18');
+    g.addColorStop(1, retro ? '#604132' : '#162038');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, BACKDROP_WIDTH, 100);
+    for (let row = 0; row < 6; row += 1) {
+      const y = 6 + row * 15;
+      rect(ctx, 0, y + 12, BACKDROP_WIDTH, 3, retro ? (row % 2 ? '#654534' : '#79523c') : (row % 2 ? '#1b2642' : '#1f2b4a'));
+      rect(ctx, 0, y + 12, BACKDROP_WIDTH, 1, retro ? '#a77a54' : '#2c3b60');
+    }
+    for (let x = 120; x < BACKDROP_WIDTH; x += 230) rect(ctx, x, 0, 8, 90, retro ? '#332321' : '#121a30');
+    if (retro) {
+      rect(ctx, 0, 3, BACKDROP_WIDTH, 3, '#ba8756');
+      for (let x = 45; x < BACKDROP_WIDTH; x += 160) {
+        rect(ctx, x, 13, 38, 2, '#c99b63');
+        rect(ctx, x + 5, 17, 28, 1, '#81533a');
+      }
+    }
+  } else if (themeId === 'beach') {
+    const sky = ctx.createLinearGradient(0, 0, 0, 52);
+    sky.addColorStop(0, '#43a6c1'); sky.addColorStop(1, '#b9d9c8');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, BACKDROP_WIDTH, 54);
+    ctx.fillStyle = '#ffe0a0'; ctx.beginPath(); ctx.arc(770, 22, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#238b9b'; ctx.fillRect(0, 49, BACKDROP_WIDTH, 51);
+    for (let row = 0; row < 5; row += 1) {
+      ctx.strokeStyle = row % 2 ? 'rgba(214,245,224,0.55)' : 'rgba(20,93,117,0.42)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let x = 0; x <= BACKDROP_WIDTH; x += 24) {
+        const y = 54 + row * 9 + Math.sin(x * 0.025 + row) * 2;
+        if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    rect(ctx, 0, 88, BACKDROP_WIDTH, 12, '#d6b47a');
+    drawPalm(ctx, 74, 85, 0.78);
+    drawPalm(ctx, 860, 88, 0.62);
+  } else if (themeId === 'city') {
+    const sky = ctx.createLinearGradient(0, 0, 0, 100);
+    sky.addColorStop(0, '#151d32'); sky.addColorStop(1, '#3b3449');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, BACKDROP_WIDTH, 100);
+    const buildings = [
+      [0, 35, 86, 65], [72, 18, 74, 82], [135, 30, 94, 70], [220, 9, 80, 91],
+      [291, 27, 105, 73], [390, 14, 72, 86], [452, 34, 100, 66], [543, 6, 92, 94],
+      [624, 25, 82, 75], [700, 13, 100, 87], [792, 31, 76, 69], [858, 20, 82, 80]
+    ];
+    for (let i = 0; i < buildings.length; i += 1) {
+      const [x, y, w, h] = buildings[i];
+      rect(ctx, x, y, w, h, i % 2 ? '#242b40' : '#1d2638');
+      rect(ctx, x + 4, y + 4, w - 8, 2, '#46506a');
+      for (let wy = y + 11; wy < 94; wy += 13) for (let wx = x + 7; wx < x + w - 5; wx += 14) {
+        if ((Math.floor(wx + wy + i * 3) % 4) !== 0) rect(ctx, wx, wy, 5, 5, (wx + wy) % 3 ? '#d9a65e' : '#5ab2c0');
+      }
+    }
+    rect(ctx, 0, 94, BACKDROP_WIDTH, 6, '#151c29');
+    for (const x of [54, 438, 824]) {
+      rect(ctx, x, 20, 2, 73, '#111923');
+      ctx.fillStyle = 'rgba(43,202,221,0.18)';
+      ctx.beginPath(); ctx.arc(x + 1, 22, 13, 0, Math.PI * 2); ctx.fill();
+    }
+  } else {
+    const sky = ctx.createLinearGradient(0, 0, 0, 100);
+    sky.addColorStop(0, '#819083'); sky.addColorStop(1, '#b5ad91');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, BACKDROP_WIDTH, 100);
+    for (let x = 0; x < BACKDROP_WIDTH; x += 34) {
+      const h = 22 + (x * 13 % 25);
+      rect(ctx, x, 78 - h, 36, h, x % 2 ? '#596b59' : '#63745d');
+      rect(ctx, x + 7, 76 - h, 3, 4, '#8b9873');
+    }
+    rect(ctx, 0, 80, BACKDROP_WIDTH, 20, '#7b7868');
+    // Old chain-link fence, drawn behind the playable area.
+    ctx.strokeStyle = 'rgba(36,53,47,0.56)';
+    ctx.lineWidth = 1;
+    for (let x = -20; x < BACKDROP_WIDTH + 30; x += 14) {
+      ctx.beginPath(); ctx.moveTo(x, 18); ctx.lineTo(x + 40, 100); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + 40, 18); ctx.lineTo(x, 100); ctx.stroke();
+    }
+    for (const y of [32, 64, 94]) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(BACKDROP_WIDTH, y); ctx.stroke(); }
+    rect(ctx, 0, 16, BACKDROP_WIDTH, 2, '#414e46');
+    rect(ctx, 0, 95, BACKDROP_WIDTH, 3, '#414e46');
+  }
+  backdropLayers.set(themeId, canvas);
+  return canvas;
+}
+
+function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId): void {
+  const theme = COURT_PALETTES[themeId];
+  const themeName = COURT_THEMES.find((item) => item.id === themeId)?.name.toUpperCase() ?? 'N-OH-BA COURT';
+  // Environment fascia: the scenery changes, while the playable court footprint stays fixed.
+  rect(ctx, 0, 86, SCENE_WIDTH, 16, theme.wall);
+  rect(ctx, 0, 86, SCENE_WIDTH, 2, theme.wallAccent);
+  for (let x = 0; x < SCENE_WIDTH; x += 4) rect(ctx, x, 91, 3, 6, Math.floor(x / 64) % 2 ? theme.ledA : theme.ledB);
+  drawPixelText(ctx, themeId === 'arena' ? 'N-OH-BA ARENA' : themeName, 180, 91, theme.centerText, { shadow: null });
+  drawPixelText(ctx, '3 ON 3 ARCADE', 640, 91, theme.wallAccent, { shadow: null });
+
+  // Out-of-bounds apron. Its dimensions never change between themes.
+  polygon(ctx, [[-60, -26], [WORLD_WIDTH + 60, -26], [WORLD_WIDTH + 60, WORLD_HEIGHT + 34], [-60, WORLD_HEIGHT + 34]]);
+  ctx.fillStyle = theme.apron;
+  ctx.fill();
+  polygon(ctx, [[-60, -26], [WORLD_WIDTH + 60, -26], [WORLD_WIDTH + 60, -18], [-60, -18]]);
+  ctx.fillStyle = theme.apronStripe;
   ctx.fill();
 
-  const LINE = '#fbf5e6';
+  // Surface material only: the court's world dimensions and every marking remain identical.
+  polygon(ctx, [[0, 0], [WORLD_WIDTH, 0], [WORLD_WIDTH, WORLD_HEIGHT], [0, WORLD_HEIGHT]]);
+  ctx.fillStyle = theme.floorBase;
+  ctx.fill();
+  if (theme.surface === 'wood' || theme.surface === 'retro') {
+    for (let row = 0; row < 24; row += 1) {
+      const y0 = row * (WORLD_HEIGHT / 24), y1 = y0 + WORLD_HEIGHT / 24;
+      let x = -((row * 137) % 160), k = 0;
+      while (x < WORLD_WIDTH) {
+        const len = 150 + ((row * 31 + k * 57) % 90);
+        const x0 = Math.max(0, x), x1 = Math.min(WORLD_WIDTH, x + len);
+        polygon(ctx, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+        ctx.fillStyle = theme.floorTones[(row * 3 + k * 5) % theme.floorTones.length];
+        ctx.fill();
+        polyline(ctx, [[x1, y0], [x1, y1]]);
+        ctx.strokeStyle = theme.seam;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        x += len; k += 1;
+      }
+      polyline(ctx, [[0, y1], [WORLD_WIDTH, y1]]);
+      ctx.strokeStyle = theme.seam;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  } else if (theme.surface === 'sand') {
+    for (let row = 0; row < 18; row += 1) {
+      const y0 = row * (WORLD_HEIGHT / 18), y1 = y0 + WORLD_HEIGHT / 18;
+      polygon(ctx, [[0, y0], [WORLD_WIDTH, y0], [WORLD_WIDTH, y1], [0, y1]]);
+      ctx.fillStyle = theme.floorTones[row % theme.floorTones.length];
+      ctx.globalAlpha = 0.18;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    for (let i = 0; i < 180; i += 1) {
+      const x = (i * 83) % WORLD_WIDTH, y = (i * 47) % WORLD_HEIGHT, p = pt(x, y);
+      rect(ctx, p.x, p.y, 2, 1, i % 2 ? 'rgba(118,91,53,0.24)' : 'rgba(255,241,199,0.30)');
+    }
+  } else {
+    // Concrete slab seams for the city court; worn rubber uses subtle scuffs and patches.
+    for (let row = 0; row < 12; row += 1) {
+      const y = row * (WORLD_HEIGHT / 12);
+      polyline(ctx, [[0, y], [WORLD_WIDTH, y]]);
+      ctx.strokeStyle = theme.seam;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    for (let x = 0; x <= WORLD_WIDTH; x += theme.surface === 'concrete' ? 96 : 160) {
+      polyline(ctx, [[x, 0], [x, WORLD_HEIGHT]]);
+      ctx.strokeStyle = theme.seam;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    for (let i = 0; i < 130; i += 1) {
+      const x = (i * 71) % WORLD_WIDTH, y = (i * 53) % WORLD_HEIGHT, p = pt(x, y);
+      rect(ctx, p.x, p.y, i % 3 === 0 ? 4 : 2, 1, theme.surface === 'rubber' ? 'rgba(222,208,163,0.12)' : 'rgba(12,18,22,0.18)');
+    }
+    if (theme.surface === 'rubber') {
+      for (let i = 0; i < 8; i += 1) {
+        const x = 80 + i * 137, y = 90 + (i * 61) % 390;
+        polyline(ctx, [[x, y], [x + 14, y - 3], [x + 21, y + 2], [x + 34, y - 1]]);
+        ctx.strokeStyle = 'rgba(28,47,42,0.36)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+  }
+
+  if (theme.surface === 'wood' || theme.surface === 'retro') {
+    const top = worldY(0), bottom = worldY(WORLD_HEIGHT);
+    const gloss = ctx.createLinearGradient(0, top, 0, bottom);
+    gloss.addColorStop(0, theme.surface === 'retro' ? 'rgba(255,226,181,0.10)' : 'rgba(255,240,210,0.16)');
+    gloss.addColorStop(0.35, 'rgba(255,240,210,0.02)');
+    gloss.addColorStop(0.6, 'rgba(255,255,255,0.0)');
+    gloss.addColorStop(1, 'rgba(20,12,8,0.10)');
+    polygon(ctx, [[0, 0], [WORLD_WIDTH, 0], [WORLD_WIDTH, WORLD_HEIGHT], [0, WORLD_HEIGHT]]);
+    ctx.fillStyle = gloss;
+    ctx.fill();
+  }
+
+  const LINE = theme.lines;
   const strokeLine = (points: Array<[number, number]>, width = 2, color = LINE): void => {
     polyline(ctx, points);
     ctx.strokeStyle = color;
@@ -183,31 +387,26 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D): void {
   for (const hoop of [HOOPS.left, HOOPS.right]) {
     const f = hoop.facing;
     const baseX = hoop.x - f * HOOP_TO_BASELINE;
-    const laneEnd = hoop.x + f * (LANE_LENGTH - HOOP_TO_BASELINE + 0) ;
+    const laneEnd = hoop.x + f * (LANE_LENGTH - HOOP_TO_BASELINE + 0);
     const ftX = baseX + f * LANE_LENGTH;
     void laneEnd;
-    // Painted lane.
     polygon(ctx, [[baseX, 300 - LANE_HALF_WIDTH], [ftX, 300 - LANE_HALF_WIDTH], [ftX, 300 + LANE_HALF_WIDTH], [baseX, 300 + LANE_HALF_WIDTH]]);
-    ctx.fillStyle = hoop === HOOPS.left ? '#b8424c' : '#3c6fc4';
+    ctx.fillStyle = hoop === HOOPS.left ? theme.laneHome : theme.laneAway;
     ctx.fill();
     polygon(ctx, [[baseX, 300 - LANE_HALF_WIDTH + 6], [ftX - f * 6, 300 - LANE_HALF_WIDTH + 6], [ftX - f * 6, 300 + LANE_HALF_WIDTH - 6], [baseX, 300 + LANE_HALF_WIDTH - 6]]);
     ctx.fillStyle = 'rgba(0,0,0,0.08)';
     ctx.fill();
     strokeLine([[baseX, 300 - LANE_HALF_WIDTH], [ftX, 300 - LANE_HALF_WIDTH], [ftX, 300 + LANE_HALF_WIDTH], [baseX, 300 + LANE_HALF_WIDTH]]);
-    // Free-throw circle (solid outer half, dashed inner half).
     strokeLine(arcPoints(ftX, 300, 60, f > 0 ? -Math.PI / 2 : Math.PI / 2, f > 0 ? Math.PI / 2 : Math.PI * 1.5, 30));
     ctx.setLineDash([5, 5]);
     strokeLine(arcPoints(ftX, 300, 60, f > 0 ? Math.PI / 2 : -Math.PI / 2, f > 0 ? Math.PI * 1.5 : Math.PI / 2, 30), 1.5);
     ctx.setLineDash([]);
-    // Lane hash marks.
     for (const off of [50, 82, 114]) {
       const hx = baseX + f * off;
       strokeLine([[hx, 300 - LANE_HALF_WIDTH], [hx, 300 - LANE_HALF_WIDTH - 9]], 2);
       strokeLine([[hx, 300 + LANE_HALF_WIDTH], [hx, 300 + LANE_HALF_WIDTH + 9]], 2);
     }
-    // Restricted-area arc.
     strokeLine(arcPoints(hoop.x, 300, 40, f > 0 ? -Math.PI / 2 : Math.PI / 2, f > 0 ? Math.PI / 2 : Math.PI * 1.5, 20), 1.5);
-    // Three-point line: corners + arc.
     const cornerDepth = Math.sqrt(THREE_POINT_RADIUS ** 2 - THREE_POINT_CORNER_Y ** 2);
     const angle = Math.atan2(THREE_POINT_CORNER_Y, cornerDepth);
     const arc = arcPoints(hoop.x, 300, THREE_POINT_RADIUS, f > 0 ? -angle : Math.PI + angle, f > 0 ? angle : Math.PI - angle, 56);
@@ -216,53 +415,53 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D): void {
     strokeLine(arc, 2.2);
   }
 
-  // Midcourt.
+  // Midcourt markings are deliberately identical for every surface.
   strokeLine([[WORLD_WIDTH / 2, 0], [WORLD_WIDTH / 2, WORLD_HEIGHT]]);
   polygon(ctx, arcPoints(WORLD_WIDTH / 2, 300, 72, 0, Math.PI * 2, 48));
-  ctx.fillStyle = 'rgba(37,56,96,0.85)';
+  ctx.fillStyle = theme.centerFill;
   ctx.fill();
   strokeLine(arcPoints(WORLD_WIDTH / 2, 300, 72, 0, Math.PI * 2, 48));
   strokeLine(arcPoints(WORLD_WIDTH / 2, 300, 24, 0, Math.PI * 2, 24), 1.5);
   const c = pt(WORLD_WIDTH / 2, 300);
-  drawPixelText(ctx, 'N-OH-BA', c.x, c.y - 3, '#ffd45b', { align: 'center', shadow: '#0b1326' });
+  drawPixelText(ctx, 'N-OH-BA', c.x, c.y - 3, theme.centerText, { align: 'center', shadow: themeId === 'beach' ? '#24616a' : '#0b1326' });
 
-  // Court boundary.
   strokeLine([[0, 0], [WORLD_WIDTH, 0], [WORLD_WIDTH, WORLD_HEIGHT], [0, WORLD_HEIGHT], [0, 0]], 2.6);
 
-  // Scorer's table and LED board along the near sideline.
+  // Scorer's rail / display strip. Its position and dimensions also stay fixed.
   const tableTop = Math.round(worldY(WORLD_HEIGHT + 30));
-  rect(ctx, 0, tableTop, SCENE_WIDTH, VIEW_HEIGHT - tableTop, '#0d1324');
-  rect(ctx, 0, tableTop, SCENE_WIDTH, 2, '#c79b52');
-  rect(ctx, 0, tableTop + 2, SCENE_WIDTH, 1, '#6e5330');
+  rect(ctx, 0, tableTop, SCENE_WIDTH, VIEW_HEIGHT - tableTop, theme.table);
+  rect(ctx, 0, tableTop, SCENE_WIDTH, 2, theme.tableAccent);
+  rect(ctx, 0, tableTop + 2, SCENE_WIDTH, 1, theme.wallAccent);
   for (let x = 0; x < SCENE_WIDTH; x += 2) {
-    for (let y = tableTop + 5; y < VIEW_HEIGHT - 2; y += 2) rect(ctx, x, y, 1, 1, '#18213a');
+    for (let y = tableTop + 5; y < VIEW_HEIGHT - 2; y += 2) rect(ctx, x, y, 1, 1, theme.ledA);
   }
 }
 
 const HOOP_TO_BASELINE = HOOPS.left.x;
 
-function getCourtLayer(): HTMLCanvasElement {
-  if (!courtLayer) {
-    courtLayer = document.createElement('canvas');
-    courtLayer.width = SCENE_WIDTH;
-    courtLayer.height = VIEW_HEIGHT;
-    const ctx = courtLayer.getContext('2d')!;
-    drawCourtLayer(ctx);
-  }
-  return courtLayer;
+function getCourtLayer(themeId: CourtThemeId = activeCourtTheme): HTMLCanvasElement {
+  const cached = courtLayers.get(themeId);
+  if (cached) return cached;
+  const layer = document.createElement('canvas');
+  layer.width = SCENE_WIDTH;
+  layer.height = VIEW_HEIGHT;
+  const ctx = layer.getContext('2d')!;
+  drawCourtLayer(ctx, themeId);
+  courtLayers.set(themeId, layer);
+  return layer;
 }
 
-function getPvpCrowdLayer(): HTMLCanvasElement {
-  if (pvpCrowdLayer) return pvpCrowdLayer;
-  pvpCrowdLayer = document.createElement('canvas');
-  pvpCrowdLayer.width = BACKDROP_WIDTH;
-  pvpCrowdLayer.height = 100;
-  const layer = pvpCrowdLayer.getContext('2d')!;
-  layer.drawImage(getBackdropLayer(), 0, 0);
+function getPvpCrowdLayer(themeId: CourtThemeId): HTMLCanvasElement {
+  const cached = pvpCrowdLayers.get(themeId);
+  if (cached) return cached;
+  const layerCanvas = document.createElement('canvas');
+  layerCanvas.width = BACKDROP_WIDTH;
+  layerCanvas.height = 100;
+  const layer = layerCanvas.getContext('2d')!;
+  layer.drawImage(getBackdropLayer(themeId), 0, 0);
   for (const p of spectators) {
     if (p.empty) continue;
-    const x = Math.round(p.x);
-    const y = Math.round(p.y);
+    const x = Math.round(p.x), y = Math.round(p.y);
     rect(layer, x - 4, y + 6, 9, 7, p.shirt);
     rect(layer, x - 4, y + 6, 9, 1, 'rgba(255,255,255,0.25)');
     rect(layer, x - 2, y, 5, 6, p.skin);
@@ -270,23 +469,34 @@ function getPvpCrowdLayer(): HTMLCanvasElement {
     rect(layer, x - 1, y + 3, 1, 1, '#1d1316');
     rect(layer, x + 1, y + 3, 1, 1, '#1d1316');
   }
-  return pvpCrowdLayer;
+  pvpCrowdLayers.set(themeId, layerCanvas);
+  return layerCanvas;
 }
 
-function drawCrowd(ctx: CanvasRenderingContext2D, time: number, excitement: number, camX: number, lowCost = false): void {
+export function drawCourtPreview(canvas: HTMLCanvasElement, themeId: CourtThemeId): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.imageSmoothingEnabled = false;
+  const backdropHeight = Math.max(12, Math.round(canvas.height * 0.25));
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(getBackdropLayer(themeId), 0, 0, BACKDROP_WIDTH, 100, 0, 0, canvas.width, backdropHeight);
+  ctx.drawImage(getCourtLayer(themeId), 0, 0, SCENE_WIDTH, VIEW_HEIGHT, 0, backdropHeight, canvas.width, canvas.height - backdropHeight);
+}
+
+function drawCrowd(ctx: CanvasRenderingContext2D, time: number, excitement: number, camX: number, lowCost = false, themeId: CourtThemeId = activeCourtTheme): void {
   const offset = Math.round(camX * 0.8);
   if (lowCost) {
-    ctx.drawImage(getPvpCrowdLayer(), -offset, 0);
+    ctx.drawImage(getPvpCrowdLayer(themeId), -offset, 0);
     return;
   }
-  ctx.drawImage(getBackdropLayer(), -offset, 0);
+  ctx.drawImage(getBackdropLayer(themeId), -offset, 0);
+  if (themeId !== 'arena' && themeId !== 'retro') return;
   ctx.save();
   ctx.translate(-offset, 0);
   for (const p of spectators) {
     if (p.empty || p.x - offset < -12 || p.x - offset > VIEW_WIDTH + 12) continue;
     const jump = excitement > 0 ? Math.max(0, Math.sin(time * 14 + p.phase)) * 3 * excitement : (Math.sin(time * 1.7 + p.phase) > 0.93 ? 1 : 0);
-    const y = Math.round(p.y - jump);
-    const x = Math.round(p.x);
+    const y = Math.round(p.y - jump), x = Math.round(p.x);
     rect(ctx, x - 4, y + 6, 9, 7, p.shirt);
     rect(ctx, x - 4, y + 6, 9, 1, 'rgba(255,255,255,0.25)');
     rect(ctx, x - 2, y, 5, 6, p.skin);
@@ -301,6 +511,8 @@ function drawCrowd(ctx: CanvasRenderingContext2D, time: number, excitement: numb
   ctx.restore();
 }
 
+// ---------------------------------------------------------------------------
+// Hoops
 // ---------------------------------------------------------------------------
 // Hoops
 
@@ -823,7 +1035,7 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
     ctx.translate(-focusX, -focusY);
   }
   const excitement = Math.max(game.scoreFlash * 3, game.onFireTeam !== null ? 0.3 : 0);
-  drawCrowd(ctx, game.gameTime, Math.min(1, excitement), camX, game.networkMode);
+  drawCrowd(ctx, game.gameTime, Math.min(1, excitement), camX, game.networkMode, activeCourtTheme);
   ctx.translate(-camX, 0);
   ctx.drawImage(getCourtLayer(), 0, 0);
   drawStanchion(ctx, HOOPS.left);
