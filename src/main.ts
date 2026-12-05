@@ -2,7 +2,7 @@ import './style.css';
 import { FIXED_DT } from './constants';
 import { PLAYERS, STARTER_PLAYERS, findPlayer, type PlayerProfile, type Position } from './players';
 import {
-  DRAW_COST, DUPLICATE_REFUND, MATCH_REWARD, RARITY_LABEL, RARITY_ODDS, SELL_PRICE, awardMatchGold, canDraw, drawPlayer,
+  DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, RARITY_LABEL, RARITY_ODDS, SELL_PRICE, awardMatchGold, canDraw, drawPlayers,
   getGold, getOwnedPlayers, getSavedLineup, ownedCount, poolSize, rarityOf, saveLineup, sellOwnedPlayer, totalPlayerCount, type DrawResult
 } from './progress';
 import { localizePlayerName } from './localization';
@@ -59,7 +59,8 @@ app.innerHTML = `
             <div class="gold-chip" title="경기를 끝낼 때마다 골드를 받습니다 (승리 ${MATCH_REWARD.win} · 무승부 ${MATCH_REWARD.draw} · 패배 ${MATCH_REWARD.loss})">
               <b class="coin" aria-hidden="true"></b><span id="gold-amount">0</span><small>G</small>
             </div>
-            <button class="arcade-btn draw-btn" id="draw-btn" type="button">선수 뽑기 · ${DRAW_COST}G</button>
+            <button class="arcade-btn draw-btn" id="draw-btn" type="button">1회 뽑기 · ${DRAW_COST}G</button>
+            <button class="arcade-btn draw-btn draw-ten-btn" id="draw10-btn" type="button">10회 뽑기 · ${DRAW_TEN_COST.toLocaleString('ko-KR')}G</button>
           </div>
         </header>
 
@@ -291,7 +292,7 @@ app.innerHTML = `
 
     <div id="draw-overlay" class="draw-overlay" hidden>
       <div class="draw-card" role="dialog" aria-modal="true" aria-labelledby="draw-name">
-        <div class="result-label">PLAYER DRAW / 선수 뽑기</div>
+        <div class="result-label" id="draw-title">PLAYER DRAW / 선수 뽑기</div>
         <button class="draw-reveal" id="draw-reveal" type="button" data-rarity="common" aria-label="카드 열기">
           <span class="draw-back" aria-hidden="true">?</span>
           <span class="draw-front">
@@ -303,6 +304,10 @@ app.innerHTML = `
             <span class="draw-status" id="draw-status">NEW!</span>
           </span>
         </button>
+        <section class="draw-batch-results" id="draw-batch-results" aria-live="polite" hidden>
+          <div class="draw-batch-summary" id="draw-batch-summary"></div>
+          <div class="draw-batch-grid" id="draw-batch-grid" role="list" aria-label="10회 뽑기 결과"></div>
+        </section>
         <p class="draw-odds" id="draw-odds"></p>
         <div class="result-actions">
           <button class="arcade-btn" id="draw-again-btn" type="button">한 번 더 · ${DRAW_COST}G</button>
@@ -466,8 +471,14 @@ const touchShootSub = document.querySelector<HTMLElement>('#touch-shoot-sub')!;
 const focusPanel = document.querySelector<HTMLElement>('.player-focus-panel')!;
 const goldAmount = document.querySelector<HTMLElement>('#gold-amount')!;
 const drawButton = document.querySelector<HTMLButtonElement>('#draw-btn')!;
+const drawTenButton = document.querySelector<HTMLButtonElement>('#draw10-btn')!;
 const rosterTip = document.querySelector<HTMLParagraphElement>('#roster-tip')!;
 const drawOverlay = document.querySelector<HTMLDivElement>('#draw-overlay')!;
+const drawCard = drawOverlay.querySelector<HTMLDivElement>('.draw-card')!;
+const drawTitle = document.querySelector<HTMLElement>('#draw-title')!;
+const drawBatchResults = document.querySelector<HTMLElement>('#draw-batch-results')!;
+const drawBatchSummary = document.querySelector<HTMLElement>('#draw-batch-summary')!;
+const drawBatchGrid = document.querySelector<HTMLElement>('#draw-batch-grid')!;
 const drawReveal = document.querySelector<HTMLButtonElement>('#draw-reveal')!;
 const drawRarity = document.querySelector<HTMLElement>('#draw-rarity')!;
 const drawCanvas = document.querySelector<HTMLCanvasElement>('#draw-canvas')!;
@@ -808,11 +819,15 @@ lineupList.addEventListener('click', (event) => {
 
 function syncEconomy(): void {
   goldAmount.textContent = getGold().toLocaleString('ko-KR');
-  drawButton.disabled = !canDraw();
-  drawButton.title = canDraw()
+  drawButton.disabled = !canDraw(1);
+  drawButton.title = canDraw(1)
     ? '선수 1명을 뽑습니다 (' + DRAW_COST + '골드)'
     : '골드가 부족합니다. 경기를 끝내면 골드를 받아요.';
-  drawAgainButton.disabled = !canDraw();
+  drawTenButton.disabled = !canDraw(10);
+  drawTenButton.title = canDraw(10)
+    ? '선수 10명을 한 번에 뽑습니다 (' + DRAW_TEN_COST.toLocaleString('ko-KR') + '골드)'
+    : '10회 뽑기에는 ' + DRAW_TEN_COST.toLocaleString('ko-KR') + 'G가 필요합니다.';
+  if (drawOverlay.hidden) drawAgainButton.disabled = !canDraw(currentDrawCount);
 }
 
 function renderLobby(): void {
@@ -1441,19 +1456,27 @@ drawOdds.textContent = RARITY_ODDS
   .join(' · ') + ' — 같은 등급 안에서는 모두 같은 확률 · 중복이면 ' + DUPLICATE_REFUND + 'G 환급';
 
 let lastDraw: DrawResult | null = null;
+let currentDrawCount: 1 | 10 = 1;
 let revealTimer = 0;
 
 function revealCard(): void {
   window.clearTimeout(revealTimer);
   drawReveal.classList.remove('is-hidden');
   drawReveal.classList.add('is-revealed');
-  drawAgainButton.disabled = !canDraw();
+  drawAgainButton.disabled = !canDraw(currentDrawCount);
   drawCloseButton.disabled = false;
   drawCloseButton.focus({ preventScroll: true });
 }
 
 function showDraw(result: DrawResult): void {
+  currentDrawCount = 1;
   lastDraw = result;
+  drawCard.classList.remove('batch-mode');
+  drawTitle.textContent = 'PLAYER DRAW / 선수 뽑기';
+  drawBatchResults.hidden = true;
+  drawBatchGrid.replaceChildren();
+  drawReveal.hidden = false;
+  drawAgainButton.textContent = '한 번 더 · ' + DRAW_COST + 'G';
   const { player, rarity, isNew, refund } = result;
   drawReveal.dataset.rarity = rarity;
   drawRarity.textContent = RARITY_LABEL[rarity];
@@ -1462,7 +1485,7 @@ function showDraw(result: DrawResult): void {
   drawMeta.textContent = '#' + player.number + ' · ' + player.position;
   drawStats.innerHTML = ([
     ['민첩', player.stats.speed], ['3점', player.stats.threePoint], ['덩크', player.stats.dunk], ['수비', player.stats.defense]
-  ] as Array<[string, number]>).map(([label, value]) => `<span><i>${label}</i><b>${value.toFixed(1)}</b></span>`).join('');
+  ] as Array<[string, number]>).map(([label, value]) => '<span><i>' + label + '</i><b>' + value.toFixed(1) + '</b></span>').join('');
   drawStatus.textContent = isNew ? 'NEW! 명단에 추가됨' : '이미 보유 · +' + refund + 'G 환급';
   drawStatus.classList.toggle('duplicate', !isNew);
   drawOverlay.hidden = false;
@@ -1474,28 +1497,95 @@ function showDraw(result: DrawResult): void {
   revealTimer = window.setTimeout(revealCard, rarity === 'legend' ? 1100 : 700);
 }
 
+function showDrawBatch(results: DrawResult[]): void {
+  currentDrawCount = 10;
+  lastDraw = [...results].reverse().find((result) => result.isNew) ?? results[results.length - 1] ?? null;
+  const newCount = results.filter((result) => result.isNew).length;
+  const duplicateCount = results.length - newCount;
+  const refundTotal = results.reduce((sum, result) => sum + result.refund, 0);
+  drawCard.classList.add('batch-mode');
+  drawTitle.textContent = '10-PLAYER PACK / 선수 10회 뽑기';
+  drawReveal.hidden = true;
+  drawBatchResults.hidden = false;
+  drawBatchSummary.textContent = '신규 획득 ' + newCount + '명 · 중복 ' + duplicateCount + '명 · 중복 환급 +' + refundTotal.toLocaleString('ko-KR') + 'G';
+  drawBatchGrid.replaceChildren();
+
+  results.forEach((result, index) => {
+    const card = document.createElement('article');
+    card.className = 'draw-batch-player';
+    card.dataset.rarity = result.rarity;
+    card.setAttribute('role', 'listitem');
+
+    const number = document.createElement('span');
+    number.className = 'draw-batch-index';
+    number.textContent = String(index + 1).padStart(2, '0');
+
+    const rarity = document.createElement('span');
+    rarity.className = 'draw-rarity';
+    rarity.textContent = RARITY_LABEL[result.rarity];
+
+    const portrait = document.createElement('canvas');
+    portrait.width = 96;
+    portrait.height = 116;
+    portrait.setAttribute('aria-hidden', 'true');
+
+    const name = document.createElement('strong');
+    name.textContent = localizePlayerName(result.player.name);
+
+    const meta = document.createElement('span');
+    meta.className = 'draw-batch-meta';
+    meta.textContent = '#' + result.player.number + ' · ' + result.player.position;
+
+    const status = document.createElement('span');
+    status.className = 'draw-batch-status ' + (result.isNew ? 'new' : 'duplicate');
+    status.textContent = result.isNew ? 'NEW! 획득' : '중복 +' + result.refund + 'G';
+
+    card.append(number, rarity, portrait, name, meta, status);
+    drawBatchGrid.append(card);
+    drawPlayerPortrait(portrait, result.player, 0, { framing: 'full', withBall: true });
+  });
+
+  drawAgainButton.textContent = '10회 다시 뽑기 · ' + DRAW_TEN_COST.toLocaleString('ko-KR') + 'G';
+  drawAgainButton.disabled = true;
+  drawCloseButton.disabled = true;
+  drawOverlay.hidden = false;
+  // The ten cards reveal in a short stagger; then the result can be dismissed.
+  window.clearTimeout(revealTimer);
+  revealTimer = window.setTimeout(() => {
+    drawAgainButton.disabled = !canDraw(10);
+    drawCloseButton.disabled = false;
+    drawCloseButton.focus({ preventScroll: true });
+  }, 1450);
+}
+
 let drawing = false;
-async function doDraw(): Promise<void> {
-  if (drawing) return;
+async function doDraw(count: 1 | 10 = 1): Promise<void> {
+  if (drawing || !canDraw(count)) return;
   drawing = true;
   drawButton.disabled = true;
+  drawTenButton.disabled = true;
   drawAgainButton.disabled = true;
   try {
-    const result = await drawPlayer();
+    const results = await drawPlayers(count);
     syncEconomy();
-    if (result) showDraw(result);
+    if (count === 1 && results[0]) showDraw(results[0]);
+    else if (count === 10 && results.length === 10) showDrawBatch(results);
+    else if (!results.length) rosterTip.textContent = '골드가 부족합니다.';
   } catch (error) {
     syncEconomy();
     rosterTip.textContent = error instanceof Error ? error.message : '뽑기에 실패했습니다.';
     rosterTip.classList.add('error');
   } finally {
     drawing = false;
+    syncEconomy();
   }
 }
-
 function closeDraw(): void {
   window.clearTimeout(revealTimer);
   drawOverlay.hidden = true;
+  drawCard.classList.remove('batch-mode');
+  drawBatchResults.hidden = true;
+  drawReveal.hidden = false;
   if (lastDraw?.isNew) {
     focusedPlayer = lastDraw.player;
     activePosition = 'ALL';
@@ -1507,25 +1597,25 @@ function closeDraw(): void {
   drawButton.focus({ preventScroll: true });
 }
 
-drawButton.addEventListener('click', () => { void doDraw(); });
+drawButton.addEventListener('click', () => { void doDraw(1); });
+drawTenButton.addEventListener('click', () => { void doDraw(10); });
 drawAgainButton.addEventListener('click', () => {
-  if (lastDraw?.isNew) {
-    focusedPlayer = lastDraw.player;
-  }
-  void doDraw();
+  if (lastDraw?.isNew) focusedPlayer = lastDraw.player;
+  void doDraw(currentDrawCount);
 });
 drawCloseButton.addEventListener('click', closeDraw);
 drawReveal.addEventListener('click', () => {
   if (drawReveal.classList.contains('is-hidden')) revealCard();
 });
 drawOverlay.addEventListener('click', (event) => {
-  if (event.target === drawOverlay && drawReveal.classList.contains('is-revealed')) closeDraw();
+  const resultReady = !drawBatchResults.hidden || drawReveal.classList.contains('is-revealed');
+  if (event.target === drawOverlay && resultReady && !drawCloseButton.disabled) closeDraw();
 });
 window.addEventListener('keydown', (event) => {
   if (drawOverlay.hidden) return;
   if (event.key === 'Escape') {
-    if (drawReveal.classList.contains('is-hidden')) revealCard();
-    else closeDraw();
+    if (drawBatchResults.hidden && drawReveal.classList.contains('is-hidden')) revealCard();
+    else if (!drawCloseButton.disabled) closeDraw();
   }
 });
 
