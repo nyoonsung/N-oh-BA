@@ -53,6 +53,16 @@ assert.equal(playerByName('D. Robinson').appearance.beardStyle, 'none');
 assert.equal(playerByName('P. Ewing').appearance.beardStyle, 'mustache');
 assert.equal(playerByName('M. Bridges').appearance.beardStyle, 'full_beard');
 assert.equal(localizePlayerName('M. Bridges'), '마이칼 브리지스');
+const playerSource = fs.readFileSync(path.resolve('src/players.ts'), 'utf8');
+const signatureStart = playerSource.indexOf('const SIGNATURE_LOOKS:');
+const signatureEnd = playerSource.indexOf('\n};\n\nconst POSITION_STAT_INDEX', signatureStart);
+assert.ok(signatureStart >= 0 && signatureEnd > signatureStart, 'Signature look table must exist.');
+const signatureKeys = [...playerSource.slice(signatureStart, signatureEnd).matchAll(/^\s*(['"])((?:\\.|[^'"])*)\1\s*:/gm)]
+  .map((match) => match[2].replace(/\\'/g, "'"));
+assert.equal(new Set(signatureKeys).size, signatureKeys.length, 'Every signature look must have a unique player key.');
+const orphanSignatureKeys = signatureKeys.filter((name) => !PLAYERS.some((player) => player.name === name));
+assert.deepEqual(orphanSignatureKeys, [], 'Every signature look must refer to a real roster player.');
+
 
 
 const addedByPosition = {

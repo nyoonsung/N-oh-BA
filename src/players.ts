@@ -689,7 +689,6 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'M. Turner': { hairStyle: 'dreads', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#594237', facialHairColor: '#21191b', headShape: 'long', headband: true, headbandColor: '#f5f0e5' },
   'D. Ayton': { hairStyle: 'braids', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#554036', facialHairColor: '#21191b', headShape: 'square', armTattoos: true },
   'V. Wembanyama': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#59453b', facialHairColor: '#211a1b', headShape: 'long' },
-  'C. Holmgren': { hairStyle: 'long', beardStyle: 'stubble', hairColor: '#98764d', hairAccentColor: '#d3b17d', facialHairColor: '#80654c', headShape: 'long' },
   'K. Abdul-Jabbar': { hairStyle: 'short', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#524039', facialHairColor: '#20191b', headShape: 'long', goggles: true },
   'W. Chamberlain': { hairStyle: 'short', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#514039', facialHairColor: '#21191a', headShape: 'square' },
   'B. Russell': { hairStyle: 'short', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#524137', facialHairColor: '#21191a', headShape: 'round' },
