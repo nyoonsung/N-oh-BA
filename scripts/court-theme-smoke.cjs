@@ -20,7 +20,7 @@ assert.match(renderer, /drawCrowd\(ctx, game\.gameTime, Math\.min\(1, excitement
 assert.match(renderer, /themeId !== 'arena' && themeId !== 'retro'/, 'outdoor venues should not draw indoor spectators');
 
 assert.equal((main.match(/class="court-theme-options"/g) || []).length, 2, 'the picker should be available in practice/PVP and league screens');
-assert.match(main, /COURT_THEME_STORAGE_KEY/, 'the player's selected court should persist');
+assert.match(main, /COURT_THEME_STORAGE_KEY/, "the player's selected court should persist");
 assert.match(main, /data-court-preview/, 'the picker should render visual previews');
 assert.match(main, /courtTheme: selectedCourtTheme/, 'PVP clients should announce their selected venue');
 assert.match(main, /setCourtTheme\(ready\.courtTheme\)/, 'both PVP clients should use the host-selected venue');
