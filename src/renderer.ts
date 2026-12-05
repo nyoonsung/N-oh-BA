@@ -561,37 +561,55 @@ function hangulText(ctx: CanvasRenderingContext2D, text: string, x: number, y: n
 const isAscii = (t: string): boolean => /^[\x20-\x7e]*$/.test(t);
 
 function drawScoreboard(ctx: CanvasRenderingContext2D, game: GameEngine): void {
-  const w = 236, h = 30;
-  const left = Math.round(VIEW_WIDTH / 2 - w / 2), top = 4;
-  rect(ctx, left - 1, top - 1, w + 2, h + 2, '#05080f');
-  rect(ctx, left, top, w, h, '#101829');
-  const teamW = 86;
+  // Broadcast-style score bug: anchored to the upper-left and kept outside
+  // the camera transform so it stays readable while the court camera moves.
+  const w = 286, h = 54, left = 10, top = 10;
+  const teamW = 82, centerLeft = left + teamW, centerW = w - teamW * 2;
+  rect(ctx, left - 2, top - 2, w + 4, h + 4, '#03070e');
+  rect(ctx, left, top, w, h, '#0b1423');
+  rect(ctx, left, top, w, 2, '#e7c879');
+  rect(ctx, left + 1, top + h - 2, w - 2, 1, '#31445e');
+
   for (const team of [0, 1] as const) {
     const x = team === 0 ? left : left + w - teamW;
     const color = TEAM_COLORS[team];
-    rect(ctx, x, top, teamW, h, color.dark);
-    rect(ctx, x, top, teamW, 2, color.jersey);
-    rect(ctx, team === 0 ? x + teamW - 3 : x, top, 3, h, color.jersey);
     const flash = game.scoreFlash > 0 && game.lastScoreTeam === team && Math.floor(game.gameTime * 16) % 2 === 0;
-    const labelX = team === 0 ? x + 5 : x + teamW - 5;
-    drawPixelText(ctx, team === 0 ? 'HOME' : 'AWAY', labelX, top + 5, color.glow, { align: team === 0 ? 'left' : 'right' });
-    if (game.onFireTeam === team) drawPixelText(ctx, 'FIRE', labelX, top + 17, '#ff9145', { align: team === 0 ? 'left' : 'right' });
-    else if (game.possession === team) {
-      const bx = team === 0 ? labelX + 2 : labelX - 6;
-      rect(ctx, bx + 1, top + 17, 3, 5, '#ff9b45'); rect(ctx, bx, top + 18, 5, 3, '#ff9b45'); rect(ctx, bx + 1, top + 18, 1, 1, '#ffd29a');
+    const isHome = team === 0;
+    rect(ctx, x + 1, top + 3, teamW - 2, h - 6, color.dark);
+    rect(ctx, isHome ? x + 1 : x + teamW - 4, top + 3, 3, h - 6, color.jersey);
+    drawPixelText(ctx, isHome ? 'HOME' : 'AWAY', isHome ? x + 8 : x + teamW - 8, top + 9, color.glow, { align: isHome ? 'left' : 'right' });
+
+    if (game.onFireTeam === team) {
+      drawPixelText(ctx, 'FIRE', isHome ? x + 8 : x + teamW - 8, top + 25, '#ff9145', { align: isHome ? 'left' : 'right' });
+    } else if (game.possession === team) {
+      const bx = isHome ? x + 9 : x + teamW - 14;
+      rect(ctx, bx + 1, top + 27, 3, 5, '#ff9b45');
+      rect(ctx, bx, top + 28, 5, 3, '#ff9b45');
+      rect(ctx, bx + 1, top + 28, 1, 1, '#ffd29a');
     }
-    drawPixelText(ctx, String(game.score[team]).padStart(2, '0'), team === 0 ? x + teamW - 8 : x + 8, top + 8, flash ? '#ffffff' : '#fff3d6', { scale: 2, align: team === 0 ? 'right' : 'left' });
+    drawPixelText(ctx, String(game.score[team]).padStart(2, '0'),
+      isHome ? x + teamW - 7 : x + 7, top + 22,
+      flash ? '#ffffff' : '#fff3d6', { scale: 2, align: isHome ? 'right' : 'left' });
   }
-  const cx = VIEW_WIDTH / 2;
+
+  // The center strip separates the two teams and gives the game clock priority.
+  rect(ctx, centerLeft + 1, top + 4, centerW - 2, h - 8, '#101d30');
+  rect(ctx, centerLeft, top + 4, 1, h - 8, '#53647e');
+  rect(ctx, centerLeft + centerW - 1, top + 4, 1, h - 8, '#53647e');
+  const quarterLabel = game.quarter <= 2 ? game.quarter + 'Q' : game.quarter === 3 ? 'OT' : 'OT' + (game.quarter - 2);
   if (game.trainingMode) {
     const drill = game.trainingMode === 'shoot' ? 'SHOT' : game.trainingMode === 'block' ? 'BLOCK' : 'STEAL';
-    drawPixelText(ctx, 'TRAIN', cx, top + 7, '#f1c66f', { align: 'center' });
-    drawPixelText(ctx, drill, cx, top + 20, '#fff4d8', { align: 'center' });
+    drawPixelText(ctx, 'TRAIN', centerLeft + centerW / 2, top + 17, '#f1c66f', { align: 'center' });
+    drawPixelText(ctx, drill, centerLeft + centerW / 2, top + 34, '#fff4d8', { align: 'center' });
   } else {
-    drawPixelText(ctx, game.quarter <= 2 ? game.quarter + 'Q' : game.quarter === 3 ? 'OT' : 'OT' + (game.quarter - 2), cx, top + 3, '#f1c66f', { align: 'center' });
-    drawPixelText(ctx, formatClock(game.timeLeft), cx, top + 11, game.timeLeft < 10 ? '#ff7a6e' : '#fff4d8', { align: 'center' });
-    rect(ctx, cx - 9, top + 20, 18, 9, '#05080f');
-    drawPixelText(ctx, String(Math.ceil(game.shotClock)).padStart(2, '0'), cx, top + 21, game.shotClock <= 5 ? '#ff5a4e' : '#ffb347', { align: 'center', shadow: null });
+    drawPixelText(ctx, quarterLabel, centerLeft + 8, top + 11, '#f1c66f');
+    drawPixelText(ctx, formatClock(game.timeLeft), centerLeft + 62, top + 13,
+      game.timeLeft < 10 ? '#ff7a6e' : '#fff4d8', { scale: 1.25, align: 'center' });
+    const shotX = centerLeft + centerW - 30;
+    rect(ctx, shotX, top + 7, 26, 40, '#070d18');
+    drawPixelText(ctx, 'SC', shotX + 13, top + 15, '#9bb0ca', { align: 'center' });
+    drawPixelText(ctx, String(Math.ceil(game.shotClock)).padStart(2, '0'), shotX + 13, top + 27,
+      game.shotClock <= 5 ? '#ff5a4e' : '#ffb347', { scale: 1.5, align: 'center', shadow: null });
   }
 }
 
@@ -641,7 +659,7 @@ function drawAnnouncement(ctx: CanvasRenderingContext2D, game: GameEngine): void
   const w = Math.max(120, Math.ceil(ctx.measureText(game.announcement).width) + 28);
   const h = Math.max(2, Math.round(18 * open));
   const x = Math.round(VIEW_WIDTH / 2 - w / 2);
-  const y = Math.round(42 + (18 - h) / 2);
+  const y = Math.round(72 + (18 - h) / 2);
   ctx.globalAlpha = Math.min(1, t * 3);
   rect(ctx, x - 1, y - 1, w + 2, h + 2, '#05080f');
   rect(ctx, x, y, w, h, fire ? '#5a1d12' : '#16213a');
