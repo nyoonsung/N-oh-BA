@@ -38,6 +38,9 @@ jobs:
       - name: Verify player sales and buzzer-beater sequence
         if: env.HAS_TOKEN == 'true'
         run: npm run test:market-buzzer -- /tmp/n-oh-ba-market-smoke/players.js /tmp/n-oh-ba-market-smoke/economy.js
+      - name: Verify buzzer replay timing and camera
+        if: env.HAS_TOKEN == 'true'
+        run: npm run test:buzzer
       - name: Build (game served from the domain root)
         if: env.HAS_TOKEN == 'true'
         run: npm run build:cf
