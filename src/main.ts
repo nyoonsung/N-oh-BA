@@ -2298,7 +2298,7 @@ function disconnectPvp(): void {
   pvpResumeAtFrame = null;
   pvpStarted = false;
   pvpRandomState = null;
-  pvpFrameQueue.clear();
+  clearPvpFrameQueue();
   pvpNextOutgoingFrame = 0;
   pvpNextIncomingFrame = 0;
   pvpSendAccumulator = 0;
