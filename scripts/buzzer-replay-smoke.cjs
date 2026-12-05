@@ -74,6 +74,8 @@ assert.match(game, /this\.resolveBuzzerReplay\('made'\)/);
 assert.match(game, /this\.resolveBuzzerReplay\('missed'\)/);
 assert.match(game, /beginShot\(actor: Actor, manual: boolean\): void \{\s*if \(this\.pendingQuarterEnd\) return/);
 assert.match(game, /private executeAIAction\([\s\S]*?\): void \{\s*if \(this\.pendingQuarterEnd\) return/);
+assert.match(game, /if \(!this\.pendingQuarterEnd && input\.switchPressed/);
+assert.match(game, /if \(!this\.pendingQuarterEnd\) \{\s*this\.autoSwitchDefender/);
 assert.match(renderer, /getBuzzerZoom\(game\.buzzerReplay\)/);
 assert.match(renderer, /drawBuzzerImpact\(ctx, game, camX\)/);
 assert.match(renderer, /drawBuzzerBanner\(ctx, game\)/);
