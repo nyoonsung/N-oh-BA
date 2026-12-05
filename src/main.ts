@@ -1258,7 +1258,7 @@ function renderLeagueScreen(): void {
     }).join('');
   } else if (season?.stage === 'playoffs') {
     leagueScheduleTitle.textContent = stageText;
-    leagueScheduleCount.textContent = '3전 2선승 · NBA 파이널 5전 3선승';
+    leagueScheduleCount.textContent = '전 라운드 3전 2선승';
     leagueScheduleList.innerHTML = season.series.map((series) => {
       const a = getTeam(series.teamAId);
       const b = getTeam(series.teamBId);
