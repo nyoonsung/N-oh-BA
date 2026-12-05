@@ -34,6 +34,25 @@ assert.equal(localizePlayerName('Y. Kawamura'), '카와무라 유키');
 assert.equal(localizePlayerName('S. Henderson'), '스쿳 헨더슨');
 assert.equal(localizePlayerName('R. Sheppard'), '리드 셰퍼드');
 assert.equal(localizePlayerName('S. Castle'), '스테폰 캐슬');
+const playerByName = (name) => {
+  const player = PLAYERS.find((entry) => entry.name === name);
+  assert.ok(player, 'Missing photo-reviewed player ' + name);
+  return player;
+};
+assert.equal(playerByName('S. Curry').appearance.beardStyle, 'full_beard');
+assert.equal(playerByName('K. Irving').appearance.hairStyle, 'short');
+assert.equal(playerByName('J. Holiday').appearance.hairStyle, 'braids');
+assert.equal(playerByName('D. Rose').appearance.hairStyle, 'short');
+assert.equal(playerByName('J. Butler').appearance.accessories.headband, true);
+assert.equal(playerByName('A. Wiggins').appearance.hairStyle, 'afro');
+assert.equal(playerByName('A. Davis').appearance.accessories.headband, true);
+assert.equal(playerByName('M. Turner').appearance.hairStyle, 'dreads');
+assert.equal(playerByName('D. Ayton').appearance.hairStyle, 'braids');
+assert.equal(playerByName('V. Wembanyama').appearance.beardStyle, 'goatee');
+assert.equal(playerByName('D. Robinson').appearance.beardStyle, 'none');
+assert.equal(playerByName('P. Ewing').appearance.beardStyle, 'mustache');
+assert.equal(playerByName('M. Bridges').appearance.beardStyle, 'full_beard');
+assert.equal(localizePlayerName('M. Bridges'), '마이칼 브리지스');
 
 
 const addedByPosition = {

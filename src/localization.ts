@@ -194,7 +194,7 @@ const PLAYER_NAMES_KO: Record<string, string> = {
   'J. Tatum': '제이슨 테이텀',
   'K. Leonard': '카와이 레너드',
   'J. Butler': '지미 버틀러',
-  'M. Bridges': '마일스 브리지스',
+  'M. Bridges': '마이칼 브리지스',
   'A. Wiggins': '앤드루 위긴스',
   'O. Anunoby': 'OG 아누노비',
   'B. Ingram': '브랜든 잉그램',
