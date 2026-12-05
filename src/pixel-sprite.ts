@@ -260,6 +260,36 @@ class PixelCanvas {
   }
 }
 
+const LETTERS: Record<string, string[]> = {
+  A:['010','101','111','101','101'], B:['110','101','110','101','110'], C:['011','100','100','100','011'],
+  D:['110','101','101','101','110'], E:['111','100','110','100','111'], F:['111','100','110','100','100'],
+  G:['011','100','101','101','011'], H:['101','101','111','101','101'], I:['111','010','010','010','111'],
+  J:['001','001','001','101','010'], K:['101','101','110','101','101'], L:['100','100','100','100','111'],
+  M:['101','111','111','101','101'], N:['101','111','111','111','101'], O:['010','101','101','101','010'],
+  P:['110','101','110','100','100'], Q:['010','101','101','111','011'], R:['110','101','110','101','101'],
+  S:['011','100','010','001','110'], T:['111','010','010','010','010'], U:['101','101','101','101','111'],
+  V:['101','101','101','101','010'], W:['101','101','111','111','101'], X:['101','101','010','101','101'],
+  Y:['101','101','010','010','010'], Z:['111','001','010','100','111']
+};
+
+function drawUniformMark(pc: PixelCanvas, value: string, centerX: number, top: number, fill: RGB, shadow: RGB): void {
+  const text = value.replace(/[^A-Z]/g, '').slice(0, 3);
+  if (!text) return;
+  const width = text.length * 3 + (text.length - 1);
+  let x0 = Math.round(centerX - width / 2);
+  for (const ch of text) {
+    const rows = LETTERS[ch] ?? LETTERS.N;
+    for (let row = 0; row < 5; row += 1) {
+      for (let col = 0; col < 3; col += 1) {
+        if (rows[row][col] !== '1') continue;
+        pc.paint(x0 + col + 1, top + row + 1, shadow);
+        pc.paint(x0 + col, top + row, fill);
+      }
+    }
+    x0 += 4;
+  }
+}
+
 const DIGITS: Record<string, string[]> = {
   '0': ['111', '101', '101', '101', '111'],
   '1': ['010', '110', '010', '010', '111'],
@@ -808,6 +838,7 @@ export function buildPlayerSprite(
 ): HTMLCanvasElement {
   const app = player.appearance;
   const team = TEAM_COLORS[teamIndex];
+  const uniform = player.uniform;
   const side = view === 'side';
   const back = view === 'back';
   const mechanics = pose === 'shoot' || pose === 'shootRelease' ? getShotMechanics(player) : undefined;
@@ -816,10 +847,12 @@ export function buildPlayerSprite(
   const skin = SKIN_RAMPS[app.skinTone];
   const hair = hairRamp(app.hairColor, app.hairAccentColor);
   const beardRamp = hairRamp(app.facialHairColor, app.hairAccentColor);
-  const jersey = makeRamp(team.jersey);
-  const shorts = makeRamp(team.shorts);
-  const trim = makeRamp(team.trim, 0.04);
-  const dark = makeRamp(team.dark, 0.1);
+  const jersey = makeRamp(uniform?.base ?? team.jersey);
+  const shorts = makeRamp(uniform?.shorts ?? team.shorts);
+  const trim = makeRamp(uniform?.trim ?? team.trim, 0.04);
+  const dark = makeRamp(uniform?.dark ?? team.dark, 0.1);
+  const patternRgb = hexToRgb(uniform?.patternColor ?? team.trim);
+  const numberRgb = hexToRgb(uniform?.number ?? uniform?.trim ?? team.trim);
   const shoe = makeRamp(shoeAccent(player.number, team.glow));
   const band = makeRamp(app.headbandColor || '#f2eee6', 0.05);
 
@@ -1187,10 +1220,73 @@ export function buildPlayerSprite(
       }
     }
   }
-  // Jersey numbers.
+  // Franchise-specific jersey construction: palette, side panels and edition identity.
+  if (uniform) {
+    const top = Math.round(shY + 2);
+    const bottom = Math.round(waistY + 1);
+    const left = Math.round(cx - sw + 2);
+    const right = Math.round(cx + sw - 2);
+    for (let y = top; y <= bottom; y += 1) {
+      for (let x = left; x <= right; x += 1) {
+        if (!pc.isPart(x, y, 'jersey')) continue;
+        const fromCenter = Math.abs(x - cx);
+        const progress = (y - top) / Math.max(1, bottom - top);
+        let paint: RGB | null = null;
+        switch (uniform.pattern) {
+          case 'pinstripe':
+          case 'vertical-stripe':
+            if (Math.abs(x - cx) % (uniform.pattern === 'pinstripe' ? 4 : 6) === 0) paint = patternRgb;
+            break;
+          case 'side-panel':
+            if (fromCenter >= sw * 0.66) paint = patternRgb;
+            break;
+          case 'diagonal':
+            if ((Math.round(x + y) % 7 + 7) % 7 <= 1) paint = patternRgb;
+            break;
+          case 'double-stripe':
+            if (y === top + 2 || y === bottom - 2) paint = patternRgb;
+            break;
+          case 'chevron':
+            if (fromCenter <= (1 - progress) * 5 + 1) paint = patternRgb;
+            break;
+          case 'color-block':
+            if (progress > 0.58) paint = patternRgb;
+            break;
+          case 'gradient-band':
+            if (y === top + 3 || y === bottom - 3) paint = patternRgb;
+            break;
+          case 'minimal':
+            if (fromCenter >= sw * 0.82) paint = patternRgb;
+            break;
+          case 'classic':
+          default:
+            if (fromCenter >= sw * 0.78 || y === bottom - 1) paint = patternRgb;
+            break;
+        }
+        if (paint) pc.paint(x, y, paint);
+      }
+    }
+    // The shorts receive matching team piping, keeping the whole kit coherent.
+    for (let y = Math.round(waistY + 2); y < Math.round(hipY + thighLen * 0.55); y += 1) {
+      if (side) {
+        const sx = Math.round(cx - 0.2);
+        if (pc.isPart(sx, y, 'shorts')) pc.paint(sx, y, patternRgb);
+      } else {
+        const hw = hipHalf + 4.2;
+        for (const sx of [Math.round(cx - hw + 1), Math.round(cx + hw - 2)]) {
+          if (pc.isPart(sx, y, 'shorts')) pc.paint(sx, y, patternRgb);
+        }
+      }
+    }
+  }
+
+  // Team wordmark and player number are part of the uniform, not separate UI labels.
   if (!side) {
-    const top = Math.round(shY + (back ? 3 : 5));
-    drawNumber(pc, player.number, cx, top, back ? trim.light : trimRgb, jersey.deep);
+    const mark = back
+      ? (player.name.trim().split(/\\s+/).pop() ?? player.name).replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase()
+      : (uniform?.mark ?? '');
+    if (mark) drawUniformMark(pc, mark, cx, Math.round(shY + 1), numberRgb, jersey.deep);
+    drawNumber(pc, player.number, cx, Math.round(shY + 8), numberRgb, jersey.deep);
   } else {
     for (let y = Math.round(shY + 3); y <= Math.round(waistY); y += 1) {
       const sx = Math.round(cx - 1.4 * bw);
@@ -1437,7 +1533,7 @@ export function getPlayerSprite(player: PlayerProfile, team: TeamId, view: Sprit
   const frames = POSE_FRAMES[pose];
   const f = ((Math.floor(frame) % frames) + frames) % frames;
   const styleKey = pose === 'shoot' || pose === 'shootRelease' ? (shotStyle ?? 'one-motion') : pose === 'dunk' ? (dunkStyle ?? 'classic') : '';
-  const key = player.id + '|' + team + '|' + view + '|' + pose + '|' + f + '|' + styleKey;
+  const key = player.id + '|' + team + '|' + view + '|' + pose + '|' + f + '|' + styleKey + '|' + (player.uniform?.id ?? 'default');
   let sprite = playerCache.get(key);
   if (!sprite) {
     sprite = buildPlayerSprite(player, team, view, pose, f, shotStyle, dunkStyle);
