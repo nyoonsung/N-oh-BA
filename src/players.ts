@@ -116,7 +116,7 @@ const DATA: Record<Position, Row[]> = {
     ["G. Arenas",0,"brown",1,1.05,"short","goatee","a",8,9,8,5],
     ["S. Cassell",10,"dark",1,1.05,"bald","full_beard","",7,8,7,7],
     ["K. Johnson",7,"brown",0.99,1,"short","goatee","",9,8,8,6],
-    ["M. Bogues",1,"brown",0.9,0.95,"short","none","",10,5,5,7]
+    ["M. Bogues",1,"brown",0.9,0.95,"short","none","",10,5,5,7],
   
     // International standouts and often-overlooked fan favorites
     ['J. Lin',17,'tan',0.99,0.98,'short','stubble','a',8,8,6,7],
@@ -200,7 +200,7 @@ const DATA: Record<Position, Row[]> = {
     ["J. Hornacek",14,"light",0.99,0.98,"short","stubble","",7,9,5,6],
     ["J. Johnson SG",2,"brown",1.06,1.12,"short","goatee","",7,8,8,7],
     ["L. Hudson",14,"dark",1.06,1,"afro","mustache","",8,8,8,6],
-    ["R. Theus",24,"brown",1.04,1,"short","mustache","",8,8,8,6]
+    ["R. Theus",24,"brown",1.04,1,"short","mustache","",8,8,8,6],
   
     // International standouts and often-overlooked fan favorites
     ['S. Vujacic',18,'light',1.02,1.00,'short','stubble','',7,9,5,6],
@@ -284,7 +284,7 @@ const DATA: Record<Position, Row[]> = {
     ["P. Arizin",11,"light",1.1,1,"short","mustache","",7,8,8,6],
     ["M. Cooper",21,"brown",1.08,1,"afro","mustache","",8,7,7,10],
     ["B. Dandridge",10,"brown",1.09,1.05,"short","mustache","",8,8,8,8],
-    ["C. Maxwell",31,"brown",1.08,1.08,"short","goatee","",7,7,8,7]
+    ["C. Maxwell",31,"brown",1.08,1.08,"short","goatee","",7,7,8,7],
   
     // International standouts and often-overlooked fan favorites
     ['Y. Watanabe',18,'light',1.11,0.94,'short','none','',7,7,6,8],
@@ -368,7 +368,7 @@ const DATA: Record<Position, Row[]> = {
     ["H. Grant",54,"brown",1.15,1.1,"short","goatee","",7,5,8,10],
     ["D. West",30,"brown",1.13,1.12,"short","goatee","",6,7,8,8],
     ["D. Coleman",44,"brown",1.15,1.18,"short","goatee","",6,7,9,8],
-    ["T. Kukoc",7,"light",1.14,1.05,"short","stubble","",7,9,8,7]
+    ["T. Kukoc",7,"light",1.14,1.05,"short","stubble","",7,9,8,7],
   
     // International standouts and often-overlooked fan favorites
     ['Y. Jianlian',9,'light',1.20,0.98,'short','none','',7,8,8,8],
@@ -452,7 +452,7 @@ const DATA: Record<Position, Row[]> = {
     ["A. Jefferson",25,"brown",1.18,1.25,"short","goatee","",5,6,9,8],
     ["Z. Ilgauskas",11,"light",1.26,1.15,"short","stubble","",4,7,8,9],
     ["B. Laimbeer",40,"light",1.18,1.18,"short","mustache","",5,7,8,9],
-    ["A. Gilmore",53,"brown",1.24,1.22,"afro","mustache","",6,3,10,10]
+    ["A. Gilmore",53,"brown",1.24,1.22,"afro","mustache","",6,3,10,10],
   
     // International standouts and often-overlooked fan favorites
     ['H. Seung-jin',5,'light',1.28,1.16,'short','none','',3,1,5,5],

@@ -348,7 +348,7 @@ const PLAYER_NAMES_KO: Record<string, string> = {
   "R. Parish": "로버트 패리시",
   "B. Wallace": "벤 월러스",
   "A. Bogut": "앤드루 보거트",
-  "D. Cousins": "드마커스 커즌스"
+  "D. Cousins": "드마커스 커즌스",
 
   // Added international and overlooked players
   'J. Lin': '제레미 린',
