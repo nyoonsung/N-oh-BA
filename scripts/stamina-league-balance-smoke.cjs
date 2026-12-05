@@ -5,6 +5,9 @@ const path = require('node:path');
 const physics = require(path.resolve(process.argv[2]));
 const league = require(path.resolve(process.argv[3]));
 const players = require(path.resolve(process.argv[4]));
+const gameModulePath = process.argv[5];
+assert.ok(gameModulePath, 'Expected compiled game.js path.');
+const { GameEngine } = require(path.resolve(gameModulePath));
 
 assert.equal(physics.STAMINA_TURBO_DRAIN_PER_SECOND, 12);
 assert.equal(physics.STAMINA_NORMAL_MOVE_DRAIN_PER_SECOND, 1);
@@ -59,8 +62,65 @@ const skills = league.AI_LEVELS.map((level) => level.skill);
 assert.deepEqual(skills, [0.08, 0.14, 0.22, 0.32, 0.42, 0.54, 0.66, 0.78, 0.90, 1]);
 assert.ok(skills.every((skill, index) => index === 0 || skill > skills[index - 1]), 'League difficulty must increase at every level.');
 
+// A match must stop at the end of Q1, keep the clock frozen, and only enter Q2
+// after the continue action is explicitly confirmed.
+const intermissionGame = new GameEngine();
+intermissionGame.start(players.STARTER_PLAYERS.slice(0, 3), players.PLAYERS.slice(0, 3), 0.4);
+assert.ok(intermissionGame.ball);
+intermissionGame.ball.mode = 'held';
+intermissionGame.timeLeft = 0.01;
+intermissionGame.update(0.02);
+assert.equal(intermissionGame.quarterBreak, true, 'Q1 buzzer must open the intermission.');
+assert.equal(intermissionGame.quarter, 1, 'The game must remain in Q1 until the player continues.');
+assert.equal(intermissionGame.timeLeft, 0);
+const frozenGameTime = intermissionGame.gameTime;
+intermissionGame.update(0.05);
+assert.equal(intermissionGame.gameTime, frozenGameTime, 'Game simulation must remain frozen during intermission.');
+assert.equal(intermissionGame.quarter, 1);
+intermissionGame.continueQuarter();
+assert.equal(intermissionGame.quarterBreak, false);
+assert.equal(intermissionGame.quarter, 2);
+assert.equal(intermissionGame.timeLeft, 120, 'Q2 must receive a fresh two-minute clock.');
+
+// Upgrade in-progress old Finals saves and verify the new two-win clinch.
+const legacyFinals = {
+  version: 1, favoriteTeamId: 'BOS', championships: 0, aiLevel: 1, seasonsPlayed: 1,
+  season: {
+    number: 1, teamId: 'BOS', conference: 'Eastern', stage: 'playoffs',
+    fixtures: [], standings: [], playoffRound: 'nbaFinals',
+    series: [{ teamAId: 'BOS', teamBId: 'LAL', winsA: 0, winsB: 0, bestOf: 5 }],
+    playIn: null, otherConferenceChampionId: 'LAL'
+  }
+};
+const migratedFinals = league.normalizeLeagueCareer(legacyFinals);
+assert.equal(migratedFinals.season.series[0].bestOf, 3, 'Legacy NBA Finals must migrate to best-of-three.');
+const finalsGameOne = league.applyLeagueResult(migratedFinals, [96, 88]).career;
+assert.equal(finalsGameOne.season.series[0].winsA, 1);
+assert.equal(finalsGameOne.season.stage, 'playoffs', 'One win must not clinch a best-of-three Finals.');
+const finalsGameTwo = league.applyLeagueResult(finalsGameOne, [101, 94]).career;
+assert.equal(finalsGameTwo.season.stage, 'champion', 'Two wins must clinch the NBA Finals.');
+assert.equal(finalsGameTwo.championships, 1);
+const alreadyClinchedLegacyFinals = league.normalizeLeagueCareer({
+  ...legacyFinals,
+  season: { ...legacyFinals.season, series: [{ ...legacyFinals.season.series[0], winsA: 2 }] }
+});
+assert.equal(alreadyClinchedLegacyFinals.season.stage, 'champion', 'Old 2-0 Finals saves must resolve as champions.');
+
 const gameSource = fs.readFileSync(path.resolve('src/game.ts'), 'utf8');
+const leagueSource = fs.readFileSync(path.resolve('src/league.ts'), 'utf8');
 const mainSource = fs.readFileSync(path.resolve('src/main.ts'), 'utf8');
+const workerSource = fs.readFileSync(path.resolve('worker/index.ts'), 'utf8');
+assert.match(gameSource, /continueQuarter\(\): void/);
+assert.match(gameSource, /this\.quarterBreak = true/);
+assert.match(gameSource, /this\.quarterBreak\) return/);
+assert.match(mainSource, /id="quarter-continue-btn"/);
+assert.match(mainSource, /type: 'quarter-ready'/);
+assert.match(mainSource, /message\.type === 'quarter-resume'/);
+assert.match(workerSource, /message\.type === 'quarter-ready'/);
+assert.match(workerSource, /type: 'quarter-resume', quarter, frame: this\.nextFrame/);
+assert.match(leagueSource, /simulateSeries\(winners\[0\],winners\[1\],3,aiLevel\)/);
+assert.match(leagueSource, /bestOf:3/);
+
 assert.match(gameSource, /Math\.max\(0\.08, Math\.min\(1/);
 assert.match(gameSource, /actor\.stamina >= 22/);
 assert.match(gameSource, /getShotStaminaCost\(kind\)/);
@@ -71,4 +131,4 @@ assert.match(gameSource, /0\.80 \+ this\.cpuSkill \* 0\.20/);
 assert.match(mainSource, /game\.start\(userRoster, opponentRoster, cpuSkill\)/);
 assert.match(mainSource, /launchMatch\(selectedPlayers, cpuPlayers, 0\.38, 'practice'\)/);
 
-console.log('Stamina and league difficulty balance tests passed: 12/s sprint drain, 1/s movement drain, 18/s recovery, reduced shot costs, and six-second sprint endurance.');
+console.log('Gameplay checks passed: stamina balance, Q1 intermission/resume, synchronized PVP readiness, and best-of-three NBA Finals migration and clinch.');
