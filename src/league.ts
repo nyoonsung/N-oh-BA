@@ -176,16 +176,53 @@ export function normalizeLeagueCareer(raw: unknown): LeagueCareer {
   if (!raw || typeof raw !== 'object') return createLeagueCareer();
   const value = raw as Partial<LeagueCareer>;
   const teamId = getTeam(value.favoriteTeamId)?.id ?? null;
-  const championships = Math.max(0, Math.floor(Number(value.championships) || 0));
-  const aiLevel = clampLevel(value.aiLevel ?? championships + 1);
+  let championships = Math.max(0, Math.floor(Number(value.championships) || 0));
+  let aiLevel = clampLevel(value.aiLevel ?? championships + 1);
   const season = value.season && typeof value.season === 'object' ? value.season as LeagueSeason : null;
   if (season && (!getTeam(season.teamId) || !Array.isArray(season.fixtures) || !Array.isArray(season.standings))) {
     return { version: 1, favoriteTeamId: teamId, championships, aiLevel, seasonsPlayed: 0, season: null };
   }
+
+  let normalizedSeason: LeagueSeason | null = null;
+  if (season) {
+    const series = Array.isArray(season.series)
+      ? season.series.map((item) => {
+        if (season.playoffRound !== 'nbaFinals') return { ...item };
+        // Upgrade a saved legacy five-game Finals series to the new best-of-three rule.
+        const wonA = item.winsA >= 2 && item.winsB < 2;
+        const wonB = item.winsB >= 2 && item.winsA < 2;
+        return {
+          ...item,
+          bestOf: 3 as const,
+          winnerId: item.winnerId ?? (wonA ? item.teamAId : wonB ? item.teamBId : undefined)
+        };
+      })
+      : [];
+    normalizedSeason = { ...season, teamId: getTeam(season.teamId)!.id, series };
+
+    // A legacy Finals save that already reached two wins is complete under the
+    // new format. Resolve it once so the player is never left on a dead series.
+    if (season.stage === 'playoffs' && season.playoffRound === 'nbaFinals') {
+      const playerSeries = series.find((item) => item.teamAId === season.teamId || item.teamBId === season.teamId);
+      if (playerSeries?.winnerId) {
+        const playerWon = playerSeries.winnerId === season.teamId;
+        normalizedSeason = {
+          ...normalizedSeason,
+          stage: playerWon ? 'champion' : 'eliminated',
+          playoffRound: null
+        };
+        if (playerWon) {
+          championships += 1;
+          aiLevel = clampLevel(aiLevel + 1);
+        }
+      }
+    }
+  }
+
   return {
     version: 1, favoriteTeamId: teamId, championships, aiLevel,
     seasonsPlayed: Math.max(0, Math.floor(Number(value.seasonsPlayed) || 0)),
-    season: season ? { ...season, teamId: getTeam(season.teamId)!.id } : null
+    season: normalizedSeason
   };
 }
 function shuffled<T>(items: T[]): T[] {
@@ -264,10 +301,10 @@ function simulateConferenceChampion(conference: Conference, aiLevel: number): st
   const pairs: [string, string][] = [[qualifiers[0],qualifiers[7]],[qualifiers[3],qualifiers[4]],[qualifiers[2],qualifiers[5]],[qualifiers[1],qualifiers[6]]];
   let winners = pairs.map(([a,b]) => simulateSeries(a,b,3,aiLevel).winnerId!);
   winners = [[winners[0],winners[1]],[winners[2],winners[3]]].map(([a,b]) => simulateSeries(a,b,3,aiLevel).winnerId!);
-  return simulateSeries(winners[0],winners[1],5,aiLevel).winnerId!;
+  return simulateSeries(winners[0],winners[1],3,aiLevel).winnerId!;
 }
 function buildSeries(teamIds: string[], round: PlayoffRound, playerTeamId: string, aiLevel: number): PlayoffSeries[] {
-  const bestOf: 3 | 5 = round === 'nbaFinals' ? 5 : 3;
+  const bestOf: 3 | 5 = 3;
   const pairs: [string, string][] = round === 'firstRound'
     ? [[teamIds[0],teamIds[7]],[teamIds[3],teamIds[4]],[teamIds[2],teamIds[5]],[teamIds[1],teamIds[6]]]
     : round === 'semifinals'
@@ -356,7 +393,7 @@ function advancePlayerPlayoffs(career: LeagueCareer, season: LeagueSeason): void
   } else if (season.playoffRound === 'conferenceFinals') {
     if (!season.otherConferenceChampionId) { season.stage='eliminated'; season.playoffRound=null; return; }
     season.playoffRound = 'nbaFinals';
-    season.series = [{ teamAId:season.teamId,teamBId:season.otherConferenceChampionId,winsA:0,winsB:0,bestOf:5 }];
+    season.series = [{ teamAId:season.teamId,teamBId:season.otherConferenceChampionId,winsA:0,winsB:0,bestOf:3 }];
   } else if (season.playoffRound === 'nbaFinals') {
     season.stage = 'champion'; season.playoffRound = null;
     career.championships += 1;
