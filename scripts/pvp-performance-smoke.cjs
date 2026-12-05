@@ -26,6 +26,8 @@ assert.match(worker, /rawFrames\.length > 4/, 'room should cap batch size');
 assert.match(worker, /inputBatch: message\.protocol === 2/, 'room should negotiate protocol versions');
 assert.match(worker, /type: 'frames', frames: readyFrames/, 'room should broadcast batched frames to upgraded clients');
 assert.match(worker, /type: 'frame', \.\.\.ready/, 'room should preserve legacy frame delivery');
+assert.match(worker, /typeof turbo !== 'boolean'/, 'server input validation should avoid allocating per-frame flag arrays');
+assert.match(worker, /typeof switchPressed !== 'boolean'/, 'server should validate every control flag directly');
 
 assert.match(renderer, /function getPvpCrowdLayer\(/, 'PVP crowd should use a pre-rendered layer');
 assert.match(renderer, /drawCrowd\(ctx, game\.gameTime, Math\.min\(1, excitement\), camX, game\.networkMode, activeCourtTheme\)/, 'network rendering should keep the selected venue');
