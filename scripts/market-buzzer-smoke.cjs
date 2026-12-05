@@ -12,7 +12,14 @@ const economy = require(path.resolve(economyModulePath));
 const { PLAYERS, STARTER_PLAYERS } = playersModule;
 const { STARTER_IDS, SELL_PRICE, rarityOf, calculatePlayerSale } = economy;
 
-assert.deepEqual(SELL_PRICE, { common: 50, rare: 100, epic: 200, legend: 400 });
+assert.deepEqual(SELL_PRICE, { common: 40, rare: 75, epic: 140, legend: 260 });
+assert.ok(SELL_PRICE.common > economy.DUPLICATE_REFUND, 'Selling a new common player should beat duplicate compensation');
+assert.ok(SELL_PRICE.common < SELL_PRICE.rare && SELL_PRICE.rare < SELL_PRICE.epic && SELL_PRICE.epic < SELL_PRICE.legend, 'Sale value must rise strictly with rarity');
+const expectedSaleValue = Object.entries(SELL_PRICE).reduce((sum, [tier, price]) => {
+  const odds = economy.RARITY_ODDS.find(([rarity]) => rarity === tier)?.[1] ?? 0;
+  return sum + odds * price;
+}, 0);
+assert.ok(expectedSaleValue < economy.DRAW_COST, 'Expected sale proceeds must remain below draw cost to prevent gold farming');
 assert.deepEqual(Object.keys(SELL_PRICE), ['common', 'rare', 'epic', 'legend']);
 assert.ok(STARTER_IDS.length > 0);
 for (const starter of STARTER_PLAYERS) {
