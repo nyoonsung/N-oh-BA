@@ -87,6 +87,8 @@ export class GameEngine {
   timeLeft = QUARTER_SECONDS;
   shotClock = SHOT_CLOCK_SECONDS;
   state: 'playing' | 'result' = 'playing';
+  /** Pauses the game at the end of Q1 until every required player confirms. */
+  quarterBreak = false;
   controlledId = '';
   remoteControlledId = '';
   networkMode = false;
@@ -149,6 +151,7 @@ export class GameEngine {
     this.quarter = 1;
     this.timeLeft = QUARTER_SECONDS;
     this.shotClock = SHOT_CLOCK_SECONDS;
+    this.quarterBreak = false;
     this.state = 'playing';
     this.onFireTeam = null;
     this.onFireTimer = 0;
@@ -164,6 +167,7 @@ export class GameEngine {
     this.announcement = '경기 시작!';
     this.announcementTimer = 1.8;
     this.pendingQuarterEnd = false;
+    this.quarterBreak = false;
     this.assistLinks = {};
     this.result = null;
     this.deadTimer = 0;
@@ -206,6 +210,7 @@ export class GameEngine {
     this.hitStop = 0;
     this.gameTime = 0;
     this.pendingQuarterEnd = false;
+    this.quarterBreak = false;
     this.assistLinks = {};
     this.result = null;
     this.deadTimer = 0;
@@ -265,7 +270,7 @@ export class GameEngine {
   }
 
   update(delta: number, input: GameInput = EMPTY_INPUT, remoteInput: GameInput = EMPTY_INPUT): void {
-    if (this.state !== 'playing' || !this.ball) return;
+    if (this.state !== 'playing' || !this.ball || this.quarterBreak) return;
     const dt = Math.min(delta, 0.05);
     this.gameTime += dt;
     this.announcementTimer = Math.max(0, this.announcementTimer - dt);
@@ -325,7 +330,7 @@ export class GameEngine {
         }
       }
     }
-    if (this.state !== 'playing') return;
+    if (this.state !== 'playing' || this.quarterBreak) return;
 
     // ---------------- user input ----------------
     if (!this.pendingQuarterEnd && input.switchPressed && !this.demoMode) this.switchControlledPlayer(0);
@@ -471,6 +476,7 @@ export class GameEngine {
     if (this.pendingQuarterEnd && !this.buzzerReplay && this.deadTimer <= 0 && ball.mode !== 'shot' && !this.anyShotInProgress()) {
       this.finishQuarter();
     }
+    if (this.quarterBreak) return;
 
     if (this.onFireTeam !== null && Math.floor(this.gameTime / 0.08) !== Math.floor((this.gameTime - dt) / 0.08)) {
       const carrier = this.actors.find((actor) => actor.hasBall && actor.team === this.onFireTeam);
@@ -1373,16 +1379,24 @@ export class GameEngine {
     this.pickDefender((1 - team) as TeamId);
   }
 
+  /** Resume the second quarter after the Q1 intermission is confirmed. */
+  continueQuarter(): void {
+    if (!this.quarterBreak || this.quarter !== 1 || this.state !== 'playing') return;
+    this.quarterBreak = false;
+    this.quarter = 2;
+    this.timeLeft = QUARTER_SECONDS;
+    this.announce('2쿼터 시작 — 코트 교대', 1.8);
+    this.startInbound(1, null, true);
+  }
+
   private finishQuarter(): void {
     if (!this.pendingQuarterEnd) return;
     this.pendingQuarterEnd = false;
     this.deadNext = null;
     this.deadTimer = 0;
     if (this.quarter === 1) {
-      this.quarter = 2;
-      this.timeLeft = QUARTER_SECONDS;
-      this.announce('2쿼터 시작 — 코트 교대', 1.8);
-      this.startInbound(1, null, true);
+      this.quarterBreak = true;
+      this.announce('1쿼터 종료 · 선수 휴식 시간', 2.5);
       return;
     }
     if (this.score[0] === this.score[1]) {
