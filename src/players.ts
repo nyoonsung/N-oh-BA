@@ -1040,7 +1040,14 @@ export const PHOTO_REVALIDATED_OFFICIAL_SOURCES: Array<[string, string]> = [
   ['A. Iverson', 'https://cdn.nba.com/headshots/nba/latest/1040x760/947.png'],
   ['R. Rondo', 'https://cdn.nba.com/headshots/nba/latest/1040x760/200765.png'],
   ['I. Thomas', 'https://cdn.nba.com/headshots/nba/latest/1040x760/202738.png'],
-  ['D. Garland', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1629636.png']
+  ['D. Garland', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1629636.png'],
+  ['L. James', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2544.png'],
+  ['K. Durant', 'https://cdn.nba.com/headshots/nba/latest/1040x760/201142.png'],
+  ['A. Davis', 'https://cdn.nba.com/headshots/nba/latest/1040x760/203076.png'],
+  ['K. Leonard', 'https://cdn.nba.com/headshots/nba/latest/1040x760/202695.png'],
+  ['D. Wade', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2548.png'],
+  ['V. Carter', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1713.png'],
+  ['C. Bosh', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2547.png']
 ];
 
 const POSITION_STAT_INDEX: Record<Position, number> = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 };
