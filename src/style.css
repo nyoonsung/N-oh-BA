@@ -3011,3 +3011,160 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .screen.active { animation: none; }
   button { transition: none !important; }
 }
+
+
+/* ===================================================================
+   Ten-player draw pack
+   =================================================================== */
+.draw-ten-btn {
+  color: #fff0bf;
+  border-color: rgba(255, 211, 112, .72);
+  background: linear-gradient(135deg, #77551d, #493817 58%, #27334a);
+  box-shadow: 0 0 18px rgba(255, 195, 75, .12), inset 0 1px rgba(255,255,255,.12);
+}
+.draw-ten-btn:not(:disabled):hover {
+  border-color: #ffe19a;
+  box-shadow: 0 0 24px rgba(255, 198, 83, .24);
+}
+.draw-ten-btn:disabled { filter: saturate(.45); opacity: .5; }
+
+.draw-card.batch-mode {
+  width: min(920px, 100%);
+  max-height: min(94dvh, 980px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.draw-card.batch-mode .result-label { flex: 0 0 auto; }
+.draw-card.batch-mode .draw-odds { flex: 0 0 auto; }
+.draw-card.batch-mode .result-actions { flex: 0 0 auto; }
+.draw-card.batch-mode #draw-reveal[hidden],
+.draw-batch-results[hidden] { display: none !important; }
+
+.draw-batch-results {
+  display: grid;
+  min-height: 0;
+  gap: 12px;
+}
+.draw-batch-summary {
+  padding: 10px 12px;
+  color: #f4dfaa;
+  background: linear-gradient(100deg, rgba(33, 76, 99, .82), rgba(74, 56, 29, .5));
+  border: 1px solid rgba(139, 204, 218, .3);
+  border-radius: 11px;
+  font: 900 12px/1.5 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+.draw-batch-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 9px;
+  min-height: 0;
+  max-height: min(59dvh, 650px);
+  overflow: auto;
+  padding: 3px 4px 8px;
+  overscroll-behavior: contain;
+}
+.draw-batch-player {
+  --batch-tier: #8298ae;
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 7px 9px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 25%, rgba(103, 179, 205, .12), transparent 65%),
+    linear-gradient(155deg, rgba(24, 53, 78, .98), rgba(8, 21, 38, .98));
+  border: 1px solid color-mix(in srgb, var(--batch-tier) 62%, transparent);
+  border-radius: 12px;
+  box-shadow: 0 8px 18px rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.045);
+  animation: batch-card-reveal .46s cubic-bezier(.2,.8,.2,1) both;
+}
+.draw-batch-player[data-rarity="rare"] { --batch-tier: #5aa8ff; }
+.draw-batch-player[data-rarity="epic"] { --batch-tier: #bd81ff; }
+.draw-batch-player[data-rarity="legend"] { --batch-tier: #ffcf4a; }
+.draw-batch-player:nth-child(2) { animation-delay: 55ms; }
+.draw-batch-player:nth-child(3) { animation-delay: 110ms; }
+.draw-batch-player:nth-child(4) { animation-delay: 165ms; }
+.draw-batch-player:nth-child(5) { animation-delay: 220ms; }
+.draw-batch-player:nth-child(6) { animation-delay: 275ms; }
+.draw-batch-player:nth-child(7) { animation-delay: 330ms; }
+.draw-batch-player:nth-child(8) { animation-delay: 385ms; }
+.draw-batch-player:nth-child(9) { animation-delay: 440ms; }
+.draw-batch-player:nth-child(10) { animation-delay: 495ms; }
+.draw-batch-index {
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  color: rgba(218, 235, 248, .62);
+  font: 800 9px monospace;
+}
+.draw-batch-player .draw-rarity {
+  padding: 3px 9px;
+  color: #07101b;
+  background: var(--batch-tier);
+  border-radius: 999px;
+  font: 900 10px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+.draw-batch-player canvas {
+  display: block;
+  width: min(100%, 82px);
+  height: 92px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: linear-gradient(145deg, #d1ac76, #8d674c);
+  border: 1px solid rgba(255, 223, 163, .52);
+  border-radius: 9px;
+}
+.draw-batch-player strong {
+  display: block;
+  max-width: 100%;
+  color: #f5f8ff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 900 12px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+.draw-batch-meta {
+  color: #8fdfe7;
+  font: 800 9px monospace;
+}
+.draw-batch-status {
+  margin-top: 2px;
+  font: 900 9px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+.draw-batch-status.new { color: #7dffa0; }
+.draw-batch-status.duplicate { color: #ffbf68; }
+
+@keyframes batch-card-reveal {
+  from { opacity: 0; transform: translateY(14px) scale(.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (max-width: 760px) {
+  .draw-card.batch-mode {
+    max-height: 96dvh;
+    padding: 14px;
+    gap: 8px;
+  }
+  .draw-batch-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-height: min(62dvh, 600px);
+    gap: 7px;
+  }
+  .draw-batch-player { padding: 8px 5px; }
+  .draw-batch-player canvas { width: min(100%, 72px); height: 78px; }
+  .draw-batch-player strong { font-size: 10px; }
+  .draw-batch-status { font-size: 8px; }
+}
+@media (max-width: 440px) {
+  .player-select-header-right .draw-btn { flex: 1 1 calc(50% - 5px); padding-inline: 7px; }
+  .draw-card.batch-mode { padding: 11px; }
+  .draw-batch-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 54dvh; }
+  .draw-batch-player canvas { height: 86px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .draw-batch-player { animation: none; }
+}
