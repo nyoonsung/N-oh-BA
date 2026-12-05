@@ -43,7 +43,8 @@ const playerByName = (name) => {
 };
 assert.equal(playerByName('S. Curry').appearance.beardStyle, 'full_beard');
 assert.equal(playerByName('K. Irving').appearance.hairStyle, 'short');
-assert.equal(playerByName('J. Holiday').appearance.hairStyle, 'braids');
+assert.equal(playerByName('J. Holiday').appearance.hairStyle, 'short');
+assert.equal(playerByName('J. Holiday').appearance.beardStyle, 'full_beard');
 assert.equal(playerByName('D. Rose').appearance.hairStyle, 'short');
 assert.equal(playerByName('J. Butler').appearance.accessories.headband, true);
 assert.equal(playerByName('A. Wiggins').appearance.hairStyle, 'afro');
