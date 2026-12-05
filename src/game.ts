@@ -3,7 +3,7 @@ import {
   applyBackcourtShotPenalty, clamp, distance2D, getShotDistanceMultiplier, isBackcourtShot, isThreePointSpot, type TeamId
 } from './constants';
 import type { PlayerProfile } from './players';
-import { choosePassTarget, estimateShotChance, getAIIntent, goalXForTeam, passIsSafe, type AIIntent } from './ai';
+import { choosePassTarget, estimateShotChance, getAIIntent, goalXForTeam, passIsSafe, type AIContext, type AIIntent } from './ai';
 import {
   attachBall, createActor, createBall, getShotStaminaCost, launchShot, makeLooseBall, moveActor, passBall, releaseOwner, solveArc,
   separateActors, stepBall, updateHeldBall, type Actor, type Ball, type BoxScore
@@ -84,6 +84,8 @@ export class GameEngine {
   actors: Actor[] = [];
   /** Reused team partitions; the roster remains fixed during a match. */
   private readonly aiTeamActors: [Actor[], Actor[]] = [[], []];
+  private homeAiContext: AIContext | null = null;
+  private awayAiContext: AIContext | null = null;
   /** One reusable AI result object per roster slot, allocated once per match. */
   private readonly aiIntentBuffers: AIIntent[] = Array.from({ length: 6 }, () => ({
     moveX: 0, moveY: 0, turbo: false, action: 'none'
@@ -354,18 +356,36 @@ export class GameEngine {
       (rosterActor.team === 0 ? homeActors : awayActors).push(rosterActor);
     }
     const inboundPlan = ball.mode === 'inbound' ? this.inboundPlan : null;
-    const homeAiContext = {
+    const homeAiContext = this.homeAiContext ?? (this.homeAiContext = {
       actors: this.actors, teammates: homeActors, opponents: awayActors,
       ball, quarter: this.quarter, shotClock: this.shotClock,
       onFire: this.onFireTeam === 0, skill: TEAMMATE_SKILL,
       inbound: inboundPlan
-    };
-    const awayAiContext = {
+    });
+    homeAiContext.actors = this.actors;
+    homeAiContext.teammates = homeActors;
+    homeAiContext.opponents = awayActors;
+    homeAiContext.ball = ball;
+    homeAiContext.quarter = this.quarter;
+    homeAiContext.shotClock = this.shotClock;
+    homeAiContext.onFire = this.onFireTeam === 0;
+    homeAiContext.inbound = inboundPlan;
+
+    const awayAiContext = this.awayAiContext ?? (this.awayAiContext = {
       actors: this.actors, teammates: awayActors, opponents: homeActors,
       ball, quarter: this.quarter, shotClock: this.shotClock,
       onFire: this.onFireTeam === 1, skill: this.networkMode ? TEAMMATE_SKILL : this.cpuSkill,
       inbound: inboundPlan
-    };
+    });
+    awayAiContext.actors = this.actors;
+    awayAiContext.teammates = awayActors;
+    awayAiContext.opponents = homeActors;
+    awayAiContext.ball = ball;
+    awayAiContext.quarter = this.quarter;
+    awayAiContext.shotClock = this.shotClock;
+    awayAiContext.onFire = this.onFireTeam === 1;
+    awayAiContext.skill = this.networkMode ? TEAMMATE_SKILL : this.cpuSkill;
+    awayAiContext.inbound = inboundPlan;
     for (let actorIndex = 0; actorIndex < this.actors.length; actorIndex += 1) {
       const actor = this.actors[actorIndex];
       actor.aiTimer = Math.max(0, actor.aiTimer - dt);
