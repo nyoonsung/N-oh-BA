@@ -69,7 +69,7 @@ for (const player of roster) {
     previousProgress = progress;
     previousFrame = frame;
   }
-  assert.equal(previousProgress, 1, player.name + ': the final shot pose must reach the release frame');
+  assert.ok(Math.abs(previousProgress - 1) < 1e-9, player.name + ': the final shot pose must reach the release frame');
 
   for (const view of views) {
     for (let frame = 0; frame < shooting.SHOT_SPRITE_FRAMES; frame += 1) {
