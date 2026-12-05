@@ -56,6 +56,14 @@ for (const rating of [8, 9, 10]) {
 
 assert.equal(dunking.getDunkAnimationFrame(0, 0.5), 0, 'Dunk animation should start on frame zero');
 assert.equal(dunking.getDunkAnimationFrame(0.5, 0.5), 7, 'Dunk animation should end on frame seven');
+assert.equal(dunking.getDunkAnimationFrame(-1, 0.5), 0, 'Dunk frames must clamp before the start');
+assert.equal(dunking.getDunkAnimationFrame(2, 0.5), 7, 'Dunk frames must clamp after the end');
+let previousFrame = -1;
+for (let sample = 0; sample <= 100; sample += 1) {
+  const frame = dunking.getDunkAnimationFrame(sample / 100 * 0.5, 0.5);
+  assert.ok(frame >= previousFrame, 'Dunk animation frames must never move backwards');
+  previousFrame = frame;
+}
 
 const eligible = roster.filter((player) => player.stats.dunk > 7.5);
 assert.ok(eligible.length > 0, 'The current roster should contain eligible dunkers');
@@ -82,7 +90,7 @@ const trajectories = styles.map((style) => views.flatMap((view) =>
     return hand.x.toFixed(2) + ',' + hand.y.toFixed(2);
   })
 ).join('|'));
-assert.ok(new Set(trajectories).size >= 6, 'Different dunk styles should produce visibly distinct hand paths');
+assert.ok(new Set(trajectories).size === 7, 'All seven dunk styles should produce visibly distinct hand paths');
 
 // Deterministic weighted samples verify that higher dunk tiers actually unlock
 // more frequent advanced finishes without relying on nondeterministic Math.random.
