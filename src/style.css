@@ -1677,42 +1677,108 @@ html.immersive body {
   min-width: 104px;
   padding: 9px 15px;
 }
+
+/* Resale is a full-width list, not the narrow three-column selection grid. */
+.roster-grid.sale-view {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 9px;
+}
 .sale-player-card {
-  grid-template-columns: 48px minmax(0, 1fr) 86px;
+  grid-template-columns: 56px minmax(0, 1fr) 112px;
+  gap: 12px;
+  align-items: center;
+  min-height: 104px;
+  padding: 10px 12px;
   cursor: default;
-  min-height: 88px;
+  border-left-width: 3px;
+  background: linear-gradient(105deg, #26374f 0%, #1c2a40 58%, #172438 100%);
 }
 .sale-player-card:hover {
   transform: none;
+  filter: brightness(1.06);
+}
+.sale-player-card[data-rarity="common"] { border-left-color: #98a6b8; }
+.sale-player-card[data-rarity="rare"] { border-left-color: #5aa8ff; }
+.sale-player-card[data-rarity="epic"] { border-left-color: #b779ff; }
+.sale-player-card[data-rarity="legend"] { border-left-color: #ffcf4a; }
+.sale-player-card canvas {
+  width: 56px;
+  height: 66px;
+  object-fit: contain;
+}
+.sale-player-card .player-card-info {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+}
+.sale-player-card .player-name {
+  font-size: 14px;
+  line-height: 1.25;
+}
+.sale-player-card .player-meta {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 0;
+}
+.sale-player-card .rarity-badge {
+  margin-left: 0;
+  padding: 1px 6px;
+  font-size: 9px;
+  line-height: 15px;
+}
+.sale-player-card .player-rating-labels {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  color: #91a4bd;
+  font: 700 8px/1.2 "Malgun Gothic", sans-serif;
+}
+.sale-player-card .player-rating-labels i {
+  overflow: hidden;
+  font-style: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sale-player-card .player-rating {
+  gap: 5px;
+  margin-top: 0;
+}
+.sale-player-card .rating-track {
+  height: 4px;
+  border-radius: 2px;
 }
 .sale-player-action {
   display: grid;
-  justify-items: center;
+  justify-items: stretch;
   align-content: center;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
-  padding-left: 5px;
-  border-left: 1px solid rgba(255,255,255,.1);
+  padding-left: 12px;
+  border-left: 1px solid rgba(255,255,255,.13);
+  text-align: right;
 }
 .sale-player-action small {
-  color: #9cacc3;
-  font: 800 8px "Malgun Gothic", sans-serif;
+  color: #aab9cc;
+  font: 800 9px "Malgun Gothic", sans-serif;
   white-space: nowrap;
 }
 .sale-player-action strong {
   color: #ffe18a;
-  font: 900 13px monospace;
+  font: 900 16px/1.1 monospace;
   white-space: nowrap;
 }
 .sell-player-btn {
   width: 100%;
-  min-height: 27px;
-  padding: 4px 3px;
-  border: 1px solid #f0bb78;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px solid #d88e68;
   background: linear-gradient(180deg, #a95142, #743b3c);
   color: #fff1d6;
   cursor: pointer;
-  font: 900 9px "Malgun Gothic", sans-serif;
+  font: 900 10px "Malgun Gothic", sans-serif;
+  transition: filter .15s ease, transform .15s ease, border-color .15s ease;
 }
 .sell-player-btn:disabled {
   border-color: #536176;
@@ -1723,21 +1789,51 @@ html.immersive body {
 }
 @media (hover:hover) {
   .sell-player-btn:hover:not(:disabled) {
-    filter: brightness(1.15);
+    filter: brightness(1.16);
+    border-color: #ffd0a0;
     transform: translateY(-1px);
   }
 }
+.sell-player-btn:focus-visible {
+  outline: 2px solid #ffe18a;
+  outline-offset: 2px;
+}
 @media (max-width:680px) {
+  .roster-grid.sale-view {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+    min-height: 220px;
+  }
   .sale-player-card {
-    grid-template-columns: 40px minmax(0, 1fr) 68px;
-    gap: 6px;
-    padding: 6px;
+    grid-template-columns: 48px minmax(0, 1fr) 96px;
+    gap: 9px;
+    min-height: 92px;
+    padding: 8px;
   }
   .sale-player-card canvas {
-    width: 40px;
-    height: 50px;
+    width: 48px;
+    height: 58px;
   }
-  .sale-player-action strong { font-size: 11px; }
-  .sale-player-action small { font-size: 7px; }
-  .sell-player-btn { min-height: 26px; font-size: 8px; }
+  .sale-player-card .player-name { font-size: 12px; }
+  .sale-player-card .player-rating-labels { gap: 3px; font-size: 7px; }
+  .sale-player-action { padding-left: 8px; gap: 5px; }
+  .sale-player-action strong { font-size: 13px; }
+  .sale-player-action small { font-size: 8px; }
+  .sell-player-btn { min-height: 32px; font-size: 9px; }
+}
+@media (max-width:400px) {
+  .sale-player-card {
+    grid-template-columns: 42px minmax(0, 1fr) 84px;
+    gap: 7px;
+    padding: 7px;
+  }
+  .sale-player-card canvas {
+    width: 42px;
+    height: 52px;
+  }
+  .sale-player-card .player-name { font-size: 11px; }
+  .sale-player-card .player-rating-labels { font-size: 6px; }
+  .sale-player-action { padding-left: 6px; }
+  .sale-player-action strong { font-size: 12px; }
+  .sell-player-btn { min-height: 30px; padding: 5px 4px; font-size: 8px; }
 }
