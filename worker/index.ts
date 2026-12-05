@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, calculatePlayerSale, rollDraw, type MatchOutcome } from '../src/economy';
+import { DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, calculatePlayerSale, calculatePlayerSales, rollDraw, type MatchOutcome } from '../src/economy';
 import { normalizeLeagueCareer, type LeagueCareer } from '../src/league';
 import { findPlayer } from '../src/players';
 
@@ -256,6 +256,7 @@ export class Directory extends DurableObject<Env> {
         case 'league': data = await this.setLeague(token, body.league, body.won); break;
         case 'draw': data = await this.draw(token, body.count); break;
         case 'sell': data = this.sellPlayer(token, body.playerId); break;
+        case 'sell/bulk': data = this.sellPlayers(token, body.playerIds); break;
         case 'match/start': data = await this.startMatch(token); break;
         case 'match/finish': data = await this.finishMatch(token, body.ticket, body.outcome); break;
         case 'gm/status': data = this.gmStatus(); break;
@@ -870,6 +871,28 @@ export class Directory extends DurableObject<Env> {
     };
   }
 
+  private sellPlayers(token: string | null, playerIdsRaw: unknown): Record<string, unknown> {
+    const userId = this.auth(token);
+    const save = this.saveOf(userId);
+    const sale = calculatePlayerSales(playerIdsRaw, save);
+    if (!sale.ok) throw new HttpError(400, sale.error);
+
+    // One SQL update means the selected group is either all sold or none are.
+    this.sql.exec(
+      'UPDATE saves SET gold = ?, owned = ?, lineup = ? WHERE user_id = ?',
+      sale.gold, JSON.stringify(sale.owned), JSON.stringify(sale.lineup), userId
+    );
+    return {
+      results: sale.sales.map((item) => ({
+        playerId: item.playerId,
+        rarity: item.rarity,
+        goldEarned: item.goldEarned
+      })),
+      totalGoldEarned: sale.totalGoldEarned,
+      save: this.saveOf(userId)
+    };
+  }
+
   private async startMatch(token: string | null): Promise<Record<string, unknown>> {
     const userId = this.auth(token);
     const now = Date.now();
@@ -1160,7 +1183,7 @@ async function readBody(request: Request): Promise<Record<string, unknown>> {
   }
 }
 
-const POST_ACTIONS = new Set(['register', 'login', 'logout', 'lineup', 'league', 'draw', 'sell', 'match/start', 'match/finish', 'gm/setup', 'gm/login', 'gm/logout', 'admin/accounts', 'admin/account', 'admin/player/grant', 'admin/player/revoke', 'admin/gold', 'pvp/record', 'presence/heartbeat', 'trades/create', 'trades/respond', 'trades/cancel']);
+const POST_ACTIONS = new Set(['register', 'login', 'logout', 'lineup', 'league', 'draw', 'sell', 'sell/bulk', 'match/start', 'match/finish', 'gm/setup', 'gm/login', 'gm/logout', 'admin/accounts', 'admin/account', 'admin/player/grant', 'admin/player/revoke', 'admin/gold', 'pvp/record', 'presence/heartbeat', 'trades/create', 'trades/respond', 'trades/cancel']);
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
