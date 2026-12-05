@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { DRAW_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, calculatePlayerSale, rollDraw, type MatchOutcome } from '../src/economy';
+import { DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, calculatePlayerSale, rollDraw, type MatchOutcome } from '../src/economy';
 import { normalizeLeagueCareer, type LeagueCareer } from '../src/league';
 import { findPlayer } from '../src/players';
 
@@ -254,7 +254,7 @@ export class Directory extends DurableObject<Env> {
         case 'pvp/record': data = this.recordPvpWin(token, body.matchId); break;
         case 'lineup': data = await this.setLineup(token, body.lineup); break;
         case 'league': data = await this.setLeague(token, body.league, body.won); break;
-        case 'draw': data = await this.draw(token); break;
+        case 'draw': data = await this.draw(token, body.count); break;
         case 'sell': data = this.sellPlayer(token, body.playerId); break;
         case 'match/start': data = await this.startMatch(token); break;
         case 'match/finish': data = await this.finishMatch(token, body.ticket, body.outcome); break;
@@ -826,18 +826,31 @@ export class Directory extends DurableObject<Env> {
     return { save: this.saveOf(userId) };
   }
 
-  private async draw(token: string | null): Promise<Record<string, unknown>> {
+  private async draw(token: string | null, countRaw?: unknown): Promise<Record<string, unknown>> {
     const userId = this.auth(token);
+    const count = countRaw === undefined ? 1 : Number(countRaw);
+    if (count !== 1 && count !== 10) throw new HttpError(400, '뽑기 횟수가 올바르지 않습니다.');
+    const cost = count === 10 ? DRAW_TEN_COST : DRAW_COST;
     const save = this.saveOf(userId);
-    if (save.gold < DRAW_COST) throw new HttpError(400, '골드가 부족합니다.');
-    const { player, rarity } = rollDraw();
-    const isNew = !save.owned.includes(player.id);
-    const refund = isNew ? 0 : DUPLICATE_REFUND;
-    if (isNew) save.owned.push(player.id);
-    save.gold = save.gold - DRAW_COST + refund;
-    save.draws += 1;
+    if (save.gold < cost) throw new HttpError(400, '골드가 부족합니다.');
+
+    // One server-side operation deducts the full price and records every result together.
+    const results: Array<{ playerId: string; rarity: string; isNew: boolean; refund: number }> = [];
+    let refundTotal = 0;
+    for (let i = 0; i < count; i += 1) {
+      const { player, rarity } = rollDraw();
+      const isNew = !save.owned.includes(player.id);
+      const refund = isNew ? 0 : DUPLICATE_REFUND;
+      if (isNew) save.owned.push(player.id);
+      else refundTotal += refund;
+      results.push({ playerId: player.id, rarity, isNew, refund });
+    }
+    const nextGold = save.gold - cost + refundTotal;
+    if (!Number.isSafeInteger(nextGold)) throw new HttpError(400, '보유 골드가 안전한 숫자 범위를 넘습니다.');
+    save.gold = nextGold;
+    save.draws += count;
     this.sql.exec('UPDATE saves SET gold = ?, owned = ?, draws = ? WHERE user_id = ?', save.gold, JSON.stringify(save.owned), save.draws, userId);
-    return { playerId: player.id, rarity, isNew, refund, save };
+    return { results, save };
   }
 
   private sellPlayer(token: string | null, playerIdRaw: unknown): Record<string, unknown> {
