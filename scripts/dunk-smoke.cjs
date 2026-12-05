@@ -84,6 +84,25 @@ const trajectories = styles.map((style) => views.flatMap((view) =>
 ).join('|'));
 assert.ok(new Set(trajectories).size >= 6, 'Different dunk styles should produce visibly distinct hand paths');
 
+// Deterministic weighted samples verify that higher dunk tiers actually unlock
+// more frequent advanced finishes without relying on nondeterministic Math.random.
+const sampleStyleRates = (rating) => {
+  const counts = Object.fromEntries(styles.map((style) => [style, 0]));
+  const samples = 20000;
+  for (let i = 0; i < samples; i += 1) {
+    const style = dunking.chooseDunkStyle(rating, () => (i + 0.5) / samples);
+    counts[style] += 1;
+  }
+  return Object.fromEntries(Object.entries(counts).map(([style, count]) => [style, count / samples]));
+};
+const skilledRates = sampleStyleRates(8.0);
+const eliteRates = sampleStyleRates(9.0);
+const legendRates = sampleStyleRates(9.8);
+assert.ok(skilledRates.windmill < eliteRates.windmill && eliteRates.windmill < legendRates.windmill,
+  'Windmill frequency must rise from skilled to elite to legend');
+assert.ok(skilledRates['double-clutch'] < eliteRates['double-clutch'] && eliteRates['double-clutch'] < legendRates['double-clutch'],
+  'Double-clutch frequency must rise from skilled to elite to legend');
+
 const gameSource = fs.readFileSync(path.join(process.cwd(), 'src/game.ts'), 'utf8');
 const physicsSource = fs.readFileSync(path.join(process.cwd(), 'src/physics.ts'), 'utf8');
 const rendererSource = fs.readFileSync(path.join(process.cwd(), 'src/renderer.ts'), 'utf8');
