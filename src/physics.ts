@@ -17,6 +17,7 @@ export const STAMINA_TURBO_MINIMUM = 10;
 
 interface MovementProfileCache {
   bodyMass: number;
+  collisionMass: number;
   stride: number;
   massSpeed: number;
   maxSpeedBase: number;
@@ -35,6 +36,7 @@ function getMovementProfile(profile: PlayerProfile): MovementProfileCache {
   const agility = clamp(profile.stats.speed / 10, 0.3, 1);
   const result: MovementProfileCache = {
     bodyMass,
+    collisionMass: clamp(profile.appearance.heightScale * profile.appearance.bodyWidth ** 2, 0.76, 1.48),
     stride: clamp(0.97 + (height - 1) * 0.16, 0.94, 1.04),
     massSpeed: clamp(1.04 - (bodyMass - 1) * 0.12, 0.91, 1.08),
     maxSpeedBase: 150 + profile.stats.speed * 15,
@@ -570,8 +572,8 @@ export function separateActors(actors: Actor[]): void {
       const overlap = (min - d) / 2;
       const ux = dx / d, uy = dy / d;
       // Use the same height/width mass estimate as movement inertia for body contact.
-      const massA = getMovementProfile(a.profile).bodyMass;
-      const massB = getMovementProfile(b.profile).bodyMass;
+      const massA = getMovementProfile(a.profile).collisionMass;
+      const massB = getMovementProfile(b.profile).collisionMass;
       // The heavier body gives less ground in a shoulder-to-shoulder collision.
       let wa = massA > massB ? 0.4 : 0.6;
       if (a.hasBall) wa = 0.68;
