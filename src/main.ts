@@ -543,6 +543,7 @@ const PVP_RENDER_INTERVAL = 1000 / 60;
 const GAME_RENDER_INTERVAL = 1000 / 60;
 let lastGameRenderTimestamp = 0;
 const PVP_SOCKET_BUFFER_LIMIT = 24 * 1024;
+const PVP_MAX_PENDING_INPUT_FRAMES = 180;
 const PVP_FRAME_QUEUE_CAPACITY = 600;
 const pvpFrameQueue: Array<PvpFramePair | undefined> = new Array(PVP_FRAME_QUEUE_CAPACITY);
 
@@ -2596,9 +2597,13 @@ function frame(timestamp: number): void {
   }
   if (matchMode === 'pvp') {
     if (pvpStarted && pvpSocket?.readyState === WebSocket.OPEN && game.state === 'playing') {
-      pvpSendAccumulator += elapsed;
+      // Limit queued wall-time after a slow tab/device resumes. PVP advances only
+      // when matching authoritative frame pairs arrive, so excess catch-up time
+      // must not create a burst of stale inputs or a simulation spiral.
+      pvpSendAccumulator = Math.min(pvpSendAccumulator + elapsed, FIXED_DT * 6);
       let sent = 0;
-      while (pvpSendAccumulator >= FIXED_DT && sent < 6) {
+      while (pvpSendAccumulator >= FIXED_DT && sent < 6 &&
+             pvpOutgoingBatch.length < PVP_MAX_PENDING_INPUT_FRAMES) {
         const rawInput: GameInput = game.quarterBreak ? {
           moveX: 0, moveY: 0, turbo: false, passPressed: false,
           shootPressed: false, shootHeld: false, shootReleased: false, switchPressed: false
@@ -2616,7 +2621,9 @@ function frame(timestamp: number): void {
         pressed.clear();
         released.clear();
       }
-      pvpSimulationAccumulator += elapsed;
+      // Do not bank unbounded wall-time while waiting for the other peer.
+      // This caps catch-up work to the same eight fixed steps processed below.
+      pvpSimulationAccumulator = Math.min(pvpSimulationAccumulator + elapsed, FIXED_DT * 8);
       let steps = 0;
       while (pvpSimulationAccumulator >= FIXED_DT && steps < 8) {
         if (game.quarterBreak && pvpResumeAtFrame !== null && pvpNextIncomingFrame >= pvpResumeAtFrame) {
