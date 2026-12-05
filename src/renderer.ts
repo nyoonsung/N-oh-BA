@@ -10,6 +10,7 @@ import { localizePlayerName } from './localization';
 import { getShotMeterZones } from './shot-meter';
 import { getShotMechanics, getShotProgress, getShotSpriteFrame } from './shooting';
 import { DUNK_SPRITE_FRAMES, getDunkAnimationFrame } from './dunking';
+import { getBuzzerZoom } from './buzzer-replay';
 import { ANCHOR_X, ANCHOR_Y, BALL_ANCHOR, getBallSprite, getPlayerSprite, type SpritePose } from './pixel-sprite';
 
 // ---------------------------------------------------------------------------
@@ -719,17 +720,7 @@ function updateCamera(game: GameEngine): number {
 
 // ---------------------------------------------------------------------------
 
-function getBuzzerZoom(game: GameEngine): number {
-  const replay = game.buzzerReplay;
-  if (!replay) return 1;
-  const smooth = (value: number): number => {
-    const t = clamp(value, 0, 1);
-    return t * t * (3 - 2 * t);
-  };
-  if (replay.phase === 'flight') return 1 + 0.42 * smooth(replay.elapsed / 0.46);
-  if (replay.phase === 'result') return 1.42;
-  return 1.42 - 0.42 * smooth(replay.elapsed / 0.68);
-}
+
 
 function drawBuzzerImpact(ctx: CanvasRenderingContext2D, game: GameEngine, camX: number): void {
   const replay = game.buzzerReplay;
@@ -818,14 +809,14 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
   }
   ctx.globalAlpha = 1;
   drawTexts(ctx, game);
-  drawShotMeter(ctx, game);
+  if (!game.buzzerReplay) drawShotMeter(ctx, game);
   drawBuzzerImpact(ctx, game, camX);
   ctx.restore();
 
   drawScoreboard(ctx, game);
   if (!game.buzzerReplay) drawAnnouncement(ctx, game);
   drawBuzzerBanner(ctx, game);
-  if (game.state === 'playing') drawBottomBar(ctx, game);
+  if (game.state === 'playing' && !game.buzzerReplay) drawBottomBar(ctx, game);
   if (game.scoreFlash > 0) {
     ctx.globalAlpha = game.scoreFlash * 0.35;
     ctx.fillStyle = '#fff4cc';
