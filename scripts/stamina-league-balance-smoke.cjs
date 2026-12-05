@@ -6,28 +6,38 @@ const physics = require(path.resolve(process.argv[2]));
 const league = require(path.resolve(process.argv[3]));
 const players = require(path.resolve(process.argv[4]));
 
-assert.equal(physics.STAMINA_TURBO_DRAIN_PER_SECOND, 28);
-assert.equal(physics.STAMINA_NORMAL_MOVE_DRAIN_PER_SECOND, 2);
-assert.equal(physics.STAMINA_IDLE_RECOVERY_PER_SECOND, 13);
+assert.equal(physics.STAMINA_TURBO_DRAIN_PER_SECOND, 12);
+assert.equal(physics.STAMINA_NORMAL_MOVE_DRAIN_PER_SECOND, 1);
+assert.equal(physics.STAMINA_IDLE_RECOVERY_PER_SECOND, 18);
 assert.equal(physics.STAMINA_TURBO_MINIMUM, 10);
-assert.equal(physics.getShotStaminaCost('jumper'), 7);
-assert.equal(physics.getShotStaminaCost('layup'), 10);
-assert.equal(physics.getShotStaminaCost('dunk'), 18);
+assert.equal(physics.getShotStaminaCost('jumper'), 4);
+assert.equal(physics.getShotStaminaCost('layup'), 6);
+assert.equal(physics.getShotStaminaCost('dunk'), 10);
 
 const idle = physics.createActor(players.STARTER_PLAYERS[0], 0, 0, 500, 300);
 idle.stamina = 50;
 physics.moveActor(idle, 0, 0, 1, false);
-assert.equal(idle.stamina, 63, 'Standing still should restore 13 stamina per second.');
+assert.equal(idle.stamina, 68, 'Standing still should restore 18 stamina per second.');
 
 const jogging = physics.createActor(players.STARTER_PLAYERS[0], 0, 0, 500, 300);
 jogging.stamina = 50;
 physics.moveActor(jogging, 1, 0, 1, false);
-assert.equal(jogging.stamina, 48, 'Ordinary movement should use 2 stamina per second.');
+assert.equal(jogging.stamina, 49, 'Ordinary movement should use 1 stamina per second.');
 
 const sprinting = physics.createActor(players.STARTER_PLAYERS[0], 0, 0, 500, 300);
 sprinting.stamina = 50;
 physics.moveActor(sprinting, 1, 0, 1, true);
-assert.equal(sprinting.stamina, 22, 'Turbo movement should drain 28 stamina per second.');
+assert.equal(sprinting.stamina, 38, 'Turbo movement should drain 12 stamina per second.');
+
+const longSprint = physics.createActor(players.STARTER_PLAYERS[0], 0, 0, 100, 300);
+longSprint.stamina = 100;
+for (let frame = 0; frame < 360; frame += 1) physics.moveActor(longSprint, 1, 0, 1 / 60, true);
+assert.ok(longSprint.stamina >= 25, 'A continuous six-second sprint should leave a usable stamina reserve.');
+
+const recovery = physics.createActor(players.STARTER_PLAYERS[0], 0, 0, 500, 300);
+recovery.stamina = 40;
+physics.moveActor(recovery, 0, 0, 2, false);
+assert.equal(recovery.stamina, 76, 'Two seconds of standing recovery should restore 36 stamina.');
 
 const inShot = physics.createActor(players.STARTER_PLAYERS[0], 0, 0, 500, 300);
 inShot.stamina = 50;
@@ -61,4 +71,4 @@ assert.match(gameSource, /0\.80 \+ this\.cpuSkill \* 0\.20/);
 assert.match(mainSource, /game\.start\(userRoster, opponentRoster, cpuSkill\)/);
 assert.match(mainSource, /launchMatch\(selectedPlayers, cpuPlayers, 0\.38, 'practice'\)/);
 
-console.log('Stamina and league difficulty balance tests passed.');
+console.log('Stamina and league difficulty balance tests passed: 12/s sprint drain, 1/s movement drain, 18/s recovery, reduced shot costs, and six-second sprint endurance.');
