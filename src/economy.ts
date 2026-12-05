@@ -71,6 +71,72 @@ export function calculatePlayerSale(playerIdRaw: string, state: PlayerSaleState)
   };
 }
 
+export interface PlayerSaleBatchItem {
+  playerId: string;
+  player: PlayerProfile;
+  rarity: DrawRarity;
+  goldEarned: number;
+}
+
+export type PlayerSaleBatchCalculation =
+  | {
+      ok: true;
+      sales: PlayerSaleBatchItem[];
+      totalGoldEarned: number;
+      gold: number;
+      owned: string[];
+      lineup: string[];
+    }
+  | { ok: false; error: string };
+
+/** Calculates a whole selected sale before mutating any save data. */
+export function calculatePlayerSales(playerIdsRaw: unknown, state: PlayerSaleState): PlayerSaleBatchCalculation {
+  if (!Array.isArray(playerIdsRaw) || playerIdsRaw.length === 0 || playerIdsRaw.length > PLAYERS.length) {
+    return { ok: false, error: '일괄 판매할 선수를 선택해 주세요.' };
+  }
+  if (!playerIdsRaw.every((id): id is string => typeof id === 'string' && id.trim().length > 0)) {
+    return { ok: false, error: '판매 선수 목록이 올바르지 않습니다.' };
+  }
+
+  const playerIds = playerIdsRaw.map((id) => id.trim());
+  if (new Set(playerIds).size !== playerIds.length) {
+    return { ok: false, error: '중복된 선수가 판매 목록에 포함되어 있습니다.' };
+  }
+
+  let nextState: PlayerSaleState = {
+    gold: state.gold,
+    owned: [...state.owned],
+    lineup: [...state.lineup]
+  };
+  const sales: PlayerSaleBatchItem[] = [];
+  let totalGoldEarned = 0;
+
+  for (const playerId of playerIds) {
+    const sale = calculatePlayerSale(playerId, nextState);
+    if (!sale.ok) return sale;
+    totalGoldEarned += sale.goldEarned;
+    if (!Number.isSafeInteger(totalGoldEarned)) {
+      return { ok: false, error: '판매 금액이 안전한 숫자 범위를 넘습니다.' };
+    }
+    sales.push({
+      playerId: sale.playerId,
+      player: sale.player,
+      rarity: sale.rarity,
+      goldEarned: sale.goldEarned
+    });
+    nextState = { gold: sale.gold, owned: sale.owned, lineup: sale.lineup };
+  }
+
+  return {
+    ok: true,
+    sales,
+    totalGoldEarned,
+    gold: nextState.gold,
+    owned: [...nextState.owned],
+    lineup: [...nextState.lineup]
+  };
+}
+
 /** Tier odds are applied first; the player is then selected evenly inside that tier. */
 export const RARITY_ODDS: Array<[DrawRarity, number]> = [
   ['common', 0.50],
