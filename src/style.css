@@ -3285,3 +3285,38 @@ button:focus-visible, input:focus-visible, select:focus-visible {
     font-size: 8px;
   }
 }
+
+
+/* First-quarter intermission panel. */
+.quarter-break-card {
+  width: min(440px, 100%);
+  padding: clamp(20px, 4vw, 32px);
+  border-color: #79dfe7;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(74, 198, 215, .16), transparent 60%),
+    linear-gradient(145deg, #1d3650, #111e32);
+}
+.quarter-break-card .result-label { color: #8de9ed; }
+.quarter-break-card .result-winner {
+  margin: 10px 0 8px;
+  font-size: clamp(20px, 4vw, 26px);
+}
+.quarter-break-copy {
+  margin: 0 auto;
+  max-width: 360px;
+  color: #c2d3e5;
+  font: 700 12px/1.7 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  text-align: center;
+}
+.quarter-break-card .result-actions { margin-top: 20px; }
+.quarter-break-card .arcade-btn {
+  min-width: min(240px, 100%);
+  min-height: 48px;
+  font-size: 13px;
+}
+@media (max-width: 520px) {
+  .quarter-break-overlay { padding: 12px; }
+  .quarter-break-card { padding: 20px 15px; }
+  .quarter-break-copy { font-size: 11px; }
+  .quarter-break-card .arcade-btn { width: 100%; min-height: 50px; }
+}
