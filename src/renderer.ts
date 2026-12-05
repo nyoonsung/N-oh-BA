@@ -770,7 +770,7 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
   }
   ctx.translate(shakeX, shakeY);
   ctx.save();
-  const zoom = getBuzzerZoom(game);
+  const zoom = getBuzzerZoom(game.buzzerReplay);
   if (zoom > 1.001 && game.ball) {
     const focusX = worldX(game.ball.x, game.ball.y) - camX;
     const focusY = worldY(game.ball.y, game.ball.z);
