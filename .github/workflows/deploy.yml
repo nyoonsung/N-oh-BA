@@ -22,6 +22,13 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Run gameplay regression tests
+        run: |
+          npm run test:shooting
+          npm run test:dunks
+          npx tsc src/players.ts src/economy.ts --module commonjs --target ES2022 --moduleResolution node --outDir /tmp/n-oh-ba-market-smoke --strict --skipLibCheck
+          npm run test:market-buzzer -- /tmp/n-oh-ba-market-smoke/players.js /tmp/n-oh-ba-market-smoke/economy.js
+          npm run test:buzzer
       - name: Type check and build
         run: npm run build
       - name: Configure Pages
