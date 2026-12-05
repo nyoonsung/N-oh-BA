@@ -3168,3 +3168,11 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .draw-batch-player { animation: none; }
 }
+
+/* Mobile match controls: lift the virtual pad away from the bottom edge. */
+.controls-overlay .touch-controls {
+  bottom: max(24px, calc(env(safe-area-inset-bottom) + 18px));
+}
+.controls-below .touch-controls {
+  transform: translateY(-10px);
+}
