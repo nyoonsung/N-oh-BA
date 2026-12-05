@@ -10,7 +10,7 @@ assert.ok(economyModulePath, 'Expected compiled economy.js path.');
 const playersModule = require(path.resolve(playersModulePath));
 const economy = require(path.resolve(economyModulePath));
 const { PLAYERS, STARTER_PLAYERS } = playersModule;
-const { STARTER_IDS, SELL_PRICE, rarityOf, calculatePlayerSale } = economy;
+const { STARTER_IDS, SELL_PRICE, rarityOf, calculatePlayerSale, calculatePlayerSales } = economy;
 
 assert.deepEqual(SELL_PRICE, { common: 40, rare: 75, epic: 140, legend: 260 });
 assert.ok(SELL_PRICE.common > economy.DUPLICATE_REFUND, 'Selling a new common player should beat duplicate compensation');
@@ -67,6 +67,33 @@ assert.equal(calculatePlayerSale(unownedPlayer.id, starterState).ok, false, 'Uno
 const overflowState = { gold: Number.MAX_SAFE_INTEGER, owned: [unownedPlayer.id], lineup: [unownedPlayer.id] };
 assert.equal(calculatePlayerSale(unownedPlayer.id, overflowState).ok, false, 'Gold overflow must be rejected safely');
 
+const batchPlayers = Object.keys(SELL_PRICE).map((rarity) =>
+  PLAYERS.find((player) => rarityOf(player) === rarity)
+);
+assert.ok(batchPlayers.every(Boolean), 'A player from every sale tier is required for batch testing.');
+const batchState = {
+  gold: 100,
+  owned: [...STARTER_IDS, ...batchPlayers.map((player) => player.id)],
+  lineup: [STARTER_IDS[0], ...batchPlayers.map((player) => player.id)]
+};
+const batchSnapshot = structuredClone(batchState);
+const batchSale = calculatePlayerSales(batchPlayers.map((player) => player.id), batchState);
+assert.equal(batchSale.ok, true, 'Valid multi-player sale should succeed.');
+if (!batchSale.ok) throw new Error(batchSale.error);
+assert.equal(batchSale.sales.length, 4);
+assert.equal(batchSale.totalGoldEarned, Object.values(SELL_PRICE).reduce((sum, price) => sum + price, 0));
+assert.equal(batchSale.gold, 100 + batchSale.totalGoldEarned);
+assert.deepEqual(batchSale.owned, STARTER_IDS, 'Batch sale should remove all selected players and keep protected starters.');
+assert.deepEqual(batchSale.lineup, [STARTER_IDS[0]], 'Batch sale should remove all sold players from the lineup.');
+assert.deepEqual(batchState, batchSnapshot, 'Batch calculation must not mutate its source save.');
+assert.equal(calculatePlayerSales([batchPlayers[0].id, batchPlayers[0].id], batchState).ok, false,
+  'Duplicate IDs must not pay out twice.');
+assert.equal(calculatePlayerSales([STARTER_IDS[0], batchPlayers[0].id], batchState).ok, false,
+  'A protected starter must reject the whole batch.');
+assert.equal(calculatePlayerSales(batchPlayers.map((player) => player.id), {
+  ...batchState, gold: Number.MAX_SAFE_INTEGER
+}).ok, false, 'Gold overflow must reject the whole batch.');
+
 const read = (file) => fs.readFileSync(path.resolve(file), 'utf8');
 const progress = read('src/progress.ts');
 const main = read('src/main.ts');
@@ -75,10 +102,15 @@ const game = read('src/game.ts');
 const renderer = read('src/renderer.ts');
 
 assert.match(progress, /apiRequest<[^>]+>\('\/api\/sell'/);
+assert.match(progress, /apiRequest<[^>]+>\('\/api\/sell\/bulk'/);
+assert.match(progress, /calculatePlayerSales\(playerIds, save\)/);
 assert.match(progress, /calculatePlayerSale\(playerId, save\)/);
 assert.match(progress, /save\.owned = sale\.owned/);
 assert.match(progress, /save\.lineup = sale\.lineup/);
 assert.match(main, /id="roster-sell-tab"/);
+assert.match(main, /id="bulk-sale-toolbar"/);
+assert.match(main, /data-sale-select=/);
+assert.match(main, /sellOwnedPlayers\(selected\.map/);
 assert.match(main, /data-sell-player=/);
 assert.match(main, /SELL_PRICE\[rarity\]/);
 assert.match(main, /await sellOwnedPlayer\(playerId\)/);
@@ -94,8 +126,16 @@ assert.ok(styles.includes('grid-column: 3;'),
   'Sale price and button must occupy the third grid column.');
 assert.ok(styles.includes('grid-template-columns: 40px minmax(0, 1fr) 78px;'),
   'Narrow phones must retain a dedicated sale button column.');
+assert.ok(styles.includes('grid-template-columns: 18px 40px minmax(0, 1fr) 78px;'),
+  'Narrow phone sale cards must reserve a checkbox column.');
+assert.ok(styles.includes('.bulk-sale-toolbar[hidden] { display: none !important; }'),
+  'Bulk sale controls must remain hidden outside the sale tab.');
 
 assert.match(worker, /case 'sell': data = this\.sellPlayer\(token, body\.playerId\)/);
+assert.match(worker, /case 'sell\/bulk': data = this\.sellPlayers\(token, body\.playerIds\)/);
+assert.match(worker, /private sellPlayers\(token: string \| null/);
+assert.match(worker, /calculatePlayerSales\(playerIdsRaw, save\)/);
+assert.match(worker, /'sell\/bulk'/);
 assert.match(worker, /private sellPlayer\(token: string \| null/);
 assert.match(worker, /calculatePlayerSale\(String\(playerIdRaw \?\? ''\), save\)/);
 assert.match(worker, /sale\.gold, JSON\.stringify\(sale\.owned\), JSON\.stringify\(sale\.lineup\)/);
@@ -120,5 +160,5 @@ assert.match(renderer, /function drawBuzzerBanner/);
 
 console.log(
   'Market and buzzer checks passed: four real sale calculations, protected starters, ' +
-  'lineup cleanup, safe gold bounds, account API validation, and buzzer state-machine wiring.'
+  'lineup cleanup, atomic multi-sale, safe gold bounds, account API validation, and buzzer state-machine wiring.'
 );
