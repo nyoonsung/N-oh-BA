@@ -3,6 +3,7 @@ import { PLAYERS, STARTER_PLAYERS, findPlayer, type PlayerProfile, type Position
 /** Shared by the browser (guest saves) and the server (account saves). */
 export const MATCH_REWARD = { win: 100, draw: 60, loss: 40 } as const;
 export const DRAW_COST = 100;
+export const DRAW_TEN_COST = DRAW_COST * 10;
 export const DUPLICATE_REFUND = 30;
 
 export type Rarity = 'starter' | 'common' | 'rare' | 'epic' | 'legend';
