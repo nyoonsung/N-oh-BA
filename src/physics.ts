@@ -449,13 +449,25 @@ export function stepBall(ball: Ball, actors: Actor[], dt: number): BallEvents {
 
 export function moveActor(actor: Actor, moveX: number, moveY: number, dt: number, turbo: boolean, onFire = false, movementMultiplier = 1): void {
   const stats = actor.profile.stats;
+  const appearance = actor.profile.appearance;
   const slowFactor = clamp(movementMultiplier, 0, 1);
   const carryPenalty = actor.hasBall ? 0.93 : 1;
+
+  // There is no separate measured weight field in the roster. Estimate relative body
+  // mass from the authored height and width proportions; this affects inertia, not ratings.
+  const height = clamp(appearance.heightScale, 0.88, 1.3);
+  const width = clamp(appearance.bodyWidth, 0.86, 1.4);
+  const bodyMass = clamp(height * width * width, 0.76, 1.48);
+  const agility = clamp(stats.speed / 10, 0.3, 1);
+  const stride = clamp(0.97 + (height - 1) * 0.16, 0.94, 1.04);
+  const massSpeed = clamp(1.04 - (bodyMass - 1) * 0.12, 0.91, 1.08);
+
   // Fatigue gradually reduces top speed instead of applying one abrupt low-stamina penalty.
   const staminaRatio = clamp(actor.stamina / 100, 0, 1);
   const fatigueScale = 0.84 + staminaRatio * 0.16;
   const usingTurbo = turbo && actor.stamina >= STAMINA_TURBO_MINIMUM;
-  const maxSpeed = (150 + stats.speed * 15) * (onFire ? 1.1 : 1) * (usingTurbo ? 1.36 : 1) * slowFactor * carryPenalty * fatigueScale;
+  const maxSpeed = (150 + stats.speed * 15) * stride * massSpeed
+    * (onFire ? 1.1 : 1) * (usingTurbo ? 1.36 : 1) * slowFactor * carryPenalty * fatigueScale;
   let dx = moveX;
   let dy = moveY;
   const magnitude = Math.hypot(dx, dy);
@@ -464,14 +476,14 @@ export function moveActor(actor: Actor, moveX: number, moveY: number, dt: number
   if (grounded && actor.stunned <= 0) {
     const targetVX = dx * maxSpeed;
     const targetVY = dy * maxSpeed * 0.92;
-    // Quicker to change direction than to build top speed; heavier players are less twitchy.
-    const accel = (1300 - (actor.profile.appearance.bodyWidth - 1) * 600) * dt;
-    const decel = 1900 * dt;
+    // Agile guards accelerate and cut sharply; tall/heavy builds need more time to redirect.
+    const accelRate = (1050 + agility * 280) / Math.pow(bodyMass, 0.72);
+    const brakeRate = (1450 + agility * 420) / Math.pow(bodyMass, 0.38);
     const stepX = targetVX - actor.vx;
     const stepY = targetVY - actor.vy;
     const len = Math.hypot(stepX, stepY);
     const reversing = actor.vx * targetVX + actor.vy * targetVY < 0 || magnitude < 0.05;
-    const limit = reversing ? decel : accel;
+    const limit = (reversing ? brakeRate : accelRate) * dt;
     if (len > limit) {
       actor.vx += stepX / len * limit;
       actor.vy += stepY / len * limit;
@@ -511,8 +523,9 @@ export function moveActor(actor: Actor, moveX: number, moveY: number, dt: number
   // player outside a shot/action animation can recover stamina.
   const canRecover = !actor.shot && actor.z <= 0
     && !['shoot', 'dunk', 'pass', 'block', 'jump'].includes(actor.action);
-  const drain = usingTurbo && moving ? -STAMINA_TURBO_DRAIN_PER_SECOND
-    : moving ? -STAMINA_NORMAL_MOVE_DRAIN_PER_SECOND
+  const massCost = clamp(1 + (bodyMass - 1) * 0.38, 0.82, 1.18);
+  const drain = usingTurbo && moving ? -STAMINA_TURBO_DRAIN_PER_SECOND * massCost
+    : moving ? -STAMINA_NORMAL_MOVE_DRAIN_PER_SECOND * massCost
     : canRecover ? STAMINA_IDLE_RECOVERY_PER_SECOND : 0;
   actor.stamina = clamp(actor.stamina + drain * dt, 0, 100);
 }
@@ -530,9 +543,11 @@ export function separateActors(actors: Actor[]): void {
       if (d >= min || d < 0.0001) continue;
       const overlap = (min - d) / 2;
       const ux = dx / d, uy = dy / d;
-      // Heavier / ball-carrying players move less.
-      // The ball handler bounces off a set defender; otherwise heavier bodies win.
-      let wa = a.profile.appearance.bodyWidth > b.profile.appearance.bodyWidth ? 0.4 : 0.6;
+      // Use the same height/width mass estimate as movement inertia for body contact.
+      const massA = clamp(a.profile.appearance.heightScale * a.profile.appearance.bodyWidth ** 2, 0.76, 1.48);
+      const massB = clamp(b.profile.appearance.heightScale * b.profile.appearance.bodyWidth ** 2, 0.76, 1.48);
+      // The heavier body gives less ground in a shoulder-to-shoulder collision.
+      let wa = massA > massB ? 0.4 : 0.6;
       if (a.hasBall) wa = 0.68;
       if (b.hasBall) wa = 0.32;
       const wb = 1 - wa;
