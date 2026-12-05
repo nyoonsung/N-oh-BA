@@ -135,7 +135,7 @@ let activeCourtTheme: CourtThemeId = DEFAULT_COURT_THEME;
 const courtLayers = new Map<CourtThemeId, HTMLCanvasElement>();
 const pvpCrowdLayers = new Map<CourtThemeId, HTMLCanvasElement>();
 
-const CROWD_SHIRTSconst CROWD_SHIRTS = ['#e8505b', '#f2c14e', '#57b8a8', '#5b8de0', '#e9e4d8', '#c97bb8', '#f08a4b', '#3c4b6b'];
+const CROWD_SHIRTS = ['#e8505b', '#f2c14e', '#57b8a8', '#5b8de0', '#e9e4d8', '#c97bb8', '#f08a4b', '#3c4b6b'];
 const CROWD_SKIN = ['#f1c5a0', '#dea672', '#c68a58', '#9a6137', '#6c4429'];
 const CROWD_COLS = 62;
 const spectators = Array.from({ length: 5 * CROWD_COLS }, (_, i) => {
