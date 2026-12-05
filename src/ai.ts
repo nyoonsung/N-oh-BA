@@ -33,14 +33,20 @@ export function goalXForTeam(team: 0 | 1, quarter: number): number {
   return goalFor(team, quarter);
 }
 
-function towards(actor: Actor, x: number, y: number, deadZone = 10): { moveX: number; moveY: number; dist: number } {
+function setIntentToward(actor: Actor, intent: AIIntent, x: number, y: number, deadZone = 10): number {
   const dx = x - actor.x;
   const dy = y - actor.y;
   const dist = Math.hypot(dx, dy);
-  if (dist < deadZone) return { moveX: 0, moveY: 0, dist };
+  if (dist < deadZone) {
+    intent.moveX = 0;
+    intent.moveY = 0;
+    return dist;
+  }
   // Ease off when arriving so players settle instead of jittering on the spot.
   const strength = clamp(dist / 60, 0.35, 1);
-  return { moveX: dx / dist * strength, moveY: dy / dist * strength, dist };
+  intent.moveX = dx / dist * strength;
+  intent.moveY = dy / dist * strength;
+  return dist;
 }
 
 /** Rough shot probability used by AI decisions (mirrors the engine's formula). */
@@ -127,32 +133,31 @@ function spacingSpot(actor: Actor, goalX: number, carrier: Actor | null, time: n
   return { x: clamp(spot.x, 40, WORLD_WIDTH - 40), y: clamp(spot.y, 50, WORLD_HEIGHT - 50) };
 }
 
-export function getAIIntent(actor: Actor, ctx: AIContext, time: number): AIIntent {
+export function getAIIntent(actor: Actor, ctx: AIContext, time: number, output?: AIIntent): AIIntent {
   const { actors, ball } = ctx;
   const teammates = ctx.teammates ?? actors.filter((candidate) => candidate.team === actor.team);
   const opponents = ctx.opponents ?? actors.filter((candidate) => candidate.team !== actor.team);
   const goalX = goalFor(actor.team, ctx.quarter);
   const ownGoalX = goalFor(1 - actor.team, ctx.quarter);
-  const intent: AIIntent = { moveX: 0, moveY: 0, turbo: false, action: 'none' };
-  const set = (x: number, y: number, dead = 10): number => {
-    const m = towards(actor, x, y, dead);
-    intent.moveX = m.moveX; intent.moveY = m.moveY;
-    return m.dist;
-  };
+  const intent = output ?? { moveX: 0, moveY: 0, turbo: false, action: 'none' as const };
+  intent.moveX = 0;
+  intent.moveY = 0;
+  intent.turbo = false;
+  intent.action = 'none';
 
   if (actor.shot) return intent;
 
   // ---------------- live ball in the air ----------------
   if (ball.mode === 'loose' || ball.mode === 'pass' || ball.mode === 'shot') {
     if (ball.mode === 'pass' && ball.targetId === actor.id) {
-      set(ball.targetX ?? ball.x, ball.targetY ?? ball.y, 4);
+      setIntentToward(actor, intent, ball.targetX ?? ball.x, ball.targetY ?? ball.y, 4);
       return intent;
     }
     if (ball.mode === 'pass') {
       // Jump the passing lane if it's close.
       const d = distance2D(actor.x, actor.y, ball.x, ball.y);
       if (actor.team !== ball.lastTouchTeam && d < 70 + ctx.skill * 65) {
-        set(ball.x + ball.vx * 0.12, ball.y + ball.vy * 0.12, 2);
+        setIntentToward(actor, intent, ball.x + ball.vx * 0.12, ball.y + ball.vy * 0.12, 2);
         intent.turbo = true;
         return intent;
       }
@@ -175,12 +180,12 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number): AIInten
       }
       const big = actor.profile.position === 'C' || actor.profile.position === 'PF';
       if (rank <= 2 || big) {
-        const d = set(px, py, 3);
+        const d = setIntentToward(actor, intent, px, py, 3);
         intent.turbo = d > 60 && gameRandom() < 0.25 + ctx.skill * 0.6;
         if (ball.mode === 'loose' && d < 40 && ball.z > 30 && ball.z < 120 && ball.vz < 80) intent.action = 'rebound';
       } else {
         // Get back on defense / spacing.
-        set(ownGoalX + (goalX > ownGoalX ? 1 : -1) * 260, 300 + (actor.index - 1) * 110, 20);
+        setIntentToward(actor, intent, ownGoalX + (goalX > ownGoalX ? 1 : -1) * 260, 300 + (actor.index - 1) * 110, 20);
       }
       return intent;
     }
@@ -194,12 +199,12 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number): AIInten
     const dir = attackX > WORLD_WIDTH / 2 ? -1 : 1;
     if (ball.mode === 'inbound' && ctx.inbound && ctx.inbound.receiverId === actor.id) {
       // Come back to the inbounder for a short, safe pass.
-      const d = set(ctx.inbound.x, ctx.inbound.y, 6);
+      const d = setIntentToward(actor, intent, ctx.inbound.x, ctx.inbound.y, 6);
       intent.turbo = d > 40 && gameRandom() < 0.25 + ctx.skill * 0.55;
       return intent;
     }
-    if (actor.team === offenseTeam) set(attackX + dir * (320 + actor.index * 40), 160 + actor.index * 140, 20);
-    else set(attackX + dir * (180 + actor.index * 30), 180 + actor.index * 120, 20);
+    if (actor.team === offenseTeam) setIntentToward(actor, intent, attackX + dir * (320 + actor.index * 40), 160 + actor.index * 140, 20);
+    else setIntentToward(actor, intent, attackX + dir * (180 + actor.index * 30), 180 + actor.index * 120, 20);
     return intent;
   }
 
@@ -246,7 +251,7 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number): AIInten
         if (target && passIsSafe(actor, target, opponents) && gameRandom() < 0.2 + ctx.skill * 0.25) { intent.action = 'pass'; return intent; }
       }
     }
-    const d = set(tx, clamp(ty, 80, WORLD_HEIGHT - 80), 4);
+    const d = setIntentToward(actor, intent, tx, clamp(ty, 80, WORLD_HEIGHT - 80), 4);
     intent.turbo = d > 140 && actor.stamina > 30 && !blocker && gameRandom() < 0.25 + ctx.skill * 0.6;
     return intent;
   }
@@ -260,7 +265,7 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number): AIInten
       actor.aiTargetX = spot.x; actor.aiTargetY = spot.y;
       actor.aiTimer = 0.5 + gameRandom() * 0.4;
     }
-    const d = set(actor.aiTargetX, actor.aiTargetY, 14);
+    const d = setIntentToward(actor, intent, actor.aiTargetX, actor.aiTargetY, 14);
     intent.turbo = d > 200 && gameRandom() < 0.25 + ctx.skill * 0.55;
     return intent;
   }
@@ -289,7 +294,7 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number): AIInten
     tx += (carrier.x - tx) * helpStrength;
     ty += (carrier.y - ty) * helpStrength;
   }
-  const d = set(tx, ty, 6);
+  const d = setIntentToward(actor, intent, tx, ty, 6);
   const needsTurbo = d > 150 || (guardingBall && d > 40 && actor.stamina > 25);
   intent.turbo = needsTurbo && gameRandom() < 0.2 + ctx.skill * 0.65;
   if (carrier && carrier.shot && carrier.team !== actor.team) {
