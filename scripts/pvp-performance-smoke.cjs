@@ -11,7 +11,7 @@ const ai = fs.readFileSync('src/ai.ts', 'utf8');
 const physics = fs.readFileSync('src/physics.ts', 'utf8');
 const random = fs.readFileSync('src/random.ts', 'utf8');
 
-assert.match(main, /PVP_INPUT_BATCH_SIZE = 2/, 'PVP input should be sent in two-frame batches');
+assert.match(main, /PVP_INPUT_BATCH_SIZE = 1/, 'PVP inputs should be sent immediately in single-frame packets');
 assert.match(main, /protocol: 2/, 'new clients should negotiate batched frames');
 assert.match(main, /type: 'input-batch', frames/, 'client should send batched inputs');
 assert.match(main, /message\.type === 'frames'/, 'client should accept batched authoritative frames');
@@ -20,8 +20,13 @@ assert.match(main, /GAME_RENDER_INTERVAL = 1000 \/ 60/, 'all other game modes sh
 assert.match(main, /timestamp - lastGameRenderTimestamp < GAME_RENDER_INTERVAL/, 'non-PVP render work should be skipped between display frames');
 assert.ok(main.indexOf('while (accumulator >= FIXED_DT)') < main.indexOf('timestamp - lastGameRenderTimestamp < GAME_RENDER_INTERVAL'), 'fixed-step simulation should continue before the render cap check');
 assert.match(main, /pvpOutgoingBatch = \[\]/, 'outgoing input buffer should reset between matches');
-assert.match(main, /PVP_SOCKET_BUFFER_LIMIT = 24 \* 1024/, 'PVP sends should apply WebSocket backpressure');
+assert.match(main, /PVP_SOCKET_BUFFER_LIMIT = 8 \* 1024/, 'PVP sends should apply a tighter WebSocket backpressure limit');
 assert.match(main, /socket\.bufferedAmount > PVP_SOCKET_BUFFER_LIMIT/, 'PVP should avoid growing the browser send queue');
+assert.match(main, /PVP_MIN_BUFFERED_FRAMES = 2/, 'PVP should preserve a small paired-frame jitter buffer');
+assert.match(main, /PVP_MAX_BUFFERED_FRAMES = 7/, 'PVP jitter buffering should remain strictly bounded');
+assert.match(main, /hasPvpBufferedFrames\(pvpTargetBufferFrames \+ 1\)/, 'PVP simulation should keep the adaptive input buffer ahead');
+assert.match(main, /sentAt: performance\.now\(\)/, 'PVP inputs should carry a local monotonic send timestamp');
+assert.match(main, /observePvpRoundTrip\(/, 'PVP should adapt its buffer from measured round-trip delay variation');
 assert.match(main, /PVP_FRAME_QUEUE_CAPACITY = 600/, 'incoming PVP frames should use a bounded queue');
 assert.match(main, /pvpFrameQueue: Array<PvpFramePair \| undefined>/, 'incoming PVP frames should use a ring buffer');
 assert.match(main, /pvpFrameQueue\[queueIndex\]/, 'PVP simulation should consume frames by ring-buffer index');
@@ -58,6 +63,7 @@ assert.match(worker, /message\.type === 'input-batch'/, 'room should accept batc
 assert.match(worker, /rawFrames\.length > 4/, 'room should cap batch size');
 assert.match(worker, /inputBatch: message\.protocol === 2/, 'room should negotiate protocol versions');
 assert.match(worker, /type: 'frames', frames: readyFrames/, 'room should broadcast batched frames to upgraded clients');
+assert.match(worker, /homeSentAt: ready\.home\.sentAt/, 'server relay should echo each sender timestamp for RTT measurement');
 assert.match(worker, /type: 'frame', \.\.\.ready/, 'room should preserve legacy frame delivery');
 assert.match(worker, /typeof turbo !== 'boolean'/, 'server input validation should avoid allocating per-frame flag arrays');
 assert.match(worker, /typeof switchPressed !== 'boolean'/, 'server should validate every control flag directly');
@@ -80,4 +86,4 @@ assert.doesNotMatch(ai, /opponents\.slice\(\)\.sort/, 'AI defensive matching sho
 assert.match(renderer, /playerOverlayLabelCache/, 'player name measurements should be cached for rendering');
 assert.match(renderer, /label\.width/, 'rendering should reuse cached player label width');
 
-console.log('PVP performance regression checks passed: two-frame input batching, compatible frame relay, 60 FPS render cap, cached crowd, and reduced PVP particles.');
+console.log('PVP performance regression checks passed: single-frame input relay, adaptive jitter buffering, RTT sampling, compatible paired frames, 60 FPS render cap, cached crowd, and reduced PVP particles.');
