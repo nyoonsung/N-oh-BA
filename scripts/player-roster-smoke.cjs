@@ -126,7 +126,7 @@ assert.equal(playerByName('G. Payton').appearance.hairStyle, 'buzz');
 assert.equal(playerByName('J. Murray').appearance.hairStyle, 'afro');
 
 const revalidatedPhotos = require(playersPath).PHOTO_REVALIDATED_OFFICIAL_SOURCES;
-assert.equal(revalidatedPhotos.length, 119, 'The current visual recheck batch must contain one hundred nineteen individually opened official headshots.');
+assert.equal(revalidatedPhotos.length, 128, 'The current visual recheck batch must contain one hundred twenty-eight individually opened official headshots.');
 assert.equal(new Set(revalidatedPhotos.map(([name]) => name)).size, revalidatedPhotos.length, 'The rechecked headshot list must not contain duplicate player records.');
 for (const [name, sourceUrl] of revalidatedPhotos) {
   assert.ok(PLAYERS.some((player) => player.name === name), 'Rechecked official photo must map to a roster player: ' + name);
@@ -206,6 +206,14 @@ assert.equal(PLAYERS.find((player) => player.name === 'C. Butler').appearance.ha
 assert.equal(PLAYERS.find((player) => player.name === 'B. Miller').appearance.hairStyle, 'afro');
 assert.equal(PLAYERS.find((player) => player.name === 'D. Finney-Smith').appearance.hairStyle, 'braids');
 assert.equal(PLAYERS.find((player) => player.name === 'H. Barnes').appearance.beardStyle, 'goatee');
+assert.equal(PLAYERS.find((player) => player.name === 'D. Brooks').appearance.hairStyle, 'braids');
+assert.equal(PLAYERS.find((player) => player.name === 'J. McDaniels').appearance.hairStyle, 'braids');
+assert.equal(PLAYERS.find((player) => player.name === 'K. Murray SF').appearance.beardStyle, 'goatee');
+assert.equal(PLAYERS.find((player) => player.name === 'A. Dantley').appearance.beardStyle, 'none');
+assert.equal(PLAYERS.find((player) => player.name === 'S. Jackson SF').appearance.accessories.headband, true);
+assert.equal(PLAYERS.find((player) => player.name === 'C. Maggette').appearance.hairStyle, 'bald');
+assert.equal(PLAYERS.find((player) => player.name === 'M. Barnes SF').appearance.hairStyle, 'short');
+
 
 
 
