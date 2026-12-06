@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, calculatePlayerSale, calculatePlayerSales, rollDraw, type MatchOutcome } from '../src/economy';
-import { getTeam, normalizeLeagueCareer, type LeagueCareer } from '../src/league';
+import { getTeam, normalizeLeagueCareer, settleSeasonAwardRewards, type LeagueCareer } from '../src/league';
 import { findPlayer } from '../src/players';
 import { getActiveTeamSynergy } from '../src/synergy';
 
@@ -822,10 +822,16 @@ export class Directory extends DurableObject<Env> {
 
   private async setLeague(token: string | null, leagueRaw: unknown, wonRaw?: unknown): Promise<Record<string, unknown>> {
     const userId = this.auth(token);
-    const league = normalizeLeagueCareer(leagueRaw);
+    const currentSave = this.saveOf(userId);
+    const settlement = settleSeasonAwardRewards(currentSave.league, leagueRaw);
+    const nextGold = currentSave.gold + settlement.rewardGold;
+    if (!Number.isSafeInteger(nextGold)) throw new HttpError(400, '시즌 보상 지급 후 보유 골드가 안전한 숫자 범위를 넘습니다.');
     const won = wonRaw === true ? 1 : 0;
-    this.sql.exec('UPDATE saves SET league = ?, league_wins = league_wins + ? WHERE user_id = ?', JSON.stringify(league), won, userId);
-    return { save: this.saveOf(userId) };
+    this.sql.exec(
+      'UPDATE saves SET gold = ?, league = ?, league_wins = league_wins + ? WHERE user_id = ?',
+      nextGold, JSON.stringify(settlement.career), won, userId
+    );
+    return { save: this.saveOf(userId), seasonAwardReward: settlement.rewardGold };
   }
 
   private async draw(token: string | null, countRaw?: unknown): Promise<Record<string, unknown>> {
