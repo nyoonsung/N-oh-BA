@@ -6,7 +6,7 @@ const [playersPath, economyPath, localizationPath] = process.argv.slice(2);
 if (!playersPath || !economyPath || !localizationPath) throw new Error('Compiled players.js, economy.js and localization.js paths are required.');
 
 const { PLAYERS, PLAYERS_BY_POSITION, ALL_PLAYERS, STARTER_PLAYERS } = require(playersPath);
-const { poolSize, rarityOf, rarityScore, playerOverallRating, RARITY_ODDS, sortPlayersByRarity } = require(economyPath);
+const { poolSize, rarityOf, rarityScore, playerOverallRating, RARITY_ODDS, sortPlayersByRarity, ROOKIE_PLAYER_NAMES, rarityCounts, rollDraw, SELL_PRICE } = require(economyPath);
 const { localizePlayerName } = require(localizationPath);
 const positions = ['PG', 'SG', 'SF', 'PF', 'C'];
 
@@ -139,13 +139,14 @@ const sortSample = [
   STARTER_PLAYERS[0],
   PLAYERS.find((player) => rarityOf(player) === 'rare'),
   curry,
-  PLAYERS.find((player) => rarityOf(player) === 'epic')
+  PLAYERS.find((player) => rarityOf(player) === 'epic'),
+  PLAYERS.find((player) => rarityOf(player) === 'rookie')
 ];
 assert.ok(sortSample.every(Boolean), 'Every rarity tier should have a player available for the sort test.');
 assert.deepEqual(
   sortPlayersByRarity(sortSample).map((player) => rarityOf(player)),
-  ['legend', 'epic', 'rare', 'common', 'starter'],
-  'Collection sorting must place the highest rarity first while keeping starters at the bottom.'
+  ['legend', 'rookie', 'epic', 'rare', 'common', 'starter'],
+  'Collection sorting must place the rarest draw tiers first while keeping starters at the bottom.'
 );
 
 const revalidatedPhotos = require(playersPath).PHOTO_REVALIDATED_OFFICIAL_SOURCES;
@@ -593,10 +594,27 @@ for (const [position, names] of Object.entries(featured)) {
   }
 }
 
+assert.deepEqual(RARITY_ODDS, [
+  ['common', 0.45],
+  ['rare', 0.30],
+  ['epic', 0.125],
+  ['legend', 0.05],
+  ['rookie', 0.075]
+], 'Draw odds must match the requested percentages exactly.');
 assert.equal(RARITY_ODDS.reduce((sum, [, odds]) => sum + odds, 0), 1, 'Draw odds must still add up to 100%.');
-const tierSizes = ['common', 'rare', 'epic', 'legend'].map((tier) => poolSize(tier));
+const tierSizes = ['common', 'rare', 'epic', 'legend', 'rookie'].map((tier) => poolSize(tier));
 assert.ok(tierSizes.every((size) => size > 0), 'Every draw rarity must have players.');
 assert.equal(tierSizes.reduce((sum, size) => sum + size, 0), 500, 'Rarity pools must include every draw player exactly once.');
+assert.equal(ROOKIE_PLAYER_NAMES.length, 10, 'The under-four-season rookie group must contain the ten verified roster players.');
+assert.equal(poolSize('rookie'), 10, 'Every verified rookie must appear in the dedicated Rookie draw pool.');
+for (const name of ROOKIE_PLAYER_NAMES) {
+  const player = PLAYERS.find((entry) => entry.name === name);
+  assert.ok(player, 'Missing Rookie roster player: ' + name);
+  assert.equal(rarityOf(player), 'rookie', name + ' must be classified as Rookie.');
+}
+assert.equal(SELL_PRICE.rookie, SELL_PRICE.common, 'Rookie sale value stays aligned with Common until separately configured.');
+assert.equal(rollDraw(() => 0.96).rarity, 'rookie', 'The final 7.5% draw interval must return a Rookie.');
+assert.equal(rollDraw(() => 0.90).rarity, 'legend', 'The 5% Legendary draw interval must remain in the correct position.');
 
 const tierFor = (name) => {
   const player = PLAYERS.find((entry) => entry.name === name);
@@ -613,11 +631,6 @@ assert.equal(tierFor('A. Ginobili'), 'epic', 'Manu Ginobili must remain a high-t
 assert.equal(tierFor('M. Ginobili'), 'epic', 'Duplicate Manu Ginobili roster entry must share the same rarity.');
 assert.equal(playerOverallRating(PLAYERS.find((player) => player.name === 'A. Ginobili')), playerOverallRating(PLAYERS.find((player) => player.name === 'M. Ginobili')), 'Duplicate Manu Ginobili entries must use matched game attributes.');
 
-console.log('Current rarity pool sizes:', {
-  common: poolSize('common'),
-  rare: poolSize('rare'),
-  epic: poolSize('epic'),
-  legend: poolSize('legend')
-});
+console.log('Current rarity pool sizes:', rarityCounts());
 
-console.log('Player roster and rarity tests passed: 500 players, 100 per position, stat-led hybrid rarity, reviewed star players, unique names, stable IDs, and valid profiles.');
+console.log('Player roster and rarity tests passed: 500 players, Rookie eligibility, five draw tiers and exact probability splits, reviewed star players, unique names, stable IDs, and valid profiles.');

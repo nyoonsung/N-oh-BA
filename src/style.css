@@ -1010,6 +1010,8 @@ html.immersive body {
   font-style: normal;
 }
 .player-card[data-rarity="starter"] .rarity-badge { color: #a9e3c6; border-color: #3f7d63; }
+.player-card[data-rarity="rookie"] .rarity-badge { color: #8df0e3; border-color: #329f91; background: rgba(45, 181, 166, .2); }
+.player-roster-panel .player-card[data-rarity="rookie"]:not(.selected) { border-color: #286f69; }
 .player-card[data-rarity="common"] .rarity-badge { color: #d7e0ea; border-color: #718096; background: rgba(113,128,150,.16); }
 .player-card[data-rarity="rare"] .rarity-badge { color: #9fd2ff; border-color: #3f78b4; background: rgba(48, 98, 160, .25); }
 .player-card[data-rarity="epic"] .rarity-badge { color: #dfc1ff; border-color: #9867d8; background: rgba(125, 74, 180, .25); }
@@ -1079,6 +1081,7 @@ html.immersive body {
   cursor: default;
   perspective: 800px;
 }
+.draw-reveal[data-rarity="rookie"] { --tier: #55dcca; --tier-glow: rgba(85, 220, 202, .54); }
 .draw-reveal[data-rarity="rare"] { --tier: #5aa8ff; --tier-glow: rgba(90, 168, 255, .45); }
 .draw-reveal[data-rarity="epic"] { --tier: #b779ff; --tier-glow: rgba(183, 121, 255, .62); }
 .draw-reveal[data-rarity="legend"] { --tier: #ffcf4a; --tier-glow: rgba(255, 207, 74, .6); }
@@ -1698,6 +1701,7 @@ html.immersive body {
   transform: none;
   filter: brightness(1.06);
 }
+.sale-player-card[data-rarity="rookie"] { border-left-color: #55dcca; }
 .sale-player-card[data-rarity="common"] { border-left-color: #98a6b8; }
 .sale-player-card[data-rarity="rare"] { border-left-color: #5aa8ff; }
 .sale-player-card[data-rarity="epic"] { border-left-color: #b779ff; }
@@ -2359,6 +2363,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   font-size: 8px;
   line-height: 14px;
 }
+.player-card[data-rarity="rookie"] .rarity-badge { background: rgba(45, 181, 166, .17); }
 .player-card[data-rarity="common"] .rarity-badge { background: rgba(113,128,150,.14); }
 .player-card[data-rarity="rare"] .rarity-badge { background: rgba(48, 98, 160, .18); }
 .player-card[data-rarity="epic"] .rarity-badge { background: rgba(125, 74, 180, .19); }
@@ -3083,6 +3088,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   box-shadow: 0 8px 18px rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.045);
   animation: batch-card-reveal .46s cubic-bezier(.2,.8,.2,1) both;
 }
+.draw-batch-player[data-rarity="rookie"] { --batch-tier: #55dcca; }
 .draw-batch-player[data-rarity="rare"] { --batch-tier: #5aa8ff; }
 .draw-batch-player[data-rarity="epic"] { --batch-tier: #bd81ff; }
 .draw-batch-player[data-rarity="legend"] { --batch-tier: #ffcf4a; }

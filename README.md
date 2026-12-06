@@ -67,7 +67,7 @@ All art is generated in code — no image files. Every player is built from roun
 
 - A new save starts with five protected starter players: 노윤성 (SF), 김대현 (SG), 권기석 (C), 한유민 (PG) and 김태완 (PG). The initial lineup uses the first three; the other two can be selected from the roster.
 - Every finished match pays gold: win 100, draw 60, loss 40 (demo mode pays nothing).
-- One draw costs 100G. Ten draws cost 1,000G and return all ten results together. Tier odds are common 50%, rare 30%, epic 15% and legend 5%; within each tier, every eligible player is equally likely. Rarity is determined from position-weighted ratings with small career-recognition adjustments.
+- One draw costs 100G. Ten draws cost 1,000G and return all ten results together. Tier odds are common 45%, rare 30%, epic 12.5%, legend 5% and rookie 7.5%; within each tier, every eligible player is equally likely. Rookie includes players whose NBA debut was in 2023-24 or later (fewer than four NBA seasons as of 2026-27); other tiers use position-weighted ratings with small career-recognition adjustments.
 - Drawing a player you already own refunds 30G per duplicate, including duplicates within the same ten-draw batch.
 - Guest progress is saved in that browser's localStorage. When signed in on the Cloudflare Workers version, gold, owned players, draw count, lineup and league career are saved to the account.
 - The CPU away team is selected from the 400-player collectible roster.

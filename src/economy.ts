@@ -6,16 +6,17 @@ export const DRAW_COST = 100;
 export const DRAW_TEN_COST = DRAW_COST * 10;
 export const DUPLICATE_REFUND = 30;
 
-export type Rarity = 'starter' | 'common' | 'rare' | 'epic' | 'legend';
+export type Rarity = 'starter' | 'rookie' | 'common' | 'rare' | 'epic' | 'legend';
 export type DrawRarity = Exclude<Rarity, 'starter'>;
 export type MatchOutcome = 'win' | 'draw' | 'loss';
 
 export const RARITY_LABEL: Record<Rarity, string> = {
-  starter: '기본', common: '일반', rare: '레어', epic: '에픽', legend: '전설'
+  starter: '기본', rookie: '루키', common: '일반', rare: '레어', epic: '에픽', legend: '전설'
 };
 
 /** Gold paid when a non-starter player is sold from the collection. */
 export const SELL_PRICE: Record<DrawRarity, number> = {
+  rookie: 40,
   common: 40,
   rare: 75,
   epic: 140,
@@ -144,14 +145,42 @@ export function calculatePlayerSales(playerIdsRaw: unknown, state: PlayerSaleSta
 
 /** Tier odds are applied first; the player is then selected evenly inside that tier. */
 export const RARITY_ODDS: Array<[DrawRarity, number]> = [
-  ['common', 0.50],
+  ['common', 0.45],
   ['rare', 0.30],
-  ['epic', 0.15],
-  ['legend', 0.05]
+  ['epic', 0.125],
+  ['legend', 0.05],
+  ['rookie', 0.075]
 ];
 
 export const STARTER_IDS = STARTER_PLAYERS.map((player) => player.id);
 const starterSet = new Set(STARTER_IDS);
+
+/**
+ * Players whose NBA debut was in the 2023-24 season or later.
+ * As of the 2026-27 season, these players have fewer than four NBA seasons of service.
+ * Yuki Kawamura's NBA debut was Oct. 25, 2024; the other listed players debuted in 2023-24 or later.
+ */
+export const ROOKIE_PLAYER_NAMES = [
+  'S. Henderson',
+  'A. Thompson',
+  'B. Miller',
+  'V. Wembanyama',
+  'C. Holmgren',
+  'Y. Kawamura',
+  'R. Sheppard',
+  'S. Castle',
+  'B. James',
+  'C. Flagg'
+] as const;
+
+const rookieNameSet = new Set<string>(ROOKIE_PLAYER_NAMES);
+const ROOKIE_PLAYER_IDS = new Set(
+  PLAYERS.filter((player) => rookieNameSet.has(player.name)).map((player) => player.id)
+);
+if (ROOKIE_PLAYER_IDS.size !== ROOKIE_PLAYER_NAMES.length) {
+  const missing = ROOKIE_PLAYER_NAMES.filter((name) => !PLAYERS.some((player) => player.name === name));
+  throw new Error('루키 판정표에 로스터 선수가 누락되었습니다: ' + missing.join(', '));
+}
 
 /**
  * Hybrid rarity rating:
@@ -226,6 +255,7 @@ export function rarityScore(player: PlayerProfile): number {
 
 export function rarityOf(player: PlayerProfile): Rarity {
   if (starterSet.has(player.id)) return 'starter';
+  if (ROOKIE_PLAYER_IDS.has(player.id)) return 'rookie';
   const score = rarityScore(player);
   if (score >= 8.65) return 'legend';
   if (score >= 8.05) return 'epic';
@@ -233,13 +263,14 @@ export function rarityOf(player: PlayerProfile): Rarity {
   return 'common';
 }
 
-/** Returns a stable rarity-first view: Legend, Epic, Rare, Common, then starters. */
+/** Rarest draw chance first; ties within a tier keep acquisition order. */
 const RARITY_SORT_PRIORITY: Record<Rarity, number> = {
   legend: 0,
-  epic: 1,
-  rare: 2,
-  common: 3,
-  starter: 4
+  rookie: 1,
+  epic: 2,
+  rare: 3,
+  common: 4,
+  starter: 5
 };
 
 export function sortPlayersByRarity(players: readonly PlayerProfile[]): PlayerProfile[] {
@@ -256,10 +287,12 @@ const POOL: Record<DrawRarity, PlayerProfile[]> = {
   common: PLAYERS.filter((player) => rarityOf(player) === 'common'),
   rare: PLAYERS.filter((player) => rarityOf(player) === 'rare'),
   epic: PLAYERS.filter((player) => rarityOf(player) === 'epic'),
-  legend: PLAYERS.filter((player) => rarityOf(player) === 'legend')
+  legend: PLAYERS.filter((player) => rarityOf(player) === 'legend'),
+  rookie: PLAYERS.filter((player) => rarityOf(player) === 'rookie')
 };
-if (Object.values(POOL).some((pool) => pool.length === 0)) {
-  throw new Error('모든 뽑기 등급에는 최소 한 명의 선수가 있어야 합니다.');
+if (Object.values(POOL).some((pool) => pool.length === 0) ||
+    Object.values(POOL).reduce((total, pool) => total + pool.length, 0) !== PLAYERS.length) {
+  throw new Error('모든 선수는 정확히 하나의 뽑기 등급에 속해야 하며, 모든 등급에는 최소 한 명이 있어야 합니다.');
 }
 
 export function poolSize(rarity: DrawRarity): number {
@@ -271,7 +304,8 @@ export function rarityCounts(): Record<DrawRarity, number> {
     common: POOL.common.length,
     rare: POOL.rare.length,
     epic: POOL.epic.length,
-    legend: POOL.legend.length
+    legend: POOL.legend.length,
+    rookie: POOL.rookie.length
   };
 }
 
