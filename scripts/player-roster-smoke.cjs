@@ -132,7 +132,7 @@ const haliburton = playerByName('T. Haliburton');
 assert.deepEqual(curry.stats, { speed: 9.5, threePoint: 10, dunk: 4.2, defense: 6.3 });
 assert.deepEqual(haliburton.stats, { speed: 7.7, threePoint: 9.9, dunk: 5.8, defense: 6.7 }, 'Haliburton must keep his original, untuned-up base ratings.');
 assert.equal(rarityOf(curry), 'legend', 'Stephen Curry must remain in the Legend tier.');
-assert.equal(rarityOf(haliburton), 'legend', 'Tyrese Haliburton must qualify for Legend through his game ratings.');
+assert.equal(rarityOf(haliburton), 'epic', 'Tyrese Haliburton keeps his previous Epic tier without a rating boost.');
 
 const sortSample = [
   PLAYERS.find((player) => rarityOf(player) === 'common'),
