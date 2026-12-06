@@ -761,7 +761,7 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
 
   'D. Booker': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#201a19', hairAccentColor: '#60463a', facialHairColor: '#251c1b', headShape: 'square' },
   'J. Green SG': { hairStyle: 'braids', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
-  'D. Mitchell': { hairStyle: 'afro', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#564338', facialHairColor: '#20191a', headShape: 'round', armTattoos: true },
+  'D. Mitchell': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#564338', facialHairColor: '#20191a', headShape: 'round', armTattoos: true },
   'B. Beal': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#20191b', headShape: 'round', headband: true, headbandColor: '#f5f0e5' },
   'A. Edwards': { hairStyle: 'short', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#59453b', facialHairColor: '#20191b', headShape: 'square', armTattoos: true },
   'Z. LaVine': { hairStyle: 'fade', beardStyle: 'full_beard', hairColor: '#211a18', hairAccentColor: '#6a4935', facialHairColor: '#49352d', headShape: 'long' },

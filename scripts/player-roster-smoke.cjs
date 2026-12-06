@@ -122,7 +122,7 @@ assert.equal(playerByName('M. Johnson').appearance.beardStyle, 'mustache');
 assert.equal(playerByName('J. Holiday').appearance.hairStyle, 'braids');
 assert.equal(playerByName('J. Holiday').appearance.accessories.headband, true);
 assert.equal(playerByName('J. Morant').appearance.accessories.headband, false);
-assert.equal(playerByName('D. Mitchell').appearance.hairStyle, 'afro');
+assert.equal(playerByName('D. Mitchell').appearance.hairStyle, 'short');
 assert.equal(playerByName('R. Westbrook').appearance.beardStyle, 'none');
 assert.equal(playerByName('G. Payton').appearance.hairStyle, 'buzz');
 assert.equal(playerByName('J. Murray').appearance.hairStyle, 'afro');
