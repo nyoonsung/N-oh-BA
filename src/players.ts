@@ -802,14 +802,14 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'J. Havlicek': { hairStyle: 'short', beardStyle: 'none', hairColor: '#251d19', hairAccentColor: '#80604a', facialHairColor: '#86654c', headShape: 'long' },
   'K. Korver': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#c9a575', hairAccentColor: '#efcf9b', facialHairColor: '#987c5c', headShape: 'long' },
 
-  'G. Antetokounmpo': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#524137', facialHairColor: '#211a1b', headShape: 'long', browStyle: 'heavy', armTattoos: true },
+  'G. Antetokounmpo': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#524137', facialHairColor: '#211a1b', headShape: 'long', browStyle: 'heavy', armTattoos: true },
   'A. Davis': { hairStyle: 'fade', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#554139', facialHairColor: '#20191a', headShape: 'square', browStyle: 'unibrow', headband: true, headbandColor: '#f5f0e5', armTattoos: true },
   'Z. Williamson': { hairStyle: 'fade', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#5b4638', facialHairColor: '#20191b', headShape: 'round', armTattoos: true },
-  'P. Siakam': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#17151a', hairAccentColor: '#514036', facialHairColor: '#20191b', headShape: 'long', headband: true, headbandColor: '#f5f0e5' },
+  'P. Siakam': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#514036', facialHairColor: '#20191b', headShape: 'long', headband: true, headbandColor: '#f5f0e5' },
   'J. Randle': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#594439', facialHairColor: '#201a1b', headShape: 'square', armTattoos: true },
   'D. Sabonis': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#6c4e38', hairAccentColor: '#a27a54', facialHairColor: '#5b4031', headShape: 'round' },
   'L. Markkanen': { hairStyle: 'middle_part', beardStyle: 'none', hairColor: '#b28a5d', hairAccentColor: '#e1c08a', facialHairColor: '#8d704f', headShape: 'long' },
-  'K. Porzingis': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#c4a16f', hairAccentColor: '#ead1a0', facialHairColor: '#9e805e', headShape: 'long' },
+  'K. Porzingis': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#49352d', hairAccentColor: '#98704d', facialHairColor: '#59402f', headShape: 'long' },
   'J. Jackson Jr.': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#574238', facialHairColor: '#20191a', headShape: 'long' },
   'A. Gordon': { hairStyle: 'dreads', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#594437', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
   'T. Duncan': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#17151a', hairAccentColor: '#554136', facialHairColor: '#211a1b', headShape: 'long' },
@@ -1276,6 +1276,17 @@ export const PHOTO_REVALIDATED_OFFICIAL_SOURCES: Array<[string, string]> = [
   ['D. Miles', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2032.png'],
   ['C. Flagg', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1642843.png'],
   ['V. Radmanovic', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2209.png']
+,
+  ['G. Antetokounmpo', 'https://cdn.nba.com/headshots/nba/latest/1040x760/203507.png'],
+  ['Z. Williamson', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1629627.png'],
+  ['P. Siakam', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1627783.png'],
+  ['J. Randle', 'https://cdn.nba.com/headshots/nba/latest/1040x760/203944.png'],
+  ['D. Sabonis', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1627734.png'],
+  ['L. Markkanen', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1628374.png'],
+  ['K. Porzingis', 'https://cdn.nba.com/headshots/nba/latest/1040x760/204001.png'],
+  ['J. Jackson Jr.', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1628991.png'],
+  ['A. Gordon', 'https://cdn.nba.com/headshots/nba/latest/1040x760/203932.png'],
+  ['T. Duncan', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1495.png']
 ];
 
 const POSITION_STAT_INDEX: Record<Position, number> = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 };
