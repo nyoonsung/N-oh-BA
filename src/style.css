@@ -3958,6 +3958,38 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   color: #71869d;
   font: 800 7px/1.4 "Malgun Gothic", sans-serif;
 }
+.practice-opponent-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: min(100%, 520px);
+  margin: 12px 0 0 auto;
+  padding: 10px 12px;
+  color: #eaf4ff;
+  background: linear-gradient(145deg, rgba(19, 42, 64, .94), rgba(11, 27, 45, .96));
+  border: 1px solid rgba(105, 174, 196, .25);
+  border-radius: 10px;
+}
+.practice-opponent-picker[hidden] { display: none !important; }
+.practice-opponent-picker-copy { display: grid; min-width: 0; gap: 3px; }
+.practice-opponent-picker-copy > span { color: #82d5e1; font: 900 8px monospace; letter-spacing: .14em; }
+.practice-opponent-picker-copy strong { color: #eff7ff; font: 900 11px "Malgun Gothic", sans-serif; }
+.practice-opponent-picker-copy small { color: #8fa8c1; font: 800 8px/1.45 "Malgun Gothic", sans-serif; }
+.practice-opponent-picker select {
+  flex: 0 0 210px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 9px;
+  color: #eef7ff;
+  background: #132b43;
+  border: 1px solid rgba(124, 190, 210, .4);
+  border-radius: 7px;
+  font: 900 10px "Malgun Gothic", sans-serif;
+  cursor: pointer;
+}
+.practice-opponent-picker select:focus-visible { outline: 2px solid #80dce4; outline-offset: 2px; }
+.practice-opponent-picker select option:disabled { color: #7890a9; }
 .practice-ai-difficulty {
   display: flex;
   align-items: center;
@@ -3990,8 +4022,8 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 .practice-ai-difficulty select:focus-visible { outline: 2px solid #80dce4; outline-offset: 2px; }
 @media (max-width: 620px) {
-  .practice-ai-difficulty { align-items: stretch; flex-direction: column; gap: 8px; margin-top: 9px; }
-  .practice-ai-difficulty select { flex-basis: auto; width: 100%; }
+  .practice-opponent-picker, .practice-ai-difficulty { align-items: stretch; flex-direction: column; gap: 8px; margin-top: 9px; }
+  .practice-opponent-picker select, .practice-ai-difficulty select { flex-basis: auto; width: 100%; }
 }
 
 

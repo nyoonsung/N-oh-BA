@@ -43,6 +43,13 @@ assert.ok(defense.blockFlightChance(6, true) > defense.blockFlightChance(6, fals
 const skills = league.AI_LEVELS.map((level) => level.skill);
 assert.deepEqual(skills, [0.08, 0.14, 0.22, 0.32, 0.42, 0.54, 0.66, 0.78, 0.90, 1]);
 assert.ok(skills.every((skill, i) => i === 0 || skill > skills[i - 1]));
+assert.equal(league.NBA_TEAMS.length, 30, 'Practice opponent selection must expose all 30 NBA franchises.');
+for (const team of league.NBA_TEAMS) {
+  const teamRoster = league.getTeamRoster(team.id, 'icon');
+  assert.equal(teamRoster.length, 3, team.id + ' must provide exactly three practice opponents.');
+  assert.ok(teamRoster.every((player) => player.id.startsWith('nba-' + team.id + '-')),
+    team.id + ' practice opponents must come from the selected franchise roster.');
+}
 
 const aiSource = fs.readFileSync(path.resolve('src/ai.ts'), 'utf8');
 const gameSource = fs.readFileSync(path.resolve('src/game.ts'), 'utf8');
@@ -60,6 +67,13 @@ assert.match(aiSource, /const threshold = 1\.02 - ctx\.skill \* 0\.12/);
 assert.match(gameSource, /blockGatherReach\(userControlled\)/);
 assert.match(gameSource, /stealAttemptReach\(userControlled\)/);
 assert.match(mainSource, /const level = AI_LEVELS\[practiceAiLevel - 1\] \?\? AI_LEVELS\[3\]/, 'practice AI must use the selected shared difficulty level');
-assert.match(mainSource, /launchMatch\(selectedPlayers, cpuPlayers, level\.skill, 'practice'\)/, 'selected difficulty skill must reach the practice match');
+assert.match(mainSource, /id="practice-opponent-team"/, 'practice lobby must let users choose an opponent franchise.');
+assert.match(mainSource, /practiceOpponentTeamSelect\.addEventListener\('change'/, 'opponent franchise selection must respond to changes.');
+assert.match(mainSource, /localStorage\.setItem\(PRACTICE_OPPONENT_TEAM_STORAGE_KEY/, 'opponent franchise selection must persist.');
+assert.match(mainSource, /getTeamRoster\(teamId, 'icon'\)/, 'practice opponents must use the selected franchise roster.');
+assert.match(mainSource, /launchMatch\(selectedPlayers, cpuPlayers, level\.skill, 'practice', opponentTeamId\)/, 'the selected opponent franchise must be passed into the practice match.');
+assert.match(mainSource, /option\.disabled = option\.value === leagueCareer\.favoriteTeamId/, 'the user cannot select their own franchise as the opponent.');
+assert.match(mainSource, /practiceOpponentPicker\.hidden = mode !== 'practice'/, 'opponent franchise selection must be limited to practice mode.');
+assert.match(mainSource, /selectedTeam\.id === leagueCareer\.favoriteTeamId/, 'the chosen opponent must not be the home franchise.');
 
 console.log('AI difficulty and player defense improvements passed.');

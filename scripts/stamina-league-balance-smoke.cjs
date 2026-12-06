@@ -171,7 +171,9 @@ assert.match(mainSource, /const activeHomeRoster = mode === 'league' \? boostedH
 assert.match(mainSource, /const activeAwayRoster = mode === 'league' \? boostedAwayRoster : dressRosterForTeam\(boostedAwayRoster, awayTeamId, 'icon'\)/, 'the opponent roster must keep its kit after synergy is applied');
 assert.match(mainSource, /game\.start\(activeHomeRoster, activeAwayRoster, cpuSkill\)/, 'the selected player lineup with its franchise uniform and synergy must enter the match');
 assert.match(mainSource, /const level = AI_LEVELS\[practiceAiLevel - 1\] \?\? AI_LEVELS\[3\]/, 'practice difficulty must resolve through the shared League difficulty table');
-assert.match(mainSource, /launchMatch\(selectedPlayers, cpuPlayers, level\.skill, 'practice'\)/, 'practice match must receive the selected AI skill');
+assert.match(mainSource, /launchMatch\(selectedPlayers, cpuPlayers, level\.skill, 'practice', opponentTeamId\)/, 'practice match must receive the selected AI skill and selected opponent franchise.');
+assert.match(mainSource, /id="practice-opponent-team"/, 'practice mode must expose opponent team selection.');
+assert.match(mainSource, /getTeamRoster\(teamId, 'icon'\)/, 'practice mode must use the selected franchise representative roster.');
 assert.match(mainSource, /id="practice-ai-level"/, 'practice lobby must expose the difficulty selector');
 assert.match(mainSource, /localStorage\.setItem\(PRACTICE_AI_LEVEL_STORAGE_KEY/, 'practice difficulty selection must persist');
 

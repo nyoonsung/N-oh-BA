@@ -30,6 +30,16 @@ function readPracticeAiLevel(): number {
   }
 }
 let practiceAiLevel = readPracticeAiLevel();
+const PRACTICE_OPPONENT_TEAM_STORAGE_KEY = 'n-oh-ba-practice-opponent-team';
+function readPracticeOpponentTeam(): string {
+  try {
+    const saved = window.localStorage.getItem(PRACTICE_OPPONENT_TEAM_STORAGE_KEY) ?? '';
+    return NBA_TEAMS.some((team) => team.id === saved) ? saved : '';
+  } catch {
+    return '';
+  }
+}
+let practiceOpponentTeamId = readPracticeOpponentTeam();
 
 app.innerHTML = `
   <div class="arcade-shell">
@@ -204,6 +214,25 @@ app.innerHTML = `
               <div class="cpu-emblem">CPU</div>
               <div><strong>원정팀 도전자</strong><small>선수 3명 · 파란 유니폼 · 인공지능 조작</small></div>
             </div>
+          </div>
+          <div class="practice-opponent-picker" id="practice-opponent-picker">
+            <div class="practice-opponent-picker-copy">
+              <span>OPPONENT FRANCHISE</span>
+              <strong>연습 경기 상대 구단</strong>
+              <small>선택한 구단의 3인 대표 로스터와 유니폼으로 AI가 출전합니다.</small>
+            </div>
+            <select id="practice-opponent-team" aria-label="연습 경기 상대 구단">
+              <optgroup label="동부 콘퍼런스">
+                ${NBA_TEAMS.filter((team) => team.conference === 'Eastern').map((team) =>
+                  '<option value="' + team.id + '">' + escapeText(team.name) + ' · ' + team.id + '</option>'
+                ).join('')}
+              </optgroup>
+              <optgroup label="서부 콘퍼런스">
+                ${NBA_TEAMS.filter((team) => team.conference === 'Western').map((team) =>
+                  '<option value="' + team.id + '">' + escapeText(team.name) + ' · ' + team.id + '</option>'
+                ).join('')}
+              </optgroup>
+            </select>
           </div>
           <div class="practice-ai-difficulty" id="practice-ai-difficulty">
             <div class="practice-ai-difficulty-copy">
@@ -496,6 +525,8 @@ const tradeButton = document.querySelector<HTMLButtonElement>('#trade-btn')!;
 const pvpRoomPanel = document.querySelector<HTMLElement>('#pvp-room-panel')!;
 const practiceAiDifficulty = document.querySelector<HTMLElement>('#practice-ai-difficulty')!;
 const practiceAiLevelSelect = document.querySelector<HTMLSelectElement>('#practice-ai-level')!;
+const practiceOpponentPicker = document.querySelector<HTMLElement>('#practice-opponent-picker')!;
+const practiceOpponentTeamSelect = document.querySelector<HTMLSelectElement>('#practice-opponent-team')!;
 const pvpCreateButton = document.querySelector<HTMLButtonElement>('#pvp-create-btn')!;
 const pvpJoinForm = document.querySelector<HTMLFormElement>('#pvp-join-form')!;
 const pvpRoomCodeInput = document.querySelector<HTMLInputElement>('#pvp-room-code')!;
@@ -1525,6 +1556,7 @@ function renderLobby(): void {
   saveLineup(selectedPlayers);
   syncEconomy();
   renderFocusedPlayer();
+  if (lobbyMode === 'practice') syncPracticeOpponentSelection();
   syncRoster();
   renderLineup();
   const synergyChoiceRequired = getEligibleTeamSynergies(selectedPlayers).length > 1 && !selectedTeamSynergyId;
@@ -1563,7 +1595,11 @@ function randomSelection(source: PlayerProfile[], count: number, exclude: Set<st
   return result;
 }
 
-function makeCpuRoster(): PlayerProfile[] {
+function makeCpuRoster(teamId?: string | null): PlayerProfile[] {
+  if (teamId) {
+    const franchiseRoster = getTeamRoster(teamId, 'icon');
+    if (franchiseRoster.length === 3) return franchiseRoster;
+  }
   const exclude = new Set(selectedPlayers.map((player) => player.id));
   return randomSelection(PLAYERS, 3, exclude);
 }
@@ -1579,6 +1615,30 @@ function getPracticeAwayTeamId(homeTeamId: string | null): string | null {
   if (NBA_TEAMS.length < 2) return null;
   const homeIndex = NBA_TEAMS.findIndex((team) => team.id === homeTeamId);
   return NBA_TEAMS[(homeIndex >= 0 ? homeIndex + 1 : 1) % NBA_TEAMS.length].id;
+}
+
+function resolvePracticeOpponentTeamId(): string {
+  const savedTeam = getTeam(practiceOpponentTeamId);
+  if (savedTeam && savedTeam.id !== leagueCareer.favoriteTeamId) return savedTeam.id;
+  const fallback = getPracticeAwayTeamId(leagueCareer.favoriteTeamId) ??
+    NBA_TEAMS.find((team) => team.id !== leagueCareer.favoriteTeamId)?.id ??
+    NBA_TEAMS[0]?.id ?? '';
+  practiceOpponentTeamId = fallback;
+  return fallback;
+}
+
+function syncPracticeOpponentSelection(): void {
+  const opponentId = resolvePracticeOpponentTeamId();
+  practiceOpponentTeamSelect.value = opponentId;
+  Array.from(practiceOpponentTeamSelect.options).forEach((option) => {
+    option.disabled = option.value === leagueCareer.favoriteTeamId;
+  });
+  const opponent = getTeam(opponentId);
+  const cpuCard = document.querySelector<HTMLElement>('.cpu-card');
+  if (!opponent || !cpuCard) return;
+  cpuCard.querySelector<HTMLElement>('.cpu-emblem')!.textContent = opponent.id;
+  cpuCard.querySelector('strong')!.textContent = opponent.name + ' AI 팀';
+  cpuCard.querySelector('small')!.textContent = '구단 대표 3인 로스터 · 실제 팀 유니폼 · 인공지능 조작';
 }
 
 function dressRosterForTeam(players: PlayerProfile[], teamId: string | null, edition: 'association' | 'icon'): PlayerProfile[] {
@@ -1621,7 +1681,9 @@ function launchMatch(
     : mode === 'pvp' ? pvpHomeTeamId ?? leagueCareer.favoriteTeamId : leagueCareer.favoriteTeamId;
   const awayTeamId = mode === 'league'
     ? opponentId
-    : mode === 'pvp' ? pvpAwayTeamId : getPracticeAwayTeamId(homeTeamId);
+    : mode === 'pvp' ? pvpAwayTeamId
+      : mode === 'practice' ? opponentId ?? resolvePracticeOpponentTeamId()
+        : getPracticeAwayTeamId(homeTeamId);
   matchHomeTeamId = homeTeamId;
   matchAwayTeamId = awayTeamId;
   const homeSynergy = mode === 'league' ? null : getActiveTeamSynergy(
@@ -1712,9 +1774,10 @@ function launchMatch(
 }
 function startMatch(): void {
   if (selectedPlayers.length !== 3) return;
-  cpuPlayers = cpuPlayers.length === 3 ? cpuPlayers : makeCpuRoster();
+  const opponentTeamId = resolvePracticeOpponentTeamId();
+  cpuPlayers = makeCpuRoster(opponentTeamId);
   const level = AI_LEVELS[practiceAiLevel - 1] ?? AI_LEVELS[3];
-  launchMatch(selectedPlayers, cpuPlayers, level.skill, 'practice');
+  launchMatch(selectedPlayers, cpuPlayers, level.skill, 'practice', opponentTeamId);
 }
 
 function startLeagueMatch(): void {
@@ -1747,6 +1810,7 @@ function showLobby(mode: 'practice' | 'pvp' = 'practice'): void {
   trainingExitButton.hidden = true;
   pvpRoomPanel.hidden = mode !== 'pvp';
   practiceAiDifficulty.hidden = mode !== 'practice';
+  practiceOpponentPicker.hidden = mode !== 'practice';
   practiceAiLevelSelect.value = String(practiceAiLevel);
   pvpRoomCodeInput.value = '';
   pvpCopyButton.hidden = true;
@@ -1757,6 +1821,7 @@ function showLobby(mode: 'practice' | 'pvp' = 'practice'): void {
     cpuCard.querySelector('strong')!.textContent = mode === 'pvp' ? '온라인 상대 팀' : '원정팀 도전자';
     cpuCard.querySelector('small')!.textContent = mode === 'pvp' ? '다른 플레이어가 직접 조작 · 파란 유니폼' : '선수 3명 · 파란 유니폼 · 인공지능 조작';
   }
+  if (mode === 'practice') syncPracticeOpponentSelection();
   document.body.classList.remove('in-game');
   showResult = false;
   matchMode = 'practice';
@@ -2126,6 +2191,19 @@ practiceAiLevelSelect.addEventListener('change', () => {
   }
   practiceAiLevel = selected;
   try { window.localStorage.setItem(PRACTICE_AI_LEVEL_STORAGE_KEY, String(practiceAiLevel)); } catch { /* Keep the current session setting if storage is unavailable. */ }
+});
+
+practiceOpponentTeamSelect.addEventListener('change', () => {
+  const selectedTeam = getTeam(practiceOpponentTeamSelect.value);
+  if (!selectedTeam || selectedTeam.id === leagueCareer.favoriteTeamId) {
+    syncPracticeOpponentSelection();
+    return;
+  }
+  practiceOpponentTeamId = selectedTeam.id;
+  try {
+    window.localStorage.setItem(PRACTICE_OPPONENT_TEAM_STORAGE_KEY, practiceOpponentTeamId);
+  } catch { /* Keep the selected opponent for this session if storage is unavailable. */ }
+  syncPracticeOpponentSelection();
 });
 
 practiceModeButton.addEventListener('click', () => showLobby('practice'));
