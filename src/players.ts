@@ -814,14 +814,15 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'A. Gordon': { hairStyle: 'dreads', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#594437', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
   'T. Duncan': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#17151a', hairAccentColor: '#554136', facialHairColor: '#211a1b', headShape: 'long' },
   'K. Malone': { hairStyle: 'bald', beardStyle: 'mustache', hairColor: '#332822', hairAccentColor: '#76543c', facialHairColor: '#574032', headShape: 'square' },
-  'C. Barkley': { hairStyle: 'bald', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#5b463b', facialHairColor: '#211a1b', headShape: 'round' },
+  'C. Barkley': { hairStyle: 'bald', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#5b463b', facialHairColor: '#30211d', headShape: 'round' },
+  'C. Webber': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square' },
   'D. Nowitzki': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#b28a61', hairAccentColor: '#d7b384', facialHairColor: '#826147', headShape: 'long' },
   'K. Garnett': { hairStyle: 'bald', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#544136', facialHairColor: '#20191a', headShape: 'long', armTattoos: true },
   'D. Rodman': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#8f332a', hairAccentColor: '#c66a45', facialHairColor: '#21191a', headShape: 'square', browStyle: 'heavy', armTattoos: true },
   'K. McHale': { hairStyle: 'short', beardStyle: 'none', hairColor: '#49352d', hairAccentColor: '#98704d', facialHairColor: '#59402f', headShape: 'long' },
   'B. McAdoo': { hairStyle: 'afro', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#574338', facialHairColor: '#21191a', headShape: 'round' },
   'P. Gasol': { hairStyle: 'long', beardStyle: 'stubble', hairColor: '#6f503a', hairAccentColor: '#a17a55', facialHairColor: '#59402f', headShape: 'long' },
-  'S. Kemp': { hairStyle: 'bald', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#574238', facialHairColor: '#21191b', headShape: 'square', armTattoos: true },
+  'S. Kemp': { hairStyle: 'buzz', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#574238', facialHairColor: '#21191b', headShape: 'square', armTattoos: true },
 
   'N. Jokic': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#6e4d36', hairAccentColor: '#a47a54', facialHairColor: '#59402f', headShape: 'round' },
   'J. Embiid': { hairStyle: 'dreads', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#554137', facialHairColor: '#21191a', headShape: 'square', browStyle: 'heavy', armTattoos: true },
@@ -1113,6 +1114,34 @@ export const PHOTO_REVIEWED_PLAYER_SOURCES: Array<[string, string]> = [
   [
     "J. Kidd",
     "turn829176image6"
+  ],
+  [
+    "D. Nowitzki",
+    "turn268224image0"
+  ],
+  [
+    "T. Duncan",
+    "turn719683image0"
+  ],
+  [
+    "K. Malone",
+    "turn719683image2"
+  ],
+  [
+    "C. Barkley",
+    "turn902297image0"
+  ],
+  [
+    "K. Garnett",
+    "turn719683image3"
+  ],
+  [
+    "S. Kemp",
+    "turn719683image4"
+  ],
+  [
+    "C. Webber",
+    "turn719683image1"
   ]
 ];
 

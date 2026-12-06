@@ -205,7 +205,10 @@ const CAREER_ELITE_IDS = new Set<string>([
 
 // Explicit all-time Legend exceptions are reserved for transcendent, signature-impact careers.
 // Their rarity is a named historical classification rather than an inflated shooting rating.
-const CAREER_LEGEND_IDS = new Set<string>(ids('PG', [5]));
+const CAREER_LEGEND_IDS = new Set<string>([
+  ...ids('PG', [5]),
+  ...ids('PF', [14])
+]);
 
 // Previous star-career group: a +0.05 score adjustment only.
 const CAREER_STAR_IDS = new Set<string>([
