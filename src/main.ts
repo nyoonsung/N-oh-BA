@@ -2,7 +2,7 @@ import './style.css';
 import { FIXED_DT } from './constants';
 import { PLAYERS, STARTER_PLAYERS, findPlayer, type PlayerProfile, type Position } from './players';
 import {
-  DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, RARITY_LABEL, RARITY_ODDS, SELL_PRICE, awardMatchGold, canDraw, drawPlayers,
+  DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, SEASON_AWARD_REWARD_GOLD, RARITY_LABEL, RARITY_ODDS, SELL_PRICE, awardMatchGold, canDraw, drawPlayers,
   getGold, getOwnedPlayers, getSavedLineup, ownedCount, poolSize, rarityOf, sortPlayersByRarity, saveLineup, sellOwnedPlayer, sellOwnedPlayers, totalPlayerCount, type DrawResult
 } from './progress';
 import { localizePlayerName } from './localization';
@@ -2036,13 +2036,16 @@ function renderResult(result: MatchResult): void {
   const demo = game?.demoMode ?? false;
   const rewardEligible = !demo && matchMode !== 'pvp';
   let leagueMessage = '';
+  let leagueAwardGold = 0;
   let leagueSavePromise: Promise<void> = Promise.resolve();
   if (!demo && matchMode === 'league') {
     const progress = applyLeagueResult(leagueCareer, result.score, result.players);
     leagueCareer = progress.career;
     leagueMessage = progress.message;
     if (progress.recorded) {
-      leagueSavePromise = saveLeagueCareer(leagueCareer, result.score[0] > result.score[1]).catch((error: unknown) => {
+      leagueSavePromise = saveLeagueCareer(leagueCareer, result.score[0] > result.score[1]).then((rewardGold) => {
+        leagueAwardGold = rewardGold;
+      }).catch((error: unknown) => {
         leagueMessage += ' · 저장 실패: ' + (error instanceof Error ? error.message : '서버 오류');
       });
     }
@@ -2065,7 +2068,12 @@ function renderResult(result: MatchResult): void {
     void leagueSavePromise.then(() => awardMatchGold(outcome)).then((reward) => {
       const box = document.querySelector<HTMLDivElement>('#reward-box');
       if (!box) return;
-      box.innerHTML = `<b class="coin" aria-hidden="true"></b><strong>+${reward} 골드</strong>
+      const totalReward = reward + leagueAwardGold;
+      const awardDetail = leagueAwardGold > 0
+        ? ' · 시즌 어워드 ' + Math.round(leagueAwardGold / SEASON_AWARD_REWARD_GOLD) + '건 +' + leagueAwardGold.toLocaleString('ko-KR') + 'G'
+        : '';
+      box.innerHTML = `<b class="coin" aria-hidden="true"></b><strong>+${totalReward.toLocaleString('ko-KR')} 골드</strong>
+        <span>경기 보상 +${reward.toLocaleString('ko-KR')}G${awardDetail}</span>
         <span>보유 ${getGold().toLocaleString('ko-KR')}G${canDraw() ? ' · 선수 뽑기 가능!' : ' · 뽑기까지 ' + (DRAW_COST - getGold()) + 'G'}</span>`;
     }).catch((error: unknown) => {
       const box = document.querySelector<HTMLDivElement>('#reward-box');
