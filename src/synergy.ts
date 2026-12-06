@@ -2,7 +2,7 @@ import { PLAYERS, STARTER_PLAYERS, type PlayerProfile } from './players';
 
 export interface TeamSynergy {
   /** Team = any three from a historical roster; family = every listed relative must be selected. */
-  kind?: 'team' | 'family';
+  kind?: 'team' | 'family' | 'national';
   id: string;
   name: string;
   bonusLabel: string;
@@ -111,7 +111,51 @@ export const TEAM_SYNERGIES: readonly TeamSynergy[] = [
   { id:'nets-02-03', name:'02–03 뉴저지 네츠', bonusLabel:'민첩 +0.2 · 수비 +0.2',
     playerIds:['PG-21','PF-88','SF-59','C-25'], speedBonus:0.2, threePointBonus:0, dunkBonus:0, defenseBonus:0.2 },
   { id:'blazers-08-09', name:'08–09 포틀랜드 트레일블레이저스', bonusLabel:'민첩 +0.2 · 수비 +0.2',
-    playerIds:['SG-24','PF-25','C-79','SF-74'], speedBonus:0.2, threePointBonus:0, dunkBonus:0, defenseBonus:0.2 }
+    playerIds:['SG-24','PF-25','C-79','SF-74'], speedBonus:0.2, threePointBonus:0, dunkBonus:0, defenseBonus:0.2 },
+  { id:'bulls-90-91', name:'90–91 시카고 불스', bonusLabel:'민첩 +0.2 · 수비 +0.1',
+    playerIds:['SG-11','SF-11','PF-67'], speedBonus:0.2, threePointBonus:0, dunkBonus:0, defenseBonus:0.1 },
+  { id:'bulls-91-92', name:'91–92 시카고 불스', bonusLabel:'민첩 +0.2 · 3점슛 +0.1',
+    playerIds:['SG-11','SF-11','PF-67'], speedBonus:0.2, threePointBonus:0.1, dunkBonus:0, defenseBonus:0 },
+  { id:'bulls-92-93', name:'92–93 시카고 불스 쓰리핏', bonusLabel:'민첩 +0.2 · 덩크 +0.1',
+    playerIds:['SG-11','SF-11','PF-67'], speedBonus:0.2, threePointBonus:0, dunkBonus:0.1, defenseBonus:0 },
+  { id:'lakers-84-85', name:'84–85 LA 레이커스 쇼타임', bonusLabel:'민첩 +0.2 · 3점슛 +0.1',
+    playerIds:['PG-13','C-11','SF-13'], speedBonus:0.2, threePointBonus:0.1, dunkBonus:0, defenseBonus:0 },
+  { id:'spurs-02-03', name:'02–03 샌안토니오 스퍼스', bonusLabel:'수비 +0.2 · 민첩 +0.1',
+    playerIds:['PF-11','C-16','PG-22','SG-16'], speedBonus:0.1, threePointBonus:0, dunkBonus:0, defenseBonus:0.2 },
+  { id:'spurs-06-07', name:'06–07 샌안토니오 스퍼스', bonusLabel:'수비 +0.2 · 3점슛 +0.1',
+    playerIds:['PF-11','PG-22','SG-16'], speedBonus:0, threePointBonus:0.1, dunkBonus:0, defenseBonus:0.2 },
+  { id:'suns-04-05', name:'04–05 피닉스 선즈 세븐 세컨즈', bonusLabel:'민첩 +0.3 · 3점슛 +0.1',
+    playerIds:['PG-15','SF-22','PF-22'], speedBonus:0.3, threePointBonus:0.1, dunkBonus:0, defenseBonus:0 },
+  { id:'suns-09-10', name:'09–10 피닉스 선즈', bonusLabel:'민첩 +0.2 · 3점슛 +0.1',
+    playerIds:['PG-15','PF-22','PG-43','SG-39'], speedBonus:0.2, threePointBonus:0.1, dunkBonus:0, defenseBonus:0 },
+  { id:'cavaliers-15-16', name:'15–16 클리블랜드 캐벌리어스 우승 시즌', bonusLabel:'덩크 +0.2 · 3점슛 +0.1',
+    playerIds:['SF-01','PG-07','PF-28','SG-98'], speedBonus:0, threePointBonus:0.1, dunkBonus:0.2, defenseBonus:0 },
+  { id:'kings-00-01', name:'00–01 새크라멘토 킹스', bonusLabel:'3점슛 +0.2 · 민첩 +0.1',
+    playerIds:['PG-64','PF-23','C-61','SF-31','SG-59'], speedBonus:0.1, threePointBonus:0.2, dunkBonus:0, defenseBonus:0 },
+  { id:'nets-01-02', name:'01–02 뉴저지 네츠', bonusLabel:'민첩 +0.3 · 덩크 +0.1',
+    playerIds:['PG-21','PF-88','SF-59'], speedBonus:0.3, threePointBonus:0, dunkBonus:0.1, defenseBonus:0 },
+  { id:'pistons-04-05', name:'04–05 디트로이트 피스톤스', bonusLabel:'수비 +0.3 · 민첩 +0.1',
+    playerIds:['PG-49','SG-36','SF-26','C-38','PF-24'], speedBonus:0.1, threePointBonus:0, dunkBonus:0, defenseBonus:0.3 },
+  { id:'celtics-09-10', name:'09–10 보스턴 셀틱스', bonusLabel:'수비 +0.2 · 3점슛 +0.1',
+    playerIds:['PG-19','SG-15','SF-15','PF-15','C-100'], speedBonus:0, threePointBonus:0.1, dunkBonus:0, defenseBonus:0.2 },
+  { id:'lakers-07-08', name:'07–08 LA 레이커스', bonusLabel:'민첩 +0.1 · 덩크 +0.2',
+    playerIds:['SG-12','PF-19','PF-43','PG-97','C-64'], speedBonus:0.1, threePointBonus:0, dunkBonus:0.2, defenseBonus:0 },
+  { id:'jazz-96-97', name:'96–97 유타 재즈', bonusLabel:'3점슛 +0.2 · 민첩 +0.1',
+    playerIds:['PG-16','PF-12','SG-67'], speedBonus:0.1, threePointBonus:0.2, dunkBonus:0, defenseBonus:0 },
+  { id:'pacers-99-00', name:'99–00 인디애나 페이서스', bonusLabel:'3점슛 +0.2 · 수비 +0.1',
+    playerIds:['SG-14','PG-93','C-62','PG-47'], speedBonus:0, threePointBonus:0.2, dunkBonus:0, defenseBonus:0.1 },
+  { id:'knicks-98-99', name:'98–99 뉴욕 닉스', bonusLabel:'수비 +0.2 · 덩크 +0.1',
+    playerIds:['C-17','SG-65','SG-25','C-65'], speedBonus:0, threePointBonus:0, dunkBonus:0.1, defenseBonus:0.2 },
+  { id:'heat-03-04', name:'03–04 마이애미 히트', bonusLabel:'민첩 +0.2 · 덩크 +0.1',
+    playerIds:['SG-13','PF-43','SG-66'], speedBonus:0.2, threePointBonus:0, dunkBonus:0.1, defenseBonus:0 },
+  { id:'raptors-19-20', name:'19–20 토론토 랩터스', bonusLabel:'3점슛 +0.2 · 수비 +0.1',
+    playerIds:['PF-04','PG-25','PG-35','PF-76','C-22','SG-48'], speedBonus:0, threePointBonus:0.2, dunkBonus:0, defenseBonus:0.1 },
+  { id:'nuggets-08-09', name:'08–09 덴버 너기츠', bonusLabel:'민첩 +0.2 · 덩크 +0.2',
+    playerIds:['SF-16','PG-49','PF-88','SG-98','PF-75'], speedBonus:0.2, threePointBonus:0, dunkBonus:0.2, defenseBonus:0 },
+  { id:'rockets-06-07', name:'06–07 휴스턴 로키츠', bonusLabel:'3점슛 +0.2 · 수비 +0.1',
+    playerIds:['SG-17','C-21','SF-60'], speedBonus:0, threePointBonus:0.2, dunkBonus:0, defenseBonus:0.1 },
+  { id:'warriors-18-19', name:'18–19 골든스테이트 워리어스', bonusLabel:'3점슛 +0.2 · 덩크 +0.1',
+    playerIds:['PG-01','SG-08','PF-37','SF-02','SF-24','C-40'], speedBonus:0, threePointBonus:0.2, dunkBonus:0.1, defenseBonus:0 }
 ];
 
 export const FAMILY_SYNERGIES: readonly TeamSynergy[] = [
@@ -135,7 +179,54 @@ export const FAMILY_SYNERGIES: readonly TeamSynergy[] = [
     playerIds:['SF-56','PF-89'], speedBonus:0, threePointBonus:0, dunkBonus:0.2, defenseBonus:0.2 }
 ];
 
-export const ALL_SYNERGIES: readonly TeamSynergy[] = [...TEAM_SYNERGIES, ...FAMILY_SYNERGIES];
+export const NATIONAL_SYNERGIES: readonly TeamSynergy[] = [
+  { id:'usa-1992-dream-team', kind:'national', name:'92 드림팀 · 미국', bonusLabel:'민첩 +0.2 · 3점슛 +0.2 · 덩크 +0.1',
+    playerIds:['PF-13','SF-10','SG-19','C-17','PG-13','SG-11','PF-85','PF-12','SF-27','SF-11','C-16','PG-16'], speedBonus:0.2, threePointBonus:0.2, dunkBonus:0.1, defenseBonus:0 },
+  { id:'usa-1994-dream-team-ii', kind:'national', name:'94 드림팀 II · 미국', bonusLabel:'민첩 +0.2 · 덩크 +0.2',
+    playerIds:['PF-66','PF-69','SG-14','SG-37','C-26','PG-69','PF-20','PG-65','SF-14'], speedBonus:0.2, threePointBonus:0, dunkBonus:0.2, defenseBonus:0 },
+  { id:'usa-1996-dream-team-iii', kind:'national', name:'96 드림팀 III · 미국', bonusLabel:'민첩 +0.2 · 수비 +0.2',
+    playerIds:['PF-13','SF-11','C-15','SG-14','PG-20','C-16','PG-94','PF-12','PG-16','SG-23','PG-43'], speedBonus:0.2, threePointBonus:0, dunkBonus:0, defenseBonus:0.2 },
+  { id:'usa-2000-sydney', kind:'national', name:'00 시드니 올림픽 미국 대표팀', bonusLabel:'민첩 +0.2 · 덩크 +0.2',
+    playerIds:['SG-18','PG-20','PG-66','PF-15','SG-15','C-26','PG-21','SG-65','PF-36'], speedBonus:0.2, threePointBonus:0, dunkBonus:0.2, defenseBonus:0 },
+  { id:'usa-2004-athens', kind:'national', name:'04 아테네 올림픽 미국 대표팀', bonusLabel:'민첩 +0.1 · 덩크 +0.2',
+    playerIds:['SF-16','PF-64','PF-11','PG-17','SF-01','SF-59','PG-41','SF-22','PF-43','PF-22','SG-13','C-86'], speedBonus:0.1, threePointBonus:0, dunkBonus:0.2, defenseBonus:0 },
+  { id:'usa-2008-redeem-team', kind:'national', name:'08 리딤 팀 · 미국', bonusLabel:'민첩 +0.2 · 수비 +0.1',
+    playerIds:['SF-16','PF-64','PF-26','SG-12','C-24','SF-01','PG-21','PG-03','SF-26','SG-26','SG-13','PG-26'], speedBonus:0.2, threePointBonus:0, dunkBonus:0, defenseBonus:0.1 },
+  { id:'usa-2010-world-championship', kind:'national', name:'10 FIBA 세계선수권 미국 대표팀', bonusLabel:'민첩 +0.2 · 3점슛 +0.2',
+    playerIds:['PG-49','C-23','PG-01','SF-02','SF-29','SG-47','SF-39','SF-24','PF-28','PF-43','PG-18','PG-05'], speedBonus:0.2, threePointBonus:0.2, dunkBonus:0, defenseBonus:0 },
+  { id:'usa-2012-london', kind:'national', name:'12 런던 올림픽 미국 대표팀', bonusLabel:'민첩 +0.2 · 덩크 +0.2',
+    playerIds:['SF-16','SG-12','C-23','SF-02','PF-21','PG-12','SF-24','SF-01','PF-28','PG-03','PG-05','PG-26'], speedBonus:0.2, threePointBonus:0, dunkBonus:0.2, defenseBonus:0 },
+  { id:'usa-2014-world-cup', kind:'national', name:'14 FIBA 월드컵 미국 대표팀', bonusLabel:'3점슛 +0.2 · 민첩 +0.1',
+    playerIds:['C-40','PG-01','PF-02','SG-09','C-27','SF-29','PG-12','PG-07','C-60','PG-18','SG-08'], speedBonus:0.1, threePointBonus:0.2, dunkBonus:0, defenseBonus:0 },
+  { id:'usa-2016-rio', kind:'national', name:'16 리우 올림픽 미국 대표팀', bonusLabel:'민첩 +0.2 · 수비 +0.1',
+    playerIds:['SF-16','SF-46','SF-05','C-40','SG-09','SF-02','SG-07','PF-37','PG-07','C-82','PG-25','SG-08'], speedBonus:0.2, threePointBonus:0, dunkBonus:0, defenseBonus:0.1 },
+  { id:'usa-2019-world-cup', kind:'national', name:'19 FIBA 월드컵 미국 대표팀', bonusLabel:'3점슛 +0.2 · 수비 +0.1',
+    playerIds:['SF-46','SG-06','C-29','SF-32','SG-02','C-60','PG-50','SF-03','C-07','PG-45','PG-51'], speedBonus:0, threePointBonus:0.2, dunkBonus:0, defenseBonus:0.1 },
+  { id:'usa-2020-tokyo', kind:'national', name:'20 도쿄 올림픽 미국 대표팀', bonusLabel:'민첩 +0.2 · 덩크 +0.1',
+    playerIds:['C-03','SG-01','SF-02','SF-33','PF-37','PG-10','SF-99','SG-05','PG-06','C-54','SF-32','SF-03'], speedBonus:0.2, threePointBonus:0, dunkBonus:0.1, defenseBonus:0 },
+  { id:'usa-2023-world-cup', kind:'national', name:'23 FIBA 월드컵 미국 대표팀', bonusLabel:'민첩 +0.2 · 3점슛 +0.2',
+    playerIds:['SF-41','SF-06','PG-30','SG-04','PG-29','SG-55','SF-09','PF-09','SF-84','C-41','PF-33','SG-82'], speedBonus:0.2, threePointBonus:0.2, dunkBonus:0, defenseBonus:0 },
+  { id:'usa-2024-paris-24-25', kind:'national', name:'24–25 미국 대표팀 · 파리 2024', bonusLabel:'민첩 +0.2 · 3점슛 +0.2 · 수비 +0.1',
+    playerIds:['C-03','SG-01','PG-01','PF-02','SG-04','C-02','PG-29','PG-10','SF-04','SF-01','SF-03','SF-02'], speedBonus:0.2, threePointBonus:0.2, dunkBonus:0, defenseBonus:0.1 },
+  { id:'argentina-2004-golden-generation', kind:'national', name:'04 아테네 올림픽 아르헨티나 황금세대', bonusLabel:'3점슛 +0.2 · 수비 +0.2',
+    playerIds:['SG-16','SF-79','PF-73'], speedBonus:0, threePointBonus:0.2, dunkBonus:0, defenseBonus:0.2 },
+  { id:'spain-2012-london', kind:'national', name:'12 런던 올림픽 스페인 대표팀', bonusLabel:'수비 +0.2 · 3점슛 +0.1',
+    playerIds:['PF-19','C-22','PF-76','PG-74'], speedBonus:0, threePointBonus:0.1, dunkBonus:0, defenseBonus:0.2 },
+  { id:'spain-2020-tokyo', kind:'national', name:'20 도쿄 올림픽 스페인 대표팀', bonusLabel:'3점슛 +0.2 · 민첩 +0.1',
+    playerIds:['PF-19','C-22','PG-27'], speedBonus:0.1, threePointBonus:0.2, dunkBonus:0, defenseBonus:0 },
+  { id:'france-2020-tokyo', kind:'national', name:'20 도쿄 올림픽 프랑스 대표팀', bonusLabel:'수비 +0.2 · 덩크 +0.1',
+    playerIds:['SF-74','SG-74','C-04'], speedBonus:0, threePointBonus:0, dunkBonus:0.1, defenseBonus:0.2 },
+  { id:'france-2024-paris', kind:'national', name:'24 파리 올림픽 프랑스 대표팀', bonusLabel:'수비 +0.3 · 덩크 +0.1',
+    playerIds:['SF-74','SG-74','C-04','C-09'], speedBonus:0, threePointBonus:0, dunkBonus:0.1, defenseBonus:0.3 },
+  { id:'canada-2023-world-cup', kind:'national', name:'23 FIBA 월드컵 캐나다 대표팀', bonusLabel:'민첩 +0.2 · 3점슛 +0.1',
+    playerIds:['PG-09','PG-34','SF-83','SF-85','PF-50'], speedBonus:0.2, threePointBonus:0.1, dunkBonus:0, defenseBonus:0 },
+  { id:'germany-2023-world-cup', kind:'national', name:'23 FIBA 월드컵 독일 대표팀', bonusLabel:'3점슛 +0.2 · 수비 +0.1',
+    playerIds:['PG-37','SF-35','C-90'], speedBonus:0, threePointBonus:0.2, dunkBonus:0, defenseBonus:0.1 },
+  { id:'australia-2019-world-cup', kind:'national', name:'19 FIBA 월드컵 호주 대표팀', bonusLabel:'민첩 +0.2 · 수비 +0.1',
+    playerIds:['PG-75','C-39','C-87'], speedBonus:0.2, threePointBonus:0, dunkBonus:0, defenseBonus:0.1 }
+];
+
+export const ALL_SYNERGIES: readonly TeamSynergy[] = [...TEAM_SYNERGIES, ...FAMILY_SYNERGIES, ...NATIONAL_SYNERGIES];
 
 
 const validIds = new Set([...PLAYERS, ...STARTER_PLAYERS].map((player) => player.id));

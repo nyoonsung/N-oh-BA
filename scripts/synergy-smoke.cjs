@@ -4,7 +4,7 @@ if (!playersPath || !synergyPath) throw new Error('Compiled players.js and syner
 
 const { PLAYERS, STARTER_PLAYERS } = require(playersPath);
 const {
-  TEAM_SYNERGIES, FAMILY_SYNERGIES, ALL_SYNERGIES,
+  TEAM_SYNERGIES, FAMILY_SYNERGIES, NATIONAL_SYNERGIES, ALL_SYNERGIES,
   getActiveTeamSynergy, getEligibleTeamSynergies, getTeamSynergyProgress,
   getTeamSynergiesForPlayer, applyTeamSynergy
 } = require(synergyPath);
@@ -14,9 +14,10 @@ function player(id) {
   return found;
 }
 
-assert.equal(TEAM_SYNERGIES.length, 44);
+assert.equal(TEAM_SYNERGIES.length, 66);
 assert.equal(FAMILY_SYNERGIES.length, 9);
-assert.equal(ALL_SYNERGIES.length, 53);
+assert.equal(NATIONAL_SYNERGIES.length, 22);
+assert.equal(ALL_SYNERGIES.length, 97);
 assert.equal(new Set(ALL_SYNERGIES.map((item) => item.id)).size, ALL_SYNERGIES.length);
 for (const synergy of ALL_SYNERGIES) {
   for (const id of synergy.playerIds) player(id);
@@ -35,7 +36,7 @@ assert.equal(getActiveTeamSynergy(bulls, 'bulls-96-97')?.defenseBonus, 0.2);
 
 const warriors = [player('PG-01'), player('SG-08'), player('PF-37')];
 assert.deepEqual(getEligibleTeamSynergies(warriors).map((x) => x.id).sort(), [
-  'warriors-14-15','warriors-15-16','warriors-16-17','warriors-17-18','warriors-21-22'
+  'warriors-14-15','warriors-15-16','warriors-16-17','warriors-17-18','warriors-18-19','warriors-21-22'
 ].sort());
 assert.equal(getActiveTeamSynergy(warriors), null);
 assert.equal(getActiveTeamSynergy(warriors, 'warriors-15-16')?.threePointBonus, 0.5);
@@ -87,4 +88,31 @@ assert.equal(boosted.stats.threePoint, 10);
 assert.equal(curry.stats.speed, 9.5);
 assert.equal(curry.stats.threePoint, 10);
 
-console.log('Synergy tests passed: 44 historical teams, 9 family combinations, correct two-/three-member activation, and capped temporary stats.');
+
+  // National rosters: Dream Team, requested Paris 2024 USA lineup, and international teams.
+  const dreamTeam = [player('SG-11'), player('SF-11'), player('PF-13')];
+  assert.deepEqual(getEligibleTeamSynergies(dreamTeam).map((x) => x.id), ['usa-1992-dream-team']);
+  assert.equal(getActiveTeamSynergy(dreamTeam)?.kind, 'national');
+
+  const usaParis = [player('PG-01'), player('SF-01'), player('SG-04')];
+  assert.ok(getEligibleTeamSynergies(usaParis).some((x) => x.id === 'usa-2024-paris-24-25'));
+  assert.equal(getActiveTeamSynergy(usaParis, 'usa-2024-paris-24-25')?.kind, 'national');
+
+  const argentina = [player('SG-16'), player('SF-79'), player('PF-73')];
+  assert.deepEqual(getEligibleTeamSynergies(argentina).map((x) => x.id), ['argentina-2004-golden-generation']);
+  assert.equal(getActiveTeamSynergy(argentina)?.kind, 'national');
+
+  const france = [player('SF-74'), player('SG-74'), player('C-09')];
+  assert.ok(getEligibleTeamSynergies(france).some((x) => x.id === 'france-2024-paris'));
+
+  const canada = [player('PG-09'), player('PG-34'), player('SF-83')];
+  assert.ok(getEligibleTeamSynergies(canada).some((x) => x.id === 'canada-2023-world-cup'));
+
+  const germany = [player('PG-37'), player('SF-35'), player('C-90')];
+  assert.ok(getEligibleTeamSynergies(germany).some((x) => x.id === 'germany-2023-world-cup'));
+
+  const australia = [player('PG-75'), player('C-39'), player('C-87')];
+  assert.ok(getEligibleTeamSynergies(australia).some((x) => x.id === 'australia-2019-world-cup'));
+
+  console.log('Synergy tests passed: 66 historical teams, 22 national teams, 9 family combinations, and correct activation rules.');
+

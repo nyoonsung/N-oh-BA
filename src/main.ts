@@ -982,7 +982,7 @@ function renderRoster(): void {
       ? '판매 가능 ' + sellableCount + '명 · 일반 40G / 레어 75G / 에픽 140G / 전설 260G · 기본 지급 선수는 판매 보호됩니다.'
       : '현재 필터에 판매 가능한 선수가 없습니다. 기본 지급 선수는 판매 보호됩니다.';
   } else if (activeRosterView === 'collection') {
-    rosterTip.textContent = '전체 ' + totalPlayerCount() + '명 · 해금 ' + ownedCount() + '명 · 카드의 시너지 표시는 역대 팀·시즌 및 가족 조합 소속입니다. 팀 시너지는 같은 팀 선수 3명, 가족 시너지는 표시된 가족 구성원 전원을 선발하면 발동합니다.';
+    rosterTip.textContent = '전체 ' + totalPlayerCount() + '명 · 해금 ' + ownedCount() + '명 · 카드의 시너지 표시는 역대 팀·시즌 및 가족 조합 소속입니다. 팀 시너지는 같은 팀 선수 3명, 가족 시너지는 표시된 가족 구성원 전원을, 국가 시너지는 해당 대표팀 선수 3명을 선발하면 발동합니다.';
   } else {
     rosterTip.textContent = visible.length === 0
       ? '이 포지션 선수가 아직 없어요. 경기에서 골드를 모아 선수를 뽑아 보세요.'
@@ -1005,7 +1005,7 @@ function renderRoster(): void {
         const synergyMarkup = playerSynergies.length
           ? '<span class="collection-player-synergies" aria-label="시너지 소속">' + playerSynergies.map((synergy) =>
             '<i class="collection-synergy-chip" title="' + escapeText(synergy.name + ' · ' + synergy.bonusLabel) + '">' +
-            escapeText((synergy.kind === 'family' ? '가족 · ' : '') + synergy.name) + '</i>'
+            escapeText((synergy.kind === 'family' ? '가족 · ' : synergy.kind === 'national' ? '국가 · ' : '') + synergy.name) + '</i>'
           ).join('') + '</span>'
           : '<span class="collection-no-synergy">시너지 미포함</span>';
         const portrait = unlocked
@@ -1286,11 +1286,11 @@ function renderLineup(): void {
     .filter((entry) => entry.matchedCount >= (entry.kind === 'family' ? 1 : 2) && !entry.eligible)
     .sort((a, b) => b.matchedCount - a.matchedCount)
     .slice(0, 3);
-  const synergyCatalog = '<details class="lineup-synergy-catalog"><summary>전체 팀·가족 시너지 보기 · ' + ALL_SYNERGIES.length + '개</summary>' +
+  const synergyCatalog = '<details class="lineup-synergy-catalog"><summary>전체 국가·팀·가족 시너지 보기 · ' + ALL_SYNERGIES.length + '개</summary>' +
     '<div class="lineup-synergy-catalog-grid">' + ALL_SYNERGIES.map((synergy) => {
       const members = synergy.playerIds.map((id) => findPlayer(id)).filter((player): player is PlayerProfile => !!player);
       const names = members.map((player) => escapeText(localizePlayerName(player.name))).join(' · ');
-      return '<article class="lineup-synergy-catalog-item"><strong>' + (synergy.kind === 'family' ? 'FAMILY · ' : 'TEAM · ') + synergy.name + '</strong>' +
+      return '<article class="lineup-synergy-catalog-item"><strong>' + (synergy.kind === 'family' ? 'FAMILY · ' : synergy.kind === 'national' ? 'NATIONAL · ' : 'TEAM · ') + synergy.name + '</strong>' +
         '<span>' + synergy.bonusLabel + '</span><p>' + names + '</p></article>';
     }).join('') + '</div></details>';
 
@@ -1301,7 +1301,9 @@ function renderLineup(): void {
         ? '<p class="lineup-synergy-note">선택한 시즌 시너지만 경기 중 적용돼.</p>'
         : eligibleSynergies[0].kind === 'family'
         ? '<p class="lineup-synergy-note">가족 구성원 조합 완성! 가족 시너지가 경기 중 적용돼.</p>'
-        : '<p class="lineup-synergy-note">역대 팀 선수 3명 조합 완성! 팀 시너지가 경기 중 적용돼.</p>';
+        : eligibleSynergies[0].kind === 'national'
+          ? '<p class="lineup-synergy-note">국가대표 조합 완성! 국가 시너지가 경기 중 적용돼.</p>'
+          : '<p class="lineup-synergy-note">역대 팀 선수 3명 조합 완성! 팀 시너지가 경기 중 적용돼.</p>';
     lineupSynergyPanel.innerHTML =
       '<div class="lineup-synergy-heading"><strong>LINEUP SYNERGY</strong><span>조합 완성 · ' + eligibleSynergies.length + '개 가능</span></div>' +
       prompt +
@@ -1315,8 +1317,8 @@ function renderLineup(): void {
       }).join('') + '</div>' + synergyCatalog;
   } else {
     lineupSynergyPanel.innerHTML =
-      '<div class="lineup-synergy-heading"><strong>LINEUP SYNERGY</strong><span>역대 팀·가족 조합</span></div>' +
-      '<p class="lineup-synergy-note">역대 팀 선수 3명 또는 가족 시너지에 표시된 구성원을 모두 선발하면 효과가 발동해.</p>' +
+      '<div class="lineup-synergy-heading"><strong>LINEUP SYNERGY</strong><span>국가·팀·가족 조합</span></div>' +
+      '<p class="lineup-synergy-note">국가대표 선수 3명, 같은 역대 팀 선수 3명 또는 가족 시너지에 표시된 구성원 전원을 선발하면 효과가 발동해.</p>' +
       (progress.length
         ? '<div class="lineup-synergy-progress-list">' + progress.map((entry) =>
             '<div class="lineup-synergy-progress-item"><strong>' + entry.name + '</strong>' +
