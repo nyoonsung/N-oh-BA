@@ -589,7 +589,7 @@ type SignatureLook = {
 // Historic players use a recognizable career-era look; modern players use
 // their commonly seen profile-photo appearance rather than one game uniform.
 const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
-  'C. Flagg': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#8a5b35', hairAccentColor: '#c99562', facialHairColor: '#987657', headShape: 'long' },
+  'C. Flagg': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#8a5b35', hairAccentColor: '#c99562', facialHairColor: '#987657', headShape: 'long' },
   'Y. Kawamura': { hairStyle: 'short', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#30211d', headShape: 'round' },
   'S. Curry': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#352821', hairAccentColor: '#76523b', facialHairColor: '#49352d', headShape: 'round', wristbands: true },
   'L. Doncic': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#76533a', hairAccentColor: '#a77a55', facialHairColor: '#59402f', headShape: 'square', browStyle: 'heavy' },
@@ -637,6 +637,12 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'Y. Watanabe': { hairStyle: 'short', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round' },
   'J. Childress': { hairStyle: 'afro', beardStyle: 'goatee', hairColor: '#111116', hairAccentColor: '#51434a', facialHairColor: '#171519', headShape: 'round' },
   'A. Nocioni': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#49352d', hairAccentColor: '#98704d', facialHairColor: '#59402f', headShape: 'long' },
+  'K. Kuzma': { hairStyle: 'buzz', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
+  'T. Prince SF': { hairStyle: 'short', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'long' },
+  'L. Deng': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square' },
+  'D. Schrempf': { hairStyle: 'short', beardStyle: 'none', hairColor: '#b18b65', hairAccentColor: '#e1c08a', facialHairColor: '#8d704f', headShape: 'long' },
+  'M. Pietrus': { hairStyle: 'buzz', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round' },
+  'D. Miles': { hairStyle: 'bald', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round', headband: true, headbandColor: '#f5f0e5', armTattoos: true },
   'C. Walker': { hairStyle: 'afro', beardStyle: 'mustache', hairColor: '#111116', hairAccentColor: '#51434a', facialHairColor: '#171519', headShape: 'square' },
   'P. Arizin': { hairStyle: 'short', beardStyle: 'none', hairColor: '#49352d', hairAccentColor: '#98704d', facialHairColor: '#59402f', headShape: 'square' },
   'M. Cooper': { hairStyle: 'buzz', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square' },
@@ -866,7 +872,7 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'M. Barnes SF': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
   'R. Covington': { hairStyle: 'braids', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'long', headband: true, headbandColor: '#f5f0e5', armTattoos: true },
   'P. Tucker SF': { hairStyle: 'bald', beardStyle: 'stubble', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
-  'V. Radmanovic': { hairStyle: 'long', beardStyle: 'stubble', hairColor: '#b28a61', hairAccentColor: '#e1c08a', facialHairColor: '#8d704f', headShape: 'long' },
+  'V. Radmanovic': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#49352d', hairAccentColor: '#98704d', facialHairColor: '#59402f', headShape: 'long' },
   'K. Johnson SF': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round' },
   'J. Vanderbilt SF': { hairStyle: 'braids', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'long', headband: true, headbandColor: '#f5f0e5', armTattoos: true },
   "J. O'Neal": { hairStyle: 'fade', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square' },
@@ -1261,7 +1267,15 @@ export const PHOTO_REVALIDATED_OFFICIAL_SOURCES: Array<[string, string]> = [
   ['R. Barrett', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1629628.png'],
   ['R. Covington', 'https://cdn.nba.com/headshots/nba/latest/1040x760/203496.png'],
   ['P. Tucker SF', 'https://cdn.nba.com/headshots/nba/latest/1040x760/200782.png'],
-  ['J. Vanderbilt SF', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1629020.png']
+  ['J. Vanderbilt SF', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1629020.png'],
+  ['K. Kuzma', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1628398.png'],
+  ['T. Prince SF', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2419.png'],
+  ['L. Deng', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2736.png'],
+  ['D. Schrempf', 'https://cdn.nba.com/headshots/nba/latest/1040x760/96.png'],
+  ['M. Pietrus', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2554.png'],
+  ['D. Miles', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2032.png'],
+  ['C. Flagg', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1642843.png'],
+  ['V. Radmanovic', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2209.png']
 ];
 
 const POSITION_STAT_INDEX: Record<Position, number> = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 };
