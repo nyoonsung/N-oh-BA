@@ -125,8 +125,8 @@ const gameSource = fs.readFileSync(path.join(process.cwd(), 'src/game.ts'), 'utf
 const aiSource = fs.readFileSync(path.join(process.cwd(), 'src/ai.ts'), 'utf8');
 assert.match(gameSource, /chance \+= getThreePointSkillBonus\(threePointSkill\)/, "Live 3PT results must apply the player's stat bonus");
 assert.match(aiSource, /getThreePointSkillBonus\(threePointSkill\)/, 'AI shot evaluation must use the same 3PT stat curve');
-assert.match(gameSource, /clamp\(chance, inBackcourt \? 0\.001 : 0\.03, 0\.97\)/, 'Live backcourt attempts must not receive a generous probability floor');
-assert.match(aiSource, /applyBackcourtPenalty && inBackcourt \? 0\.001 : 0\.04/, 'AI must not inflate backcourt shot odds with a probability floor');
+assert.match(gameSource, /clamp\(chance, inBackcourt \? 0\.000001 : 0\.03, 0\.97\)/, 'Live backcourt attempts must not receive a generous probability floor');
+assert.match(aiSource, /applyBackcourtPenalty && inBackcourt \? 0\.000001 : 0\.04/, 'AI must not inflate backcourt shot odds with a probability floor');
 assert.match(gameSource, /updateHeldBall\(ball, actor\);\s*actor\.shot = null;/, 'Ball must be snapped to the live hand pose immediately before release');
 
 console.log('Shooting checks passed: 505 players, seven shot families, shot animation alignment, all player views, steep 3PT rating curve, skill-scaled meter windows, AI/live probability consistency, and exact ball/hand attachment.');
