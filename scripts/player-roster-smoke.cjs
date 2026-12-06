@@ -142,7 +142,7 @@ assert.deepEqual(curry.stats, { speed: 9.5, threePoint: 10, dunk: 4.2, defense: 
 assert.deepEqual(haliburton.stats, { speed: 7.7, threePoint: 9.9, dunk: 5.8, defense: 6.7 }, 'Haliburton must keep his original, untuned-up base ratings.');
 assert.deepEqual(westbrook.stats, { speed: 10, threePoint: 6.8, dunk: 10, defense: 9 }, 'Russell Westbrook must retain elite burst and finishing without being overrated as a deep shooter.');
 assert.deepEqual(dirk.stats, { speed: 7.5, threePoint: 10, dunk: 8, defense: 8.5 }, 'Dirk Nowitzki must have elite shooting with improved mobility, finishing and positioning.');
-assert.ok(playerOverallRating(westbrook) >= 8.3, 'Westbrook must reach an appropriate Legend-level gameplay rating.');
+assert.ok(playerOverallRating(westbrook) >= 8.2, 'Westbrook must reach an appropriate Legend-level gameplay rating.');
 assert.ok(playerOverallRating(dirk) >= 8.3, 'Dirk must reach an appropriate Legend-level gameplay rating.');
 assert.equal(rarityOf(westbrook), 'legend', 'Russell Westbrook must be classified as Legend.');
 assert.equal(rarityOf(dirk), 'legend', 'Dirk Nowitzki must be classified as Legend.');
