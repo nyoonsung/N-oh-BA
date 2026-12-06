@@ -3761,3 +3761,85 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .collection-avatar { width: 46px; height: 54px; }
   .collection-player-name { font-size: 11px; }
 }
+
+
+/* Team composition synergy preview. The active effect applies to all three players. */
+.lineup-synergy-panel {
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  background: linear-gradient(145deg, rgba(16, 37, 57, .92), rgba(10, 25, 42, .96));
+  border: 1px solid rgba(107, 177, 197, .22);
+  border-radius: 11px;
+}
+.lineup-synergy-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.lineup-synergy-heading strong,
+.lineup-synergy-kicker {
+  color: #8de5ed;
+  font: 900 9px monospace;
+  letter-spacing: .08em;
+}
+.lineup-synergy-heading span {
+  color: #829db5;
+  font-size: 9px;
+}
+.lineup-synergy-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.lineup-synergy-item {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 7px 8px;
+  background: rgba(255,255,255,.025);
+  border: 1px solid rgba(137, 169, 195, .13);
+  border-radius: 8px;
+}
+.lineup-synergy-name {
+  color: #dce9f6;
+  font: 900 9px/1.35 "Malgun Gothic", sans-serif;
+}
+.lineup-synergy-progress {
+  color: #8de5ed;
+  font: 900 11px monospace;
+}
+.lineup-synergy-item small {
+  color: #8ca3bb;
+  font-size: 8px;
+  line-height: 1.4;
+}
+.lineup-synergy-item.is-active {
+  border-color: rgba(114, 224, 185, .52);
+  background: rgba(54, 159, 126, .12);
+}
+.lineup-synergy-active {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 12px;
+  align-items: center;
+}
+.lineup-synergy-active .lineup-synergy-kicker { grid-column: 1 / -1; }
+.lineup-synergy-active strong {
+  color: #9aefce;
+  font-size: 12px;
+  font-weight: 950;
+}
+.lineup-synergy-active > span:last-child {
+  color: #d7f7e9;
+  font: 900 10px "Malgun Gothic", sans-serif;
+  text-align: right;
+}
+@media (max-width: 680px) {
+  .lineup-synergy-list { grid-template-columns: minmax(0, 1fr); }
+  .lineup-synergy-item { grid-template-columns: minmax(0,1fr) auto; align-items: center; }
+  .lineup-synergy-item small { grid-column: 1 / -1; }
+  .lineup-synergy-active { grid-template-columns: 1fr; }
+  .lineup-synergy-active > span:last-child { text-align: left; }
+}

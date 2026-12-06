@@ -6,6 +6,7 @@ import {
   getGold, getOwnedPlayers, getSavedLineup, ownedCount, poolSize, rarityOf, sortPlayersByRarity, saveLineup, sellOwnedPlayer, sellOwnedPlayers, totalPlayerCount, type DrawResult
 } from './progress';
 import { localizePlayerName } from './localization';
+import { applyTeamSynergy, getActiveTeamSynergy, getTeamSynergyProgress } from './synergy';
 import { drawPlayerPortrait } from './player-sprite';
 import { prewarmPlayerSprites, trimPlayerSpriteCache } from './pixel-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
@@ -171,6 +172,7 @@ app.innerHTML = `
 
         <footer class="team-selection-footer">
           <div class="team-heading"><h3>홈팀 선발 라인업</h3><span id="pick-count">00 / 03</span></div>
+          <div class="lineup-synergy-panel" id="lineup-synergy-panel" aria-live="polite"></div>
           <div class="team-selection-row">
             <div class="lineup-list" id="lineup-list"></div>
             <div class="cpu-card">
@@ -711,6 +713,7 @@ const bulkSaleButton = document.querySelector<HTMLButtonElement>('#bulk-sale-but
 const lineupList = document.querySelector<HTMLDivElement>('#lineup-list')!;
 const rosterCount = document.querySelector<HTMLDivElement>('#roster-count')!;
 const pickCount = document.querySelector<HTMLSpanElement>('#pick-count')!;
+const lineupSynergyPanel = document.querySelector<HTMLDivElement>('#lineup-synergy-panel')!;
 const hint = document.querySelector<HTMLParagraphElement>('#selection-hint')!;
 const startButton = document.querySelector<HTMLButtonElement>('#start-btn')!;
 const randomButton = document.querySelector<HTMLButtonElement>('#random-btn')!;
@@ -1234,16 +1237,42 @@ rosterGrid.addEventListener('click', (event) => {
 
 function renderLineup(): void {
   pickCount.textContent = String(selectedPlayers.length).padStart(2, '0') + ' / 03';
+  const activeSynergy = getActiveTeamSynergy(selectedPlayers);
+  const synergyProgress = getTeamSynergyProgress(selectedPlayers);
+  if (activeSynergy) {
+    lineupSynergyPanel.innerHTML =
+      '<div class="lineup-synergy-active">' +
+        '<span class="lineup-synergy-kicker">TEAM SYNERGY ACTIVATED</span>' +
+        '<strong>' + activeSynergy.name + '</strong>' +
+        '<span>' + activeSynergy.bonusLabel + '</span>' +
+      '</div>';
+  } else {
+    lineupSynergyPanel.innerHTML =
+      '<div class="lineup-synergy-heading"><strong>TEAM SYNERGY</strong><span>시즌별 선수 조합 보너스</span></div>' +
+      '<div class="lineup-synergy-list">' + synergyProgress.map((entry) => {
+        const condition = entry.active
+          ? '발동 중'
+          : entry.needsKeyPlayer && entry.matchedCount === 3
+            ? '시즌 전용 선수 필요'
+            : entry.matchedCount + ' / 3명 구성';
+        return '<div class="lineup-synergy-item ' + (entry.active ? 'is-active' : '') + '">' +
+          '<span class="lineup-synergy-name">' + entry.name + '</span>' +
+          '<span class="lineup-synergy-progress">' + entry.matchedCount + '/3</span>' +
+          '<small>' + entry.bonusLabel + ' · ' + condition + '</small>' +
+        '</div>';
+      }).join('') + '</div>';
+  }
+
   releaseCanvases(lineupList);
   lineupList.innerHTML = [0, 1, 2].map((index) => {
     const player = selectedPlayers[index];
     if (!player) return '<div class="lineup-card empty">빈 자리</div>';
-    return `
-      <div class="lineup-card">
-        <canvas width="40" height="48" data-lineup-player="${player.id}"></canvas>
-        <div><div class="lineup-name">${escapeText(localizePlayerName(player.name))}</div><div class="lineup-detail">#${player.number} / ${player.position}</div></div>
-        <button class="remove-pick" type="button" data-remove-player="${player.id}" aria-label="${escapeText(localizePlayerName(player.name))} 선수 제외">×</button>
-      </div>`;
+    return '<div class="lineup-card">' +
+      '<canvas width="40" height="48" data-lineup-player="' + player.id + '"></canvas>' +
+      '<div><div class="lineup-name">' + escapeText(localizePlayerName(player.name)) + '</div>' +
+      '<div class="lineup-detail">#' + player.number + ' / ' + player.position + '</div></div>' +
+      '<button class="remove-pick" type="button" data-remove-player="' + player.id + '" aria-label="' +
+      escapeText(localizePlayerName(player.name)) + ' 선수 제외">×</button></div>';
   }).join('');
   lineupList.querySelectorAll<HTMLCanvasElement>('canvas[data-lineup-player]').forEach((portrait) => {
     const profile = selectedPlayers.find((player) => player.id === portrait.dataset.lineupPlayer);
@@ -1368,8 +1397,12 @@ function launchMatch(
     : mode === 'pvp' ? pvpAwayTeamId : getPracticeAwayTeamId(homeTeamId);
   matchHomeTeamId = homeTeamId;
   matchAwayTeamId = awayTeamId;
-  const activeHomeRoster = mode === 'league' ? userRoster : dressRosterForTeam(userRoster, homeTeamId, 'association');
-  const activeAwayRoster = mode === 'league' ? opponentRoster : dressRosterForTeam(opponentRoster, awayTeamId, 'icon');
+  const homeSynergy = getActiveTeamSynergy(userRoster);
+  const awaySynergy = getActiveTeamSynergy(opponentRoster);
+  const boostedHomeRoster = applyTeamSynergy(userRoster, homeSynergy);
+  const boostedAwayRoster = applyTeamSynergy(opponentRoster, awaySynergy);
+  const activeHomeRoster = mode === 'league' ? boostedHomeRoster : dressRosterForTeam(boostedHomeRoster, homeTeamId, 'association');
+  const activeAwayRoster = mode === 'league' ? boostedAwayRoster : dressRosterForTeam(boostedAwayRoster, awayTeamId, 'icon');
   setScoreboardTeams(
     scoreboardTeamInfo(homeTeamId, 'HOME'),
     scoreboardTeamInfo(awayTeamId, mode === 'pvp' ? 'VIS' : 'CPU')
@@ -1397,6 +1430,14 @@ function launchMatch(
   } else {
     game.start(activeHomeRoster, activeAwayRoster, cpuSkill);
     pvpStarted = false;
+  }
+  const localSynergy = mode === 'pvp' && pvpRole === 'guest' ? awaySynergy : homeSynergy;
+  const opposingSynergy = mode === 'pvp' && pvpRole === 'guest' ? homeSynergy : awaySynergy;
+  if (localSynergy || opposingSynergy) {
+    game.announcement = localSynergy
+      ? localSynergy.name + ' 시너지 발동!'
+      : '상대 팀 ' + opposingSynergy!.name + ' 시너지 발동!';
+    game.announcementTimer = 2.8;
   }
   if (!new URLSearchParams(location.search).has('demo') && mode !== 'pvp') beginMatch();
   if (new URLSearchParams(location.search).has('demo')) game.demoMode = true;
