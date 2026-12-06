@@ -5,7 +5,7 @@ const path = require('node:path');
 const [playersPath, economyPath, localizationPath] = process.argv.slice(2);
 if (!playersPath || !economyPath || !localizationPath) throw new Error('Compiled players.js, economy.js and localization.js paths are required.');
 
-const { PLAYERS, PLAYERS_BY_POSITION, ALL_PLAYERS, STARTER_PLAYERS } = require(playersPath);
+const { PLAYERS, PLAYERS_BY_POSITION, ALL_PLAYERS, STARTER_PLAYERS, PHOTO_REVIEWED_PLAYER_SOURCES } = require(playersPath);
 const { poolSize, rarityOf, rarityScore, playerOverallRating, RARITY_ODDS, sortPlayersByRarity, normalizePlayerCollection, addPlayersToCollection } = require(economyPath);
 const { localizePlayerName } = require(localizationPath);
 const positions = ['PG', 'SG', 'SF', 'PF', 'C'];
@@ -130,10 +130,18 @@ assert.equal(playerByName('J. Murray').appearance.hairStyle, 'afro');
 const curry = playerByName('S. Curry');
 const haliburton = playerByName('T. Haliburton');
 const westbrook = playerByName('R. Westbrook');
+const dirk = playerByName('D. Nowitzki');
 assert.deepEqual(curry.stats, { speed: 9.5, threePoint: 10, dunk: 4.2, defense: 6.3 });
 assert.deepEqual(haliburton.stats, { speed: 7.7, threePoint: 9.9, dunk: 5.8, defense: 6.7 }, 'Haliburton must keep his original, untuned-up base ratings.');
 assert.deepEqual(westbrook.stats, { speed: 10, threePoint: 6.5, dunk: 10, defense: 8.5 }, 'Russell Westbrook must retain his signature explosive athleticism, dunking and improved defense ratings.');
 assert.equal(rarityOf(westbrook), 'legend', 'Russell Westbrook must be classified as Legend.');
+assert.equal(rarityOf(dirk), 'legend', 'Dirk Nowitzki must be classified as Legend.');
+assert.equal(dirk.position, 'PF');
+assert.equal(dirk.number, 41);
+assert.equal(dirk.appearance.hairStyle, 'short', 'Dirk should keep his short light-brown/blond signature hair.');
+assert.equal(dirk.appearance.beardStyle, 'stubble', 'Dirk should keep his short beard/stubble from the official headshot.');
+assert.equal(dirk.appearance.headShape, 'long');
+assert.ok(PHOTO_REVIEWED_PLAYER_SOURCES.some(([name, source]) => name === 'D. Nowitzki' && source === 'turn268224image0'), 'Dirk official headshot must be recorded in the photo review audit.');
 assert.equal(rarityOf(curry), 'legend', 'Stephen Curry must remain in the Legend tier.');
 assert.equal(rarityOf(haliburton), 'epic', 'Tyrese Haliburton keeps his previous Epic tier without a rating boost.');
 
