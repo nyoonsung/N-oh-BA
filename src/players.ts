@@ -634,6 +634,10 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'D. Sprewell': { hairStyle: 'braids', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
   'J. Stackhouse': { hairStyle: 'bald', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
   'M. Ginobili': { hairStyle: 'bald', beardStyle: 'stubble', hairColor: '#49352d', hairAccentColor: '#98704d', facialHairColor: '#59402f', headShape: 'long' },
+  'T. Chambers': { hairStyle: 'short', beardStyle: 'none', hairColor: '#76533a', hairAccentColor: '#b18b65', facialHairColor: '#59402f', headShape: 'long' },
+  'K. Vandeweghe': { hairStyle: 'short', beardStyle: 'none', hairColor: '#98724d', hairAccentColor: '#c9a575', facialHairColor: '#80654c', headShape: 'long' },
+  'B. Dandridge': { hairStyle: 'short', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square' },
+  'J. Posey': { hairStyle: 'bald', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round' },
   'K. Oubre Jr.': { hairStyle: 'afro', beardStyle: 'goatee', hairColor: '#743c2c', hairAccentColor: '#b96d4e', facialHairColor: '#211a1b', headShape: 'round', armTattoos: true },
   'T. Murphy III': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round' },
   'M. Porter Jr.': { skinTone: 'tan', hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'long' },
@@ -1228,7 +1232,11 @@ export const PHOTO_REVALIDATED_OFFICIAL_SOURCES: Array<[string, string]> = [
   ['J. Isaac SF', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1628371.png'],
   ['J. Crowder', 'https://cdn.nba.com/headshots/nba/latest/1040x760/203109.png'],
   ['T. Ariza', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2772.png'],
-  ['S. Battier', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2203.png']
+  ['S. Battier', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2203.png'],
+  ['T. Chambers', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1472.png'],
+  ['K. Vandeweghe', 'https://cdn.nba.com/headshots/nba/latest/1040x760/78404.png'],
+  ['B. Dandridge', 'https://cdn.nba.com/headshots/nba/latest/1040x760/76500.png'],
+  ['J. Posey', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1899.png']
 ];
 
 const POSITION_STAT_INDEX: Record<Position, number> = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 };
