@@ -131,6 +131,12 @@ const curry = playerByName('S. Curry');
 const haliburton = playerByName('T. Haliburton');
 const westbrook = playerByName('R. Westbrook');
 const dirk = playerByName('D. Nowitzki');
+const duncan = playerByName('T. Duncan');
+const malone = playerByName('K. Malone');
+const barkley = playerByName('C. Barkley');
+const garnett = playerByName('K. Garnett');
+const kemp = playerByName('S. Kemp');
+const webber = playerByName('C. Webber');
 assert.deepEqual(curry.stats, { speed: 9.5, threePoint: 10, dunk: 4.2, defense: 6.3 });
 assert.deepEqual(haliburton.stats, { speed: 7.7, threePoint: 9.9, dunk: 5.8, defense: 6.7 }, 'Haliburton must keep his original, untuned-up base ratings.');
 assert.deepEqual(westbrook.stats, { speed: 10, threePoint: 6.5, dunk: 10, defense: 8.5 }, 'Russell Westbrook must retain his signature explosive athleticism, dunking and improved defense ratings.');
@@ -142,6 +148,28 @@ assert.equal(dirk.appearance.hairStyle, 'short', 'Dirk should keep his short lig
 assert.equal(dirk.appearance.beardStyle, 'stubble', 'Dirk should keep his short beard/stubble from the official headshot.');
 assert.equal(dirk.appearance.headShape, 'long');
 assert.ok(PHOTO_REVIEWED_PLAYER_SOURCES.some(([name, source]) => name === 'D. Nowitzki' && source === 'turn268224image0'), 'Dirk official headshot must be recorded in the photo review audit.');
+assert.equal(duncan.appearance.hairStyle, 'short');
+assert.equal(duncan.appearance.beardStyle, 'stubble');
+assert.equal(malone.appearance.hairStyle, 'bald');
+assert.equal(malone.appearance.beardStyle, 'mustache');
+assert.equal(barkley.appearance.hairStyle, 'bald');
+assert.equal(barkley.appearance.beardStyle, 'mustache');
+assert.equal(garnett.appearance.hairStyle, 'bald');
+assert.equal(garnett.appearance.beardStyle, 'goatee');
+assert.equal(kemp.appearance.hairStyle, 'buzz', 'Shawn Kemp should have a close-cropped buzz cut, not a fully bald head.');
+assert.equal(webber.appearance.hairStyle, 'short');
+assert.equal(webber.appearance.beardStyle, 'goatee');
+assert.equal(webber.appearance.headShape, 'square');
+for (const [name, source] of [
+  ['T. Duncan', 'turn719683image0'],
+  ['K. Malone', 'turn719683image2'],
+  ['C. Barkley', 'turn902297image0'],
+  ['K. Garnett', 'turn719683image3'],
+  ['S. Kemp', 'turn719683image4'],
+  ['C. Webber', 'turn719683image1']
+]) {
+  assert.ok(PHOTO_REVIEWED_PLAYER_SOURCES.some(([reviewedName, reviewedSource]) => reviewedName === name && reviewedSource === source), name + ' official photo must be recorded in the audit.');
+}
 assert.equal(rarityOf(curry), 'legend', 'Stephen Curry must remain in the Legend tier.');
 assert.equal(rarityOf(haliburton), 'epic', 'Tyrese Haliburton keeps his previous Epic tier without a rating boost.');
 
@@ -338,7 +366,7 @@ assert.equal(PLAYERS.find((player) => player.name === 'J. Posey').appearance.bea
 
 
 const photoReviewed = require(playersPath).PHOTO_REVIEWED_PLAYER_SOURCES;
-assert.equal(photoReviewed.length, 48, 'The visual-review audit list must contain 48 individually checked players.');
+assert.equal(photoReviewed.length, 54, 'The visual-review audit list must contain 54 individually checked players.');
 assert.equal(new Set(photoReviewed.map(([name]) => name)).size, photoReviewed.length, 'Every photo-reviewed player must be listed once.');
 for (const [name, sourceRef] of photoReviewed) {
   assert.ok(PLAYERS.some((player) => player.name === name), 'Photo review must map to a roster player: ' + name);
