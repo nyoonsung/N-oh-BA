@@ -8,6 +8,7 @@ if (!playersPath || !economyPath || !localizationPath) throw new Error('Compiled
 const { PLAYERS, PLAYERS_BY_POSITION, ALL_PLAYERS, STARTER_PLAYERS, PHOTO_REVIEWED_PLAYER_SOURCES } = require(playersPath);
 const { poolSize, rarityOf, rarityScore, playerOverallRating, RARITY_ODDS, sortPlayersByRarity, normalizePlayerCollection, addPlayersToCollection } = require(economyPath);
 const { localizePlayerName } = require(localizationPath);
+const gmSource = fs.readFileSync(path.join(__dirname, '../src/gm.ts'), 'utf8');
 const positions = ['PG', 'SG', 'SF', 'PF', 'C'];
 
 assert.equal(PLAYERS.length, 500, 'The draw pool must contain exactly 500 players.');
@@ -662,6 +663,18 @@ assert.equal(tierFor('B. James'), 'common', 'Bronny James must be common based o
 assert.equal(tierFor('A. Ginobili'), 'epic', 'Manu Ginobili must remain a high-tier player under the stat-led system.');
 assert.equal(tierFor('M. Ginobili'), 'epic', 'Duplicate Manu Ginobili roster entry must share the same rarity.');
 assert.equal(playerOverallRating(PLAYERS.find((player) => player.name === 'A. Ginobili')), playerOverallRating(PLAYERS.find((player) => player.name === 'M. Ginobili')), 'Duplicate Manu Ginobili entries must use matched game attributes.');
+
+assert.ok(gmSource.includes('let accountSelectionVersion = 0;'), 'GM account view must track account selection versions.');
+assert.ok(gmSource.includes('function isCurrentSelection(username: string, selectionVersion: number)'), 'GM mutations must check which account is currently selected.');
+assert.ok(gmSource.includes('normalizeAccountDetail(result.account, username)'), 'GM account detail responses must match the selected username before rendering.');
+assert.ok(gmSource.includes('await afterChange(result,') && gmSource.includes('targetUsername, selectionVersion'), 'Late GM mutation responses must not replace another selected account.');
+assert.ok(gmSource.includes('const ownedPlayers = sortPlayersByRarity('), 'GM owned players must be sorted by rarity.');
+assert.ok(gmSource.includes('sortPlayersByRarity(matches)'), 'GM player browser must sort search results by rarity.');
+assert.ok(gmSource.includes("if (!selected) { renderAccounts(); return; }"), 'GM account list must clear the previous active row while the next account is loading.');
+assert.ok(gmSource.includes('playerRarityFilter.addEventListener'), 'GM player browser must support rarity selection.');
+for (const tierOption of ['value="legend"', 'value="epic"', 'value="rare"', 'value="common"', 'value="starter"', 'value="all"']) {
+  assert.ok(gmSource.includes(tierOption), 'GM rarity browser must expose tier option ' + tierOption);
+}
 
 console.log('Current rarity pool sizes:', {
   common: poolSize('common'),

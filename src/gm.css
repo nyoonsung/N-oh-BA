@@ -402,3 +402,8 @@ body::before {
   html { scroll-behavior: auto; }
   button, .gm-account-row, .gm-player-row, .gm-owned-row { transition: none !important; }
 }
+
+.gm-select-input{width:100%;min-height:42px;margin:0 0 10px;padding:9px 12px;color:#fff2d6;background:#081626;border:1px solid #415a77;border-radius:0;font:inherit;outline:none}
+.gm-select-input:focus{border-color:#e7c879;box-shadow:0 0 0 2px #e7c87933}
+.gm-result-summary{margin:4px 0 2px;color:#e7c879;font-size:10px;font-weight:900;letter-spacing:.03em}
+.gm-player-results{max-height:290px}
