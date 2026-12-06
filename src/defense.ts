@@ -1,5 +1,13 @@
 import { clamp } from './constants';
 
+/** Boost CPU effectiveness by 1.7x without collapsing upper difficulty tiers. */
+export const AI_DIFFICULTY_BOOST_MULTIPLIER = 1.7;
+
+export function boostAiDifficulty(skill: number): number {
+  const normalized = Number.isFinite(skill) ? clamp(skill, 0, 1) : 0;
+  return 1 - Math.pow(1 - normalized, AI_DIFFICULTY_BOOST_MULTIPLIER);
+}
+
 export function stealAttemptReach(userControlled: boolean): number {
   return userControlled ? 64 : 52;
 }
@@ -14,25 +22,25 @@ export function stealFailureStun(userControlled: boolean): number {
 
 /** AI defenders close the gap enough to pressure the handle without reaching from across the court. */
 export function aiStealTriggerReach(skill: number): number {
-  return Math.min(stealAttemptReach(false), 13 * (2.7 + clamp(skill, 0, 1) * 1.4));
+  return Math.min(stealAttemptReach(false), 13 * (2.9 + clamp(skill, 0, 1) * 1.5));
 }
 
 /** Per-update trigger chance; the separate stealAttemptChance still decides whether the reach-in succeeds. */
 export function aiStealTriggerChance(skill: number, defense: number): number {
-  return clamp((0.0025 + clamp(skill, 0, 1) * 0.0055) * (Math.max(0, defense) / 7), 0, 0.012);
+  return clamp((0.0035 + clamp(skill, 0, 1) * 0.007) * (Math.max(0, defense) / 7), 0, 0.018);
 }
 
 /** AI reacts sooner and from farther away as difficulty increases. */
 export function aiBlockTriggerReach(skill: number): number {
-  return 52 + clamp(skill, 0, 1) * 20;
+  return 52 + clamp(skill, 0, 1) * 24;
 }
 
 export function aiBlockReactionDelay(skill: number): number {
-  return 0.08 + (1 - clamp(skill, 0, 1)) * 0.12;
+  return 0.06 + (1 - clamp(skill, 0, 1)) * 0.12;
 }
 
 export function aiBlockTriggerChance(skill: number): number {
-  return 0.28 + clamp(skill, 0, 1) * 0.48;
+  return 0.34 + clamp(skill, 0, 1) * 0.56;
 }
 
 export function stealAttemptChance(
