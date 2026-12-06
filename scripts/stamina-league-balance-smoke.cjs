@@ -233,3 +233,47 @@ assert.equal(seasonAwards.allDefensiveTeams.length, 2);
 assert.ok(seasonAwards.allNbaTeams[0].players.length <= 5);
 assert.ok(seasonAwards.allDefensiveTeams[0].players.length <= 5);
 console.log('NBA awards checks passed: 30-team player stats, actual game box-score recording, Rookie of the Year, Most Improved, regular-season leaders, All-NBA, All-Defensive and Finals MVP.');
+
+
+// Every award won by the user's franchise pays 150G once per season. Individual
+// categories, Finals MVP and each All-League team selection are separate honors.
+const rewardPlayer = seasonAwards.finalsMvp;
+assert.ok(rewardPlayer && rewardPlayer.teamId === 'BKN');
+const opponentAwardPlayer = {
+  ...rewardPlayer,
+  playerKey: 'BOS|Derrick White|9',
+  teamId: 'BOS',
+  name: 'Derrick White'
+};
+const rewardAwards = {
+  ...seasonAwards,
+  categories: [
+    { id: 'mvp', title: '정규시즌 MVP', winner: rewardPlayer },
+    { id: 'dpoy', title: '올해의 수비수', winner: opponentAwardPlayer }
+  ],
+  finalsMvp: rewardPlayer,
+  allNbaTeams: [{ title: '올-NBA 퍼스트 팀', players: [rewardPlayer] }],
+  allDefensiveTeams: [{ title: '올-디펜시브 퍼스트 팀', players: [rewardPlayer] }],
+  allRookieTeam: [rewardPlayer]
+};
+const rewardCareer = {
+  version: 1, favoriteTeamId: 'BKN', championships: 0, aiLevel: 1, seasonsPlayed: 3,
+  season: { ...syntheticAwardsSeason, awards: rewardAwards }
+};
+const firstSettlement = league.settleSeasonAwardRewards(league.createLeagueCareer(), rewardCareer);
+assert.equal(firstSettlement.awardCount, 5, 'Only honors won by the selected franchise should count.');
+assert.equal(firstSettlement.rewardGold, 750, 'Each of five franchise honors must pay 150G.');
+assert.equal(firstSettlement.career.awardRewardClaims.length, 5);
+const repeatedSettlement = league.settleSeasonAwardRewards(firstSettlement.career, rewardCareer);
+assert.equal(repeatedSettlement.rewardGold, 0, 'Saving the same season awards again must never pay twice.');
+assert.equal(repeatedSettlement.awardCount, 0);
+const nextSeasonWithoutAwards = {
+  ...rewardCareer,
+  seasonsPlayed: 4,
+  season: { ...rewardCareer.season, number: 4, awards: undefined }
+};
+const carriedLedger = league.settleSeasonAwardRewards(firstSettlement.career, nextSeasonWithoutAwards);
+const staleSeasonReplay = league.settleSeasonAwardRewards(carriedLedger.career, rewardCareer);
+assert.equal(staleSeasonReplay.rewardGold, 0, 'A stale tab replaying a prior season must not re-claim its awards.');
+assert.equal(staleSeasonReplay.career.awardRewardClaims.length, 5);
+console.log('Season award reward checks passed: franchise-only honors, 150G per honor, and lifetime duplicate-claim protection.');
