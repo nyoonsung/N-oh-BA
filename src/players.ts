@@ -921,7 +921,12 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
 /** Select signature ratings that should not be weakened by the generic roster tuning pass. */
 const SIGNATURE_STAT_OVERRIDES: Record<string, Partial<PlayerProfile['stats']>> = {
   'S. Curry': { speed: 9.5, threePoint: 10.0, dunk: 4.2, defense: 6.3 },
-  'R. Westbrook': { speed: 10.0, threePoint: 6.5, dunk: 10.0, defense: 8.5 },
+  // Preserve Westbrook's below-elite deep shooting while reflecting his MVP-era burst,
+  // finishing pressure, rebounding range and disruptive athletic defense.
+  'R. Westbrook': { speed: 10.0, threePoint: 6.8, dunk: 10.0, defense: 9.0 },
+  // Dirk's elite floor-spacing and touch are signature traits; the remaining ratings
+  // reflect his size, functional mobility, interior finishing and sound positioning.
+  'D. Nowitzki': { speed: 7.5, threePoint: 10.0, dunk: 8.0, defense: 8.5 },
 };
 
 
