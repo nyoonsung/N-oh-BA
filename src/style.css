@@ -4082,3 +4082,52 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .roster-search-box > span { font-size: 8px; }
   .roster-search-box input { font-size: 10px; }
 }
+
+
+/* Historical team-season synergy search inside the permanent player collection. */
+.collection-synergy-filter-row {
+  display: grid;
+  grid-template-columns: auto minmax(180px, 1fr);
+  align-items: center;
+  gap: 7px 11px;
+  margin: 0 0 13px;
+  padding: 9px 11px;
+  background: linear-gradient(145deg, rgba(20, 37, 58, .92), rgba(14, 27, 44, .96));
+  border: 1px solid rgba(120, 171, 202, .24);
+  border-radius: 8px;
+}
+.collection-synergy-filter-row[hidden] { display: none !important; }
+.collection-synergy-filter-row > label {
+  color: #e7c879;
+  font: 900 10px "Malgun Gothic", sans-serif;
+  white-space: nowrap;
+}
+.collection-synergy-filter-row > select {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 10px;
+  color: #eff6ff;
+  background: #14243a;
+  border: 1px solid rgba(123, 170, 202, .38);
+  border-radius: 6px;
+  font: 800 10px "Malgun Gothic", sans-serif;
+}
+.collection-synergy-filter-row > select:focus-visible {
+  outline: 2px solid rgba(231, 200, 121, .85);
+  outline-offset: 2px;
+}
+.collection-synergy-filter-row > span {
+  grid-column: 2;
+  color: #819bb7;
+  font: 800 8px/1.35 "Malgun Gothic", sans-serif;
+}
+@media (max-width: 620px) {
+  .collection-synergy-filter-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    padding: 8px;
+  }
+  .collection-synergy-filter-row > span { grid-column: 1; }
+  .collection-synergy-filter-row > select { min-height: 38px; font-size: 9px; }
+}

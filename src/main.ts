@@ -6,7 +6,7 @@ import {
   getGold, getOwnedPlayers, getCollectedPlayers, isOwned, collectionCount, getSavedLineup, ownedCount, poolSize, rarityOf, sortPlayersByRarity, saveLineup, sellOwnedPlayer, sellOwnedPlayers, totalPlayerCount, type DrawResult
 } from './progress';
 import { localizePlayerName } from './localization';
-import { applyTeamSynergy, getActiveTeamSynergy, getEligibleTeamSynergies, getTeamSynergyProgress, getTeamSynergiesForPlayer, ALL_SYNERGIES } from './synergy';
+import { applyTeamSynergy, getActiveTeamSynergy, getEligibleTeamSynergies, getTeamSynergyProgress, getTeamSynergiesForPlayer, TEAM_SYNERGIES, ALL_SYNERGIES } from './synergy';
 import { drawPlayerPortrait } from './player-sprite';
 import { prewarmPlayerSprites, trimPlayerSpriteCache } from './pixel-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
@@ -177,6 +177,13 @@ app.innerHTML = `
                 <button class="tab" type="button" data-rarity-filter="common">일반</button>
                 <button class="tab" type="button" data-rarity-filter="starter">기본</button>
               </div>
+            </div>
+            <div class="collection-synergy-filter-row" id="collection-synergy-filter-row" hidden>
+              <label for="collection-synergy-filter">팀 시너지로 찾기</label>
+              <select id="collection-synergy-filter" aria-label="역대 팀 시너지 선택">
+                <option value="">전체 팀 시너지</option>
+              </select>
+              <span>선택한 역대 팀·시즌의 선수만 표시</span>
             </div>
             <div class="bulk-sale-toolbar" id="bulk-sale-toolbar" hidden>
               <label class="bulk-sale-select-all"><input id="bulk-sale-select-all" type="checkbox"><span>현재 검색 결과 모두 선택</span></label>
@@ -743,6 +750,8 @@ const rosterCollectionTab = document.querySelector<HTMLButtonElement>('#roster-c
 const rosterSearchInput = document.querySelector<HTMLInputElement>('#roster-search')!;
 const rosterSearchCount = document.querySelector<HTMLSpanElement>('#roster-search-count')!;
 const rarityFilterTabs = document.querySelector<HTMLDivElement>('#rarity-filter-tabs')!;
+const collectionSynergyFilterRow = document.querySelector<HTMLDivElement>('#collection-synergy-filter-row')!;
+const collectionSynergyFilter = document.querySelector<HTMLSelectElement>('#collection-synergy-filter')!;
 const rosterEyebrow = document.querySelector<HTMLElement>('.roster-main-heading p')!;
 const rosterHeading = document.querySelector<HTMLElement>('.roster-main-heading h3')!;
 const bulkSaleToolbar = document.querySelector<HTMLDivElement>('#bulk-sale-toolbar')!;
@@ -833,8 +842,17 @@ let activePosition: Position | 'ALL' = 'ALL';
 let activeRosterView: 'select' | 'sell' | 'collection' = 'select';
 let activeCollectionRarity: 'ALL' | 'legend' | 'epic' | 'rare' | 'common' | 'starter' = 'ALL';
 let rosterSearchQuery = '';
+let activeCollectionSynergyId = '';
 const COLLECTION_RARITY_ORDER = ['legend', 'epic', 'rare', 'common', 'starter'] as const;
 const COLLECTION_PLAYERS = sortPlayersByRarity([...PLAYERS, ...STARTER_PLAYERS]);
+const TEAM_SYNERGY_SEARCH_NAMES = new Map<string, string[]>();
+for (const synergy of TEAM_SYNERGIES) {
+  for (const playerId of synergy.playerIds) {
+    const names = TEAM_SYNERGY_SEARCH_NAMES.get(playerId) ?? [];
+    names.push(synergy.name, synergy.id);
+    TEAM_SYNERGY_SEARCH_NAMES.set(playerId, names);
+  }
+}
 let playerSelling = false;
 const selectedSalePlayerIds = new Set<string>();
 let focusedPlayer: PlayerProfile = STARTER_PLAYERS[0];
@@ -897,17 +915,22 @@ function escapeText(value: string): string {
   return value.replace(/[&<>"']/g, (char) => HTML_ENTITIES[char] ?? char);
 }
 
+function normalizeRosterSearchText(value: string): string {
+  return value.normalize('NFKC').toLocaleLowerCase('ko-KR').replace(/[\\s\\-–—·_]/g, '');
+}
+
 function matchesRosterSearch(player: PlayerProfile): boolean {
-  const query = rosterSearchQuery.trim().toLocaleLowerCase('ko-KR');
+  const query = normalizeRosterSearchText(rosterSearchQuery.trim());
   if (!query) return true;
   const searchable = [
     player.name,
     localizePlayerName(player.name),
     player.position,
     String(player.number),
-    '#' + player.number
-  ].join(' ').toLocaleLowerCase('ko-KR');
-  return searchable.includes(query);
+    '#' + player.number,
+    ...(TEAM_SYNERGY_SEARCH_NAMES.get(player.id) ?? [])
+  ].join(' ');
+  return normalizeRosterSearchText(searchable).includes(query);
 }
 
 function drawMiniPlayer(target: HTMLCanvasElement, player: PlayerProfile, teamIndex = 0): void {
@@ -989,9 +1012,12 @@ function renderRoster(preserveScroll = false): void {
   const visibleOwned = owned.filter((player) =>
     (activePosition === 'ALL' || player.position === activePosition) && matchesRosterSearch(player)
   );
+  const selectedTeamSynergy = TEAM_SYNERGIES.find((synergy) => synergy.id === activeCollectionSynergyId);
+  const selectedTeamSynergyPlayerIds = selectedTeamSynergy ? new Set(selectedTeamSynergy.playerIds) : null;
   const visibleCollection = COLLECTION_PLAYERS.filter((player) =>
     (activePosition === 'ALL' || player.position === activePosition) &&
     (activeCollectionRarity === 'ALL' || rarityOf(player) === activeCollectionRarity) &&
+    (!selectedTeamSynergyPlayerIds || selectedTeamSynergyPlayerIds.has(player.id)) &&
     matchesRosterSearch(player)
   );
   const visible = activeRosterView === 'collection' ? visibleCollection : visibleOwned;
@@ -1003,9 +1029,11 @@ function renderRoster(preserveScroll = false): void {
     ? '도감 ' + collectionCount() + ' / ' + totalPlayerCount()
     : '보유 ' + ownedCount() + ' / ' + totalPlayerCount();
   rosterSearchInput.placeholder = activeRosterView === 'collection'
-    ? '도감에서 이름·등번호·포지션 검색'
+    ? '선수·팀 시너지 이름·등번호 검색'
     : '보유 선수 이름·등번호·포지션 검색';
   rosterSearchCount.textContent = '검색 결과 ' + visible.length.toLocaleString('ko-KR') + '명';
+  collectionSynergyFilterRow.hidden = activeRosterView !== 'collection';
+  collectionSynergyFilter.value = activeCollectionSynergyId;
   rosterSelectTab.classList.toggle('active', activeRosterView === 'select');
   rosterSellTab.classList.toggle('active', activeRosterView === 'sell');
   rosterCollectionTab.classList.toggle('active', activeRosterView === 'collection');
@@ -1027,7 +1055,9 @@ function renderRoster(preserveScroll = false): void {
       ? '판매 가능 ' + sellableCount + '명 · 일반 40G / 레어 75G / 에픽 140G / 전설 260G · 기본 지급 선수는 판매 보호됩니다.'
       : '현재 필터에 판매 가능한 선수가 없습니다. 기본 지급 선수는 판매 보호됩니다.';
   } else if (activeRosterView === 'collection') {
-    rosterTip.textContent = '전체 ' + totalPlayerCount() + '명 · 누적 등록 ' + collectionCount() + '명 · 현재 보유 ' + ownedCount() + '명 · 판매한 선수도 도감에 계속 남습니다. 카드의 시너지 표시는 국가대표·역대 팀/시즌·가족 조합 소속입니다.';
+    rosterTip.textContent = '전체 ' + totalPlayerCount() + '명 · 누적 등록 ' + collectionCount() + '명 · 현재 보유 ' + ownedCount() + '명' +
+      (selectedTeamSynergy ? ' · 선택 시너지: ' + selectedTeamSynergy.name + ' (' + selectedTeamSynergy.playerIds.length + '명)' : '') +
+      ' · 선수 검색창에 팀 이름이나 시즌을 입력해도 관련 선수를 찾을 수 있습니다. 판매한 선수도 도감에 계속 남습니다.';
   } else {
     rosterTip.textContent = visible.length === 0
       ? (rosterSearchQuery.trim() ? '검색 결과가 없습니다. 다른 이름이나 등번호로 검색해 보세요.' : '이 포지션 선수가 아직 없어요. 경기에서 골드를 모아 선수를 뽑아 보세요.')
@@ -1071,9 +1101,9 @@ function renderRoster(preserveScroll = false): void {
       }).join('');
       return '<section class="collection-tier-group" data-rarity-group="' + rarity + '">' +
         '<header class="collection-tier-heading"><strong>' + RARITY_LABEL[rarity] + '</strong>' +
-        '<span>해금 ' + unlockedInTier + ' / ' + players.length + '명</span></header>' +
+        '<span>등록 ' + unlockedInTier + ' / ' + players.length + '명</span></header>' +
         '<div class="collection-tier-grid">' + cards + '</div></section>';
-    }).join('') || '<div class="collection-empty">선택한 포지션과 등급에 해당하는 선수가 없습니다.</div>';
+    }).join('') || '<div class="collection-empty">선택한 포지션·등급·팀 시너지·검색 조건에 맞는 선수가 없습니다.</div>';
   } else if (activeRosterView === 'select') {
     rosterGrid.innerHTML = visible.map((player) => {
       const stats = [player.stats.speed, player.stats.threePoint, player.stats.dunk, player.stats.defense];
@@ -1263,6 +1293,13 @@ rosterGrid.addEventListener('change', (event) => {
   syncBulkSaleControls();
 });
 
+TEAM_SYNERGIES
+  .slice()
+  .sort((a, b) => a.name.localeCompare(b.name, 'ko-KR'))
+  .forEach((synergy) => {
+    collectionSynergyFilter.add(new Option(synergy.name + ' · ' + synergy.bonusLabel, synergy.id));
+  });
+
 rosterSearchInput.addEventListener('input', () => {
   rosterSearchQuery = rosterSearchInput.value;
   renderRoster(true);
@@ -1278,6 +1315,12 @@ rosterSellTab.addEventListener('click', () => {
 });
 rosterCollectionTab.addEventListener('click', () => {
   activeRosterView = 'collection';
+  renderRoster();
+});
+collectionSynergyFilter.addEventListener('change', () => {
+  activeCollectionSynergyId = TEAM_SYNERGIES.some((synergy) => synergy.id === collectionSynergyFilter.value)
+    ? collectionSynergyFilter.value
+    : '';
   renderRoster();
 });
 rarityFilterTabs.addEventListener('click', (event) => {

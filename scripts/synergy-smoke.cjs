@@ -26,6 +26,14 @@ for (const synergy of ALL_SYNERGIES) {
 assert.deepEqual(getTeamSynergiesForPlayer('unknown-player'), []);
 assert.ok(getTeamSynergiesForPlayer('PG-01').some((item) => item.id === 'family-curry'));
 assert.ok(getTeamSynergiesForPlayer('SG-61').some((item) => item.id === 'family-james'));
+assert.ok(getTeamSynergiesForPlayer('PG-01').some((item) => item.id === 'warriors-15-16'));
+assert.ok(getTeamSynergiesForPlayer('SG-11').some((item) => item.id === 'bulls-95-96'));
+for (const synergy of TEAM_SYNERGIES) {
+  for (const id of synergy.playerIds) {
+    assert.ok(getTeamSynergiesForPlayer(id).some((entry) => entry.id === synergy.id),
+      'Every historical team synergy must be searchable from each listed player: ' + synergy.id + ' / ' + id);
+  }
+}
 
 // Bulls seasons and Warriors seasons keep their manual overlapping-season choice.
 const bulls = [player('SG-11'), player('SF-11'), player('PF-16')];
