@@ -982,7 +982,7 @@ function renderRoster(): void {
       ? '판매 가능 ' + sellableCount + '명 · 일반 40G / 레어 75G / 에픽 140G / 전설 260G · 기본 지급 선수는 판매 보호됩니다.'
       : '현재 필터에 판매 가능한 선수가 없습니다. 기본 지급 선수는 판매 보호됩니다.';
   } else if (activeRosterView === 'collection') {
-    rosterTip.textContent = '전체 ' + totalPlayerCount() + '명 · 해금 ' + ownedCount() + '명 · 카드의 시너지 표시는 역대 팀·시즌 및 가족 조합 소속입니다. 팀 시너지는 같은 팀 선수 3명, 가족 시너지는 표시된 가족 구성원 전원을, 국가 시너지는 해당 대표팀 선수 3명을 선발하면 발동합니다.';
+    rosterTip.textContent = '전체 ' + totalPlayerCount() + '명 · 해금 ' + ownedCount() + '명 · 카드의 시너지 표시는 국가대표·역대 팀/시즌·가족 조합 소속입니다. 팀 시너지는 같은 팀 선수 3명, 가족 시너지는 표시된 가족 구성원 전원을, 국가 시너지는 해당 대표팀 선수 3명을 선발하면 발동합니다.';
   } else {
     rosterTip.textContent = visible.length === 0
       ? '이 포지션 선수가 아직 없어요. 경기에서 골드를 모아 선수를 뽑아 보세요.'
