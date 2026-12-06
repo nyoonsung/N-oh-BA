@@ -3,7 +3,7 @@ import { FIXED_DT } from './constants';
 import { PLAYERS, STARTER_PLAYERS, findPlayer, type PlayerProfile, type Position } from './players';
 import {
   DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, RARITY_LABEL, RARITY_ODDS, SELL_PRICE, awardMatchGold, canDraw, drawPlayers,
-  getGold, getOwnedPlayers, getSavedLineup, ownedCount, poolSize, rarityOf, saveLineup, sellOwnedPlayer, sellOwnedPlayers, totalPlayerCount, type DrawResult
+  getGold, getOwnedPlayers, getSavedLineup, ownedCount, poolSize, rarityOf, sortPlayersByRarity, saveLineup, sellOwnedPlayer, sellOwnedPlayers, totalPlayerCount, type DrawResult
 } from './progress';
 import { localizePlayerName } from './localization';
 import { drawPlayerPortrait } from './player-sprite';
@@ -902,7 +902,7 @@ function toggleFocusedPlayer(): void {
  * taps responsive and avoids re-creating 100 portrait canvases per tap.
  */
 function renderRoster(): void {
-  const owned = getOwnedPlayers();
+  const owned = sortPlayersByRarity(getOwnedPlayers());
   const visible = activePosition === 'ALL' ? owned : owned.filter((player) => player.position === activePosition);
   const sellableCount = visible.filter((player) => rarityOf(player) !== 'starter').length;
   const ownedSellableIds = new Set(owned.filter((player) => rarityOf(player) !== 'starter').map((player) => player.id));
@@ -978,9 +978,9 @@ function renderRoster(): void {
 }
 
 function getVisibleSellablePlayers(): PlayerProfile[] {
-  return getOwnedPlayers().filter((player) =>
+  return sortPlayersByRarity(getOwnedPlayers().filter((player) =>
     rarityOf(player) !== 'starter' && (activePosition === 'ALL' || player.position === activePosition)
-  );
+  ));
 }
 
 function getSelectedSellablePlayers(): PlayerProfile[] {

@@ -594,13 +594,13 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'S. Curry': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#352821', hairAccentColor: '#76523b', facialHairColor: '#49352d', headShape: 'round', wristbands: true },
   'L. Doncic': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#76533a', hairAccentColor: '#a77a55', facialHairColor: '#59402f', headShape: 'square', browStyle: 'heavy' },
   'C. Paul': { hairStyle: 'fade', beardStyle: 'stubble', hairColor: '#17171b', hairAccentColor: '#55515a', facialHairColor: '#17171b', headShape: 'round', wristbands: true },
-  'J. Morant': { hairStyle: 'dreads', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#5c4638', facialHairColor: '#211a1b', headShape: 'round', headband: true, headbandColor: '#f2eee6', armTattoos: true },
+  'J. Morant': { hairStyle: 'dreads', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#5c4638', facialHairColor: '#211a1b', headShape: 'round', headband: false, armTattoos: true },
   'R. Westbrook': { hairStyle: 'fade', beardStyle: 'none', hairColor: '#16151a', hairAccentColor: '#514047', facialHairColor: '#211b1d', headShape: 'square', wristbands: true },
   'D. Lillard': { hairStyle: 'fade', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#4c3b33', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
   'K. Irving': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#554139', facialHairColor: '#21191a', headShape: 'round', armTattoos: true },
   'T. Young': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#79583d', hairAccentColor: '#a7835f', facialHairColor: '#70503b', headShape: 'long' },
   'S. Gilgeous-Alexander': { hairStyle: 'braids', beardStyle: 'goatee', hairColor: '#151419', hairAccentColor: '#4c3831', facialHairColor: '#1d1719', headShape: 'long', headband: true, headbandColor: '#f5f0e5', armTattoos: true },
-  'J. Holiday': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#171519', hairAccentColor: '#52413a', facialHairColor: '#211a1c', headShape: 'square', headband: true, headbandColor: '#f5f0e5', wristbands: true },
+  'J. Holiday': { hairStyle: 'braids', beardStyle: 'full_beard', hairColor: '#171519', hairAccentColor: '#52413a', facialHairColor: '#211a1c', headShape: 'square', headband: true, headbandColor: '#f5f0e5', wristbands: true },
   'D. Fox': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#151419', hairAccentColor: '#56443b', facialHairColor: '#211b1c', headShape: 'round', armTattoos: true },
   'J. Harden': { hairStyle: 'bald', beardStyle: 'full_beard', hairColor: '#18171a', hairAccentColor: '#514039', facialHairColor: '#21191a', headShape: 'round', armTattoos: true },
   'M. Johnson': { hairStyle: 'short', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#4d3a32', facialHairColor: '#1d1718', headShape: 'square' },
@@ -761,7 +761,7 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
 
   'D. Booker': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#201a19', hairAccentColor: '#60463a', facialHairColor: '#251c1b', headShape: 'square' },
   'J. Green SG': { hairStyle: 'braids', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
-  'D. Mitchell': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#564338', facialHairColor: '#20191a', headShape: 'round', armTattoos: true },
+  'D. Mitchell': { hairStyle: 'afro', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#564338', facialHairColor: '#20191a', headShape: 'round', armTattoos: true },
   'B. Beal': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#20191b', headShape: 'round', headband: true, headbandColor: '#f5f0e5' },
   'A. Edwards': { hairStyle: 'short', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#59453b', facialHairColor: '#20191b', headShape: 'square', armTattoos: true },
   'Z. LaVine': { hairStyle: 'fade', beardStyle: 'full_beard', hairColor: '#211a18', hairAccentColor: '#6a4935', facialHairColor: '#49352d', headShape: 'long' },
@@ -915,6 +915,12 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'T. Thompson C': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round' },
   'J. Thompson C': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#49352d', hairAccentColor: '#98704d', facialHairColor: '#59402f', headShape: 'square' },
   'K. Perkins C': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
+};
+
+/** Select signature ratings that should not be weakened by the generic roster tuning pass. */
+const SIGNATURE_STAT_OVERRIDES: Record<string, Partial<PlayerProfile['stats']>> = {
+  'S. Curry': { speed: 9.5, threePoint: 10.0, dunk: 4.2, defense: 6.3 },
+  'T. Haliburton': { speed: 8.9, threePoint: 9.9, dunk: 5.8, defense: 7.2 }
 };
 
 
@@ -1297,7 +1303,14 @@ export const PHOTO_REVALIDATED_OFFICIAL_SOURCES: Array<[string, string]> = [
   ['B. McAdoo', 'https://cdn.nba.com/headshots/nba/latest/1040x760/77498.png'],
   ['P. Gasol', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2200.png'],
   ['S. Kemp', 'https://cdn.nba.com/headshots/nba/latest/1040x760/431.png'],
-  ['B. Griffin', 'https://cdn.nba.com/headshots/nba/latest/1040x760/201933.png']
+  ['B. Griffin', 'https://cdn.nba.com/headshots/nba/latest/1040x760/201933.png'],
+  ['S. Curry', 'https://cdn.nba.com/headshots/nba/latest/1040x760/201939.png'],
+  ['J. Morant', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1630533.png'],
+  ['D. Fox', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1628368.png'],
+  ['J. Harden', 'https://cdn.nba.com/headshots/nba/latest/1040x760/201935.png'],
+  ['D. Rose', 'https://cdn.nba.com/headshots/nba/latest/1040x760/201565.png'],
+  ['D. Mitchell', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1628378.png'],
+  ['T. Haliburton', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1630169.png']
 ];
 
 const POSITION_STAT_INDEX: Record<Position, number> = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 };
@@ -1345,10 +1358,10 @@ function buildPlayer(position: Position, row: Row, index: number): PlayerProfile
       }
     },
     stats: {
-      speed: tuneStat(speed, index, 0, position),
-      threePoint: tuneStat(threePoint, index, 1, position),
-      dunk: tuneStat(dunk, index, 2, position),
-      defense: tuneStat(defense, index, 3, position)
+      speed: SIGNATURE_STAT_OVERRIDES[name]?.speed ?? tuneStat(speed, index, 0, position),
+      threePoint: SIGNATURE_STAT_OVERRIDES[name]?.threePoint ?? tuneStat(threePoint, index, 1, position),
+      dunk: SIGNATURE_STAT_OVERRIDES[name]?.dunk ?? tuneStat(dunk, index, 2, position),
+      defense: SIGNATURE_STAT_OVERRIDES[name]?.defense ?? tuneStat(defense, index, 3, position)
     }
   };
 }

@@ -6,7 +6,7 @@ const [playersPath, economyPath, localizationPath] = process.argv.slice(2);
 if (!playersPath || !economyPath || !localizationPath) throw new Error('Compiled players.js, economy.js and localization.js paths are required.');
 
 const { PLAYERS, PLAYERS_BY_POSITION, ALL_PLAYERS, STARTER_PLAYERS } = require(playersPath);
-const { poolSize, rarityOf, rarityScore, playerOverallRating, RARITY_ODDS } = require(economyPath);
+const { poolSize, rarityOf, rarityScore, playerOverallRating, RARITY_ODDS, sortPlayersByRarity } = require(economyPath);
 const { localizePlayerName } = require(localizationPath);
 const positions = ['PG', 'SG', 'SF', 'PF', 'C'];
 
@@ -43,7 +43,7 @@ const playerByName = (name) => {
 };
 assert.equal(playerByName('S. Curry').appearance.beardStyle, 'full_beard');
 assert.equal(playerByName('K. Irving').appearance.hairStyle, 'short');
-assert.equal(playerByName('J. Holiday').appearance.hairStyle, 'short');
+assert.equal(playerByName('J. Holiday').appearance.hairStyle, 'braids');
 assert.equal(playerByName('J. Holiday').appearance.beardStyle, 'full_beard');
 assert.equal(playerByName('D. Rose').appearance.hairStyle, 'braids');
 assert.equal(playerByName('J. Butler').appearance.accessories.headband, true);
@@ -119,14 +119,37 @@ assert.equal(playerByName('T. Rozier').appearance.hairStyle, 'buzz');
 assert.equal(playerByName('B. Davis').appearance.accessories.headband, true);
 assert.equal(playerByName('C. Sexton').appearance.hairStyle, 'afro');
 assert.equal(playerByName('M. Johnson').appearance.beardStyle, 'mustache');
-assert.equal(playerByName('J. Holiday').appearance.hairStyle, 'short');
+assert.equal(playerByName('J. Holiday').appearance.hairStyle, 'braids');
 assert.equal(playerByName('J. Holiday').appearance.accessories.headband, true);
+assert.equal(playerByName('J. Morant').appearance.accessories.headband, false);
+assert.equal(playerByName('D. Mitchell').appearance.hairStyle, 'afro');
 assert.equal(playerByName('R. Westbrook').appearance.beardStyle, 'none');
 assert.equal(playerByName('G. Payton').appearance.hairStyle, 'buzz');
 assert.equal(playerByName('J. Murray').appearance.hairStyle, 'afro');
 
+const curry = playerByName('S. Curry');
+const haliburton = playerByName('T. Haliburton');
+assert.deepEqual(curry.stats, { speed: 9.5, threePoint: 10, dunk: 4.2, defense: 6.3 });
+assert.deepEqual(haliburton.stats, { speed: 8.9, threePoint: 9.9, dunk: 5.8, defense: 7.2 });
+assert.equal(rarityOf(curry), 'legend', 'Stephen Curry must remain in the Legend tier.');
+assert.equal(rarityOf(haliburton), 'legend', 'Tyrese Haliburton must qualify for Legend through his game ratings.');
+
+const sortSample = [
+  PLAYERS.find((player) => rarityOf(player) === 'common'),
+  STARTER_PLAYERS[0],
+  PLAYERS.find((player) => rarityOf(player) === 'rare'),
+  curry,
+  PLAYERS.find((player) => rarityOf(player) === 'epic')
+];
+assert.ok(sortSample.every(Boolean), 'Every rarity tier should have a player available for the sort test.');
+assert.deepEqual(
+  sortPlayersByRarity(sortSample).map((player) => rarityOf(player)),
+  ['legend', 'epic', 'rare', 'common', 'starter'],
+  'Collection sorting must place the highest rarity first while keeping starters at the bottom.'
+);
+
 const revalidatedPhotos = require(playersPath).PHOTO_REVALIDATED_OFFICIAL_SOURCES;
-assert.equal(revalidatedPhotos.length, 183, 'The current visual recheck batch must contain one hundred eighty-three individually opened official headshots.');
+assert.equal(revalidatedPhotos.length, 190, 'The visual recheck ledger must contain one hundred ninety individually opened official headshots.');
 assert.equal(new Set(revalidatedPhotos.map(([name]) => name)).size, revalidatedPhotos.length, 'The rechecked headshot list must not contain duplicate player records.');
 for (const [name, sourceUrl] of revalidatedPhotos) {
   assert.ok(PLAYERS.some((player) => player.name === name), 'Rechecked official photo must map to a roster player: ' + name);

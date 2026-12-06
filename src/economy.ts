@@ -233,6 +233,25 @@ export function rarityOf(player: PlayerProfile): Rarity {
   return 'common';
 }
 
+/** Returns a stable rarity-first view: Legend, Epic, Rare, Common, then starters. */
+const RARITY_SORT_PRIORITY: Record<Rarity, number> = {
+  legend: 0,
+  epic: 1,
+  rare: 2,
+  common: 3,
+  starter: 4
+};
+
+export function sortPlayersByRarity(players: readonly PlayerProfile[]): PlayerProfile[] {
+  return players
+    .map((player, originalIndex) => ({ player, originalIndex }))
+    .sort((a, b) =>
+      RARITY_SORT_PRIORITY[rarityOf(a.player)] - RARITY_SORT_PRIORITY[rarityOf(b.player)] ||
+      a.originalIndex - b.originalIndex
+    )
+    .map(({ player }) => player);
+}
+
 const POOL: Record<DrawRarity, PlayerProfile[]> = {
   common: PLAYERS.filter((player) => rarityOf(player) === 'common'),
   rare: PLAYERS.filter((player) => rarityOf(player) === 'rare'),

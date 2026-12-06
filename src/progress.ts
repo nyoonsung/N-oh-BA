@@ -1,13 +1,13 @@
 import { PLAYERS, STARTER_PLAYERS, findPlayer, type PlayerProfile } from './players';
 import {
-  DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, calculatePlayerSale, calculatePlayerSales, rollDraw,
+  DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, calculatePlayerSale, calculatePlayerSales, rollDraw, sortPlayersByRarity,
   type DrawRarity, type MatchOutcome
 } from './economy';
 import { apiRequest, isLoggedIn } from './account';
 import { createLeagueCareer, normalizeLeagueCareer, type LeagueCareer } from './league';
 
 export {
-  DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, SELL_PRICE, RARITY_LABEL, RARITY_ODDS, poolSize, rarityOf, type Rarity
+  DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, SELL_PRICE, RARITY_LABEL, RARITY_ODDS, poolSize, rarityOf, sortPlayersByRarity, type Rarity
 } from './economy';
 
 /**
