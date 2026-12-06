@@ -920,7 +920,6 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
 /** Select signature ratings that should not be weakened by the generic roster tuning pass. */
 const SIGNATURE_STAT_OVERRIDES: Record<string, Partial<PlayerProfile['stats']>> = {
   'S. Curry': { speed: 9.5, threePoint: 10.0, dunk: 4.2, defense: 6.3 },
-  'T. Haliburton': { speed: 8.9, threePoint: 9.9, dunk: 5.8, defense: 7.2 }
 };
 
 
