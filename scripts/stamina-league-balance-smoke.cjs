@@ -158,8 +158,11 @@ assert.match(gameSource, /applyBackcourtShotPenalty\(chance, plan\.startX, plan\
 assert.match(aiModuleSource, /chance \*= getShotDistanceMultiplier\(distance\)/);
 assert.match(gameSource, /actor\.team === 1 \? this\.cpuSkill : TEAMMATE_SKILL/);
 assert.match(gameSource, /0\.80 \+ this\.cpuSkill \* 0\.20/);
-assert.match(mainSource, /const activeHomeRoster = mode === 'league' \? userRoster : dressRosterForTeam\(userRoster, homeTeamId, 'association'\)/, 'non-league modes must keep the selected player roster and apply the favorite club kit');
-assert.match(mainSource, /game\.start\(activeHomeRoster, activeAwayRoster, cpuSkill\)/, 'the selected player lineup with its franchise uniform must enter the match');
+assert.match(mainSource, /const boostedHomeRoster = applyTeamSynergy\(userRoster, homeSynergy\)/, 'home synergy must be applied to temporary match profiles');
+assert.match(mainSource, /const boostedAwayRoster = applyTeamSynergy\(opponentRoster, awaySynergy\)/, 'away synergy must be applied to temporary match profiles');
+assert.match(mainSource, /const activeHomeRoster = mode === 'league' \? boostedHomeRoster : dressRosterForTeam\(boostedHomeRoster, homeTeamId, 'association'\)/, 'non-league modes must keep the selected player roster, apply synergy and use the favorite club kit');
+assert.match(mainSource, /const activeAwayRoster = mode === 'league' \? boostedAwayRoster : dressRosterForTeam\(boostedAwayRoster, awayTeamId, 'icon'\)/, 'the opponent roster must keep its kit after synergy is applied');
+assert.match(mainSource, /game\.start\(activeHomeRoster, activeAwayRoster, cpuSkill\)/, 'the selected player lineup with its franchise uniform and synergy must enter the match');
 assert.match(mainSource, /launchMatch\(selectedPlayers, cpuPlayers, 0\.38, 'practice'\)/);
 
 console.log('Gameplay checks passed: stamina balance, distance-based shooting and backcourt nerf, Q1 intermission/resume, synchronized PVP readiness, and best-of-three Finals.');
