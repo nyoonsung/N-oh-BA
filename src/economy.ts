@@ -2,6 +2,8 @@ import { PLAYERS, STARTER_PLAYERS, findPlayer, type PlayerProfile, type Position
 
 /** Shared by the browser (guest saves) and the server (account saves). */
 export const MATCH_REWARD = { win: 100, draw: 60, loss: 40 } as const;
+/** Gold paid for each individual or All-League team honor earned by the user's franchise. */
+export const SEASON_AWARD_REWARD_GOLD = 150;
 export const DRAW_COST = 100;
 export const DRAW_TEN_COST = DRAW_COST * 10;
 export const DUPLICATE_REFUND = 30;
