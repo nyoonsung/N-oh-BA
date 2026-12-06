@@ -6,7 +6,7 @@ import {
   getGold, getOwnedPlayers, getSavedLineup, ownedCount, poolSize, rarityOf, sortPlayersByRarity, saveLineup, sellOwnedPlayer, sellOwnedPlayers, totalPlayerCount, type DrawResult
 } from './progress';
 import { localizePlayerName } from './localization';
-import { applyTeamSynergy, getActiveTeamSynergy, getTeamSynergyProgress } from './synergy';
+import { applyTeamSynergy, getActiveTeamSynergy, getEligibleTeamSynergies, getTeamSynergyProgress } from './synergy';
 import { drawPlayerPortrait } from './player-sprite';
 import { prewarmPlayerSprites, trimPlayerSpriteCache } from './pixel-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
@@ -652,8 +652,8 @@ let matchAwayTeamId: string | null = null;
 type PvpRole = 'host' | 'guest';
 interface PvpFramePair { frame: number; home: GameInput; away: GameInput; }
 interface PvpMatchReady {
-  home: { nickname: string; players: PlayerProfile[]; favoriteTeamId: string };
-  away: { nickname: string; players: PlayerProfile[]; favoriteTeamId: string };
+  home: { nickname: string; players: PlayerProfile[]; favoriteTeamId: string; synergyId?: string | null };
+  away: { nickname: string; players: PlayerProfile[]; favoriteTeamId: string; synergyId?: string | null };
   seed: number;
   matchId: string;
   courtTheme?: CourtThemeId;
@@ -787,6 +787,8 @@ context.imageSmoothingEnabled = false;
 
 // The last lineup is restored; a new save starts with the three starters picked.
 let selectedPlayers: PlayerProfile[] = getSavedLineup();
+let selectedTeamSynergyId: string | null = null;
+let lastSynergyLineupKey = '';
 let cpuPlayers: PlayerProfile[] = [];
 let activePosition: Position | 'ALL' = 'ALL';
 let activeRosterView: 'select' | 'sell' | 'collection' = 'select';
@@ -1237,30 +1239,50 @@ rosterGrid.addEventListener('click', (event) => {
 
 function renderLineup(): void {
   pickCount.textContent = String(selectedPlayers.length).padStart(2, '0') + ' / 03';
-  const activeSynergy = getActiveTeamSynergy(selectedPlayers);
-  const synergyProgress = getTeamSynergyProgress(selectedPlayers);
-  if (activeSynergy) {
+  const lineupKey = selectedPlayers.map((player) => player.id).sort().join('|');
+  if (lineupKey !== lastSynergyLineupKey) {
+    lastSynergyLineupKey = lineupKey;
+    selectedTeamSynergyId = null;
+  }
+
+  const eligibleSynergies = getEligibleTeamSynergies(selectedPlayers);
+  if (!eligibleSynergies.some((synergy) => synergy.id === selectedTeamSynergyId)) {
+    selectedTeamSynergyId = eligibleSynergies.length === 1 ? eligibleSynergies[0].id : null;
+  }
+  if (eligibleSynergies.length === 1) selectedTeamSynergyId = eligibleSynergies[0].id;
+  const activeSynergy = getActiveTeamSynergy(selectedPlayers, selectedTeamSynergyId);
+  const progress = getTeamSynergyProgress(selectedPlayers)
+    .filter((entry) => entry.matchedCount >= 2 && !entry.eligible)
+    .sort((a, b) => b.matchedCount - a.matchedCount)
+    .slice(0, 3);
+
+  if (eligibleSynergies.length > 0) {
+    const prompt = eligibleSynergies.length > 1 && !activeSynergy
+      ? '<p class="lineup-synergy-note">여러 시즌 조건이 겹쳤어. 적용할 팀 시너지를 골라 줘.</p>'
+      : eligibleSynergies.length > 1
+        ? '<p class="lineup-synergy-note">선택한 시즌 시너지만 경기 중 적용돼.</p>'
+        : '<p class="lineup-synergy-note">3인 조합 완성! 팀 시너지가 자동으로 적용돼.</p>';
     lineupSynergyPanel.innerHTML =
-      '<div class="lineup-synergy-active">' +
-        '<span class="lineup-synergy-kicker">TEAM SYNERGY ACTIVATED</span>' +
-        '<strong>' + activeSynergy.name + '</strong>' +
-        '<span>' + activeSynergy.bonusLabel + '</span>' +
-      '</div>';
+      '<div class="lineup-synergy-heading"><strong>TEAM SYNERGY</strong><span>조합 완성 · ' + eligibleSynergies.length + '개 가능</span></div>' +
+      prompt +
+      '<div class="lineup-synergy-options">' + eligibleSynergies.map((synergy) => {
+        const selected = activeSynergy?.id === synergy.id;
+        return '<button type="button" class="lineup-synergy-choice ' + (selected ? 'is-selected' : '') +
+          '" data-synergy-choice="' + synergy.id + '" aria-pressed="' + selected + '">' +
+          '<span class="lineup-synergy-choice-name">' + synergy.name + '</span>' +
+          '<span class="lineup-synergy-choice-bonus">' + synergy.bonusLabel + '</span>' +
+          '<span class="lineup-synergy-choice-action">' + (selected ? '적용 중' : '이 시너지 선택') + '</span></button>';
+      }).join('') + '</div>';
   } else {
     lineupSynergyPanel.innerHTML =
-      '<div class="lineup-synergy-heading"><strong>TEAM SYNERGY</strong><span>시즌별 선수 조합 보너스</span></div>' +
-      '<div class="lineup-synergy-list">' + synergyProgress.map((entry) => {
-        const condition = entry.active
-          ? '발동 중'
-          : entry.needsKeyPlayer && entry.matchedCount === 3
-            ? '시즌 전용 선수 필요'
-            : entry.matchedCount + ' / 3명 구성';
-        return '<div class="lineup-synergy-item ' + (entry.active ? 'is-active' : '') + '">' +
-          '<span class="lineup-synergy-name">' + entry.name + '</span>' +
-          '<span class="lineup-synergy-progress">' + entry.matchedCount + '/3</span>' +
-          '<small>' + entry.bonusLabel + ' · ' + condition + '</small>' +
-        '</div>';
-      }).join('') + '</div>';
+      '<div class="lineup-synergy-heading"><strong>TEAM SYNERGY</strong><span>시즌별 선수 3명 조합</span></div>' +
+      '<p class="lineup-synergy-note">같은 시즌 팀 선수 3명을 선발하면 시너지가 발동해. 선수 3명 모두 해당 시즌 명단에 포함되어야 해.</p>' +
+      (progress.length
+        ? '<div class="lineup-synergy-progress-list">' + progress.map((entry) =>
+            '<div class="lineup-synergy-progress-item"><strong>' + entry.name + '</strong>' +
+            '<span>' + entry.matchedCount + '/3명 · ' + entry.bonusLabel + '</span></div>'
+          ).join('') + '</div>'
+        : '');
   }
 
   releaseCanvases(lineupList);
@@ -1279,6 +1301,15 @@ function renderLineup(): void {
     if (profile) drawMiniPlayer(portrait, profile, 0);
   });
 }
+
+lineupSynergyPanel.addEventListener('click', (event) => {
+  const button = (event.target as Element).closest<HTMLButtonElement>('[data-synergy-choice]');
+  if (!button) return;
+  const chosenId = button.dataset.synergyChoice;
+  if (!chosenId || !getEligibleTeamSynergies(selectedPlayers).some((synergy) => synergy.id === chosenId)) return;
+  selectedTeamSynergyId = chosenId;
+  renderLobby();
+});
 
 lineupList.addEventListener('click', (event) => {
   const button = (event.target as Element).closest<HTMLButtonElement>('[data-remove-player]');
@@ -1306,13 +1337,17 @@ function renderLobby(): void {
   renderFocusedPlayer();
   syncRoster();
   renderLineup();
-  startButton.disabled = selectedPlayers.length !== 3;
+  const synergyChoiceRequired = getEligibleTeamSynergies(selectedPlayers).length > 1 && !selectedTeamSynergyId;
+  const lineupReady = selectedPlayers.length === 3 && !synergyChoiceRequired;
+  startButton.disabled = !lineupReady;
   startButton.hidden = lobbyMode === 'pvp';
-  pvpCreateButton.disabled = selectedPlayers.length !== 3 || !!pvpSocket;
-  pvpJoinForm.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled = selectedPlayers.length !== 3 || !!pvpSocket;
-  hint.textContent = selectedPlayers.length === 3
-    ? '선발 구성 완료! 경기 시작 준비 끝!'
-    : '선수를 ' + (3 - selectedPlayers.length) + '명 더 선택해 주세요.';
+  pvpCreateButton.disabled = !lineupReady || !!pvpSocket;
+  pvpJoinForm.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled = !lineupReady || !!pvpSocket;
+  hint.textContent = synergyChoiceRequired
+    ? '여러 팀 시너지 조건이 겹쳐 있어. 적용할 시너지를 먼저 선택해 줘.'
+    : selectedPlayers.length === 3
+      ? '선발 구성 완료! 경기 시작 준비 끝!'
+      : '선수를 ' + (3 - selectedPlayers.length) + '명 더 선택해 주세요.';
 }
 
 focusPickButton.addEventListener('click', toggleFocusedPlayer);
@@ -1375,7 +1410,9 @@ function launchMatch(
   cpuSkill = 0.62,
   mode: 'practice' | 'league' | 'pvp' = 'practice',
   opponentId: string | null = null,
-  pvpSeed?: number
+  pvpSeed?: number,
+  homeSynergyId?: string | null,
+  awaySynergyId?: string | null
 ): void {
   if (userRoster.length !== 3 || opponentRoster.length !== 3) return;
   void unlockAudio();
@@ -1397,8 +1434,14 @@ function launchMatch(
     : mode === 'pvp' ? pvpAwayTeamId : getPracticeAwayTeamId(homeTeamId);
   matchHomeTeamId = homeTeamId;
   matchAwayTeamId = awayTeamId;
-  const homeSynergy = getActiveTeamSynergy(userRoster);
-  const awaySynergy = getActiveTeamSynergy(opponentRoster);
+  const homeSynergy = mode === 'league' ? null : getActiveTeamSynergy(
+    userRoster,
+    mode === 'pvp' ? homeSynergyId : selectedTeamSynergyId
+  );
+  const awaySynergy = mode === 'league' ? null : getActiveTeamSynergy(
+    opponentRoster,
+    mode === 'pvp' ? awaySynergyId : null
+  );
   const boostedHomeRoster = applyTeamSynergy(userRoster, homeSynergy);
   const boostedAwayRoster = applyTeamSynergy(opponentRoster, awaySynergy);
   const activeHomeRoster = mode === 'league' ? boostedHomeRoster : dressRosterForTeam(boostedHomeRoster, homeTeamId, 'association');
@@ -2628,6 +2671,7 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
       courtTheme: selectedCourtTheme,
       favoriteTeamId: leagueCareer.favoriteTeamId,
       playerIds: selectedPlayers.map((player) => player.id),
+      synergyId: selectedTeamSynergyId,
       nickname: currentPvpNickname(),
       authToken: getSessionToken()
     });
@@ -2663,7 +2707,7 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
       pvpRoomPanel.hidden = true;
       pvpCreateButton.disabled = false;
       pvpJoinForm.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled = false;
-      launchMatch(ready.home.players, ready.away.players, 0.7, 'pvp', null, ready.seed);
+      launchMatch(ready.home.players, ready.away.players, 0.7, 'pvp', null, ready.seed, ready.home.synergyId ?? null, ready.away.synergyId ?? null);
     } else if (message.type === 'quarter-waiting') {
       const quarter = Number(message.quarter);
       if (quarter === 1 && game?.quarterBreak) {

@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, calculatePlayerSale, calculatePlayerSales, rollDraw, type MatchOutcome } from '../src/economy';
 import { getTeam, normalizeLeagueCareer, type LeagueCareer } from '../src/league';
 import { findPlayer } from '../src/players';
+import { getActiveTeamSynergy } from '../src/synergy';
 
 /**
  * N-OH-BA server: serves the built game and a small JSON API for accounts.
@@ -930,6 +931,7 @@ interface PvpRoomState {
 }
 interface PvpRoster {
   ids: string[];
+  synergyId: string | null;
   favoriteTeamId: string;
   nickname: string;
   authToken: string | null;
@@ -1086,10 +1088,13 @@ export class PvpRoom extends DurableObject<Env> {
       const nickname = String(message.nickname ?? (role === 'host' ? '홈팀' : '원정팀')).trim().replace(/\\s+/g, ' ').slice(0, 12);
       const rawToken = String(message.authToken ?? '').trim().toLowerCase();
       const authToken = /^[a-f0-9]{64}$/.test(rawToken) ? rawToken : null;
+      const requestedSynergyId = typeof message.synergyId === 'string' ? message.synergyId : null;
+      const selectedSynergy = getActiveTeamSynergy(roster.filter((player): player is NonNullable<typeof player> => !!player), requestedSynergyId);
       const requestedTheme = String(message.courtTheme ?? 'arena');
       const courtTheme = VALID_COURT_THEMES.has(requestedTheme) ? requestedTheme : 'arena';
       this.rosters[role] = {
         ids,
+        synergyId: selectedSynergy?.id ?? null,
         favoriteTeamId,
         nickname: nickname || (role === 'host' ? '홈팀' : '원정팀'),
         authToken,
@@ -1114,8 +1119,8 @@ export class PvpRoom extends DurableObject<Env> {
         this.broadcast({
           type: 'match-ready',
           matchId: state.matchId,
-          home: { nickname: home.nickname, players: homePlayers, favoriteTeamId: home.favoriteTeamId },
-          away: { nickname: away.nickname, players: awayPlayers, favoriteTeamId: away.favoriteTeamId },
+          home: { nickname: home.nickname, players: homePlayers, favoriteTeamId: home.favoriteTeamId, synergyId: home.synergyId },
+          away: { nickname: away.nickname, players: awayPlayers, favoriteTeamId: away.favoriteTeamId, synergyId: away.synergyId },
           seed: state.seed,
           courtTheme: home.courtTheme
         });
