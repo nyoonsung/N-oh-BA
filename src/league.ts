@@ -653,7 +653,7 @@ function resolvePlayIn(career: LeagueCareer, season: LeagueSeason): void {
   }
   if (!playIn.nineTen.winnerId) {
     const game = playIn.nineTen;
-    if (game.teamAId !== userId && game.teamBId !== userId) game.winnerId = simulateOneGame(game.teamAId,game.teamBId,career.aiLevel);
+    if (game.teamAId !== userId && game.teamBId !== userId) game.winnerId = simulateOneGame(game.teamAId,game.teamBId,career.aiLevel,season.playoffStats ??= []);
     else return;
   }
   const loser78 = playIn.sevenEight.winnerId === playIn.sevenEight.teamAId
@@ -661,7 +661,7 @@ function resolvePlayIn(career: LeagueCareer, season: LeagueSeason): void {
   if (!playIn.eightSeed) playIn.eightSeed = { teamAId: loser78, teamBId: playIn.nineTen.winnerId! };
   const game = playIn.eightSeed;
   if (!game.winnerId) {
-    if (game.teamAId !== userId && game.teamBId !== userId) game.winnerId = simulateOneGame(game.teamAId,game.teamBId,career.aiLevel);
+    if (game.teamAId !== userId && game.teamBId !== userId) game.winnerId = simulateOneGame(game.teamAId,game.teamBId,career.aiLevel,season.playoffStats ??= []);
     else return;
   }
   completePlayoffs(season,career);
