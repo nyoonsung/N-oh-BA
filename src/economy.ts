@@ -203,6 +203,10 @@ const CAREER_ELITE_IDS = new Set<string>([
   ...ids('C', [1,11,12,13,14,15,16,17,18,19,24,25,37,38])
 ]);
 
+// Explicit all-time Legend exceptions are reserved for transcendent, signature-impact careers.
+// Their rarity is a named historical classification rather than an inflated shooting rating.
+const CAREER_LEGEND_IDS = new Set<string>(ids('PG', [5]));
+
 // Previous star-career group: a +0.05 score adjustment only.
 const CAREER_STAR_IDS = new Set<string>([
   ...ids('PG', [2,7,8,9,10,18,19,22,25,26,28,29,30,32,33,34,35,36,42,43,49,51,62,65,66,69]),
@@ -213,7 +217,7 @@ const CAREER_STAR_IDS = new Set<string>([
 ]);
 
 const rosterIds = new Set(PLAYERS.map((player) => player.id));
-for (const [label, group] of [['커리어 엘리트', CAREER_ELITE_IDS], ['커리어 스타', CAREER_STAR_IDS]] as const) {
+for (const [label, group] of [['커리어 엘리트', CAREER_ELITE_IDS], ['커리어 스타', CAREER_STAR_IDS], ['전설 등급 예외', CAREER_LEGEND_IDS]] as const) {
   for (const id of group) {
     if (!rosterIds.has(id)) throw new Error('커리어 보정표에 존재하지 않는 선수가 있습니다: ' + label + ' / ' + id);
   }
@@ -243,6 +247,7 @@ export function rarityScore(player: PlayerProfile): number {
 
 export function rarityOf(player: PlayerProfile): Rarity {
   if (starterSet.has(player.id)) return 'starter';
+  if (CAREER_LEGEND_IDS.has(player.id)) return 'legend';
   const score = rarityScore(player);
   if (score >= 8.65) return 'legend';
   if (score >= 8.05) return 'epic';
