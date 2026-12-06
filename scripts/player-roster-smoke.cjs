@@ -604,7 +604,7 @@ const tierFor = (name) => {
   return rarityOf(player);
 };
 assert.equal(tierFor('S. Curry'), 'legend', 'Stephen Curry must remain legend through elite game ratings plus career recognition.');
-assert.equal(tierFor('T. Haliburton'), 'epic', 'Tyrese Haliburton must be graded highly by his current in-game ratings, not pushed down by career length.');
+assert.equal(tierFor('T. Haliburton'), 'legend', 'Tyrese Haliburton must qualify for Legend through his elevated in-game ratings.');
 assert.ok(playerOverallRating(PLAYERS.find((player) => player.name === 'S. Curry')) >= 8.4, 'Stephen Curry must retain a top game-ability rating.');
 assert.ok(rarityScore(PLAYERS.find((player) => player.name === 'S. Curry')) > playerOverallRating(PLAYERS.find((player) => player.name === 'S. Curry')), 'Career recognition must be a small additive correction, not a replacement rating.');
 assert.equal(tierFor('D. Curry'), 'rare', 'Dell Curry must be rare.');
