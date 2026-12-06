@@ -38,8 +38,8 @@ export const HOOPS = {
 
 export type HoopSpec = (typeof HOOPS)['left'] | (typeof HOOPS)['right'];
 
-/** Backcourt heaves retain only 0.25% of their otherwise adjusted make probability. */
-export const BACKCOURT_SHOT_CHANCE_MULTIPLIER = 0.0025;
+/** Backcourt heaves retain only 0.001% of their otherwise adjusted make probability. */
+export const BACKCOURT_SHOT_CHANCE_MULTIPLIER = 0.00001;
 
 /** Monotonic accuracy curve: shots near the rim keep their skill/timing edge, long shots lose it. */
 export function getShotDistanceMultiplier(distance: number): number {

@@ -76,7 +76,7 @@ export function estimateShotChance(shooter: Actor, opponents: Actor[], hoopX: nu
     if (value === 3) chance = chance * 0.65 + getThreePointSkillBonus(threePointSkill);
     chance = applyBackcourtShotPenalty(chance, shooter.x, hoopX);
   }
-  return { chance: clamp(chance, applyBackcourtPenalty && inBackcourt ? 0.001 : 0.04, 0.95), value, distance };
+  return { chance: clamp(chance, applyBackcourtPenalty && inBackcourt ? 0.000001 : 0.04, 0.95), value, distance };
 }
 
 export function choosePassTarget(actor: Actor, teammates: Actor[], opponents: Actor[], goalX: number, preferX = 0, preferY = 0): Actor | null {

@@ -980,7 +980,7 @@ export class GameEngine {
     // A shot from the team's own half is an extremely low-percentage desperation attempt.
     const inBackcourt = isBackcourtShot(plan.startX, plan.hoopX);
     chance = applyBackcourtShotPenalty(chance, plan.startX, plan.hoopX);
-    chance = clamp(chance, inBackcourt ? 0.001 : 0.03, 0.97);
+    chance = clamp(chance, inBackcourt ? 0.000001 : 0.03, 0.97);
     const made = gameRandom() < chance;
     // Aim: makes go through the middle, misses clip the rim.
     const dirX = hoop.x - actor.x, dirY = hoop.y - actor.y;

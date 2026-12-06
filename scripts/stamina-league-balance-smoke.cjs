@@ -25,14 +25,14 @@ assert.equal(physics.getShotStaminaCost('dunk'), 10);
 
 // Long-range attempts lose accuracy monotonically, and own-half heaves receive
 // a severe multiplicative penalty even after ideal release timing.
-assert.equal(constants.BACKCOURT_SHOT_CHANCE_MULTIPLIER, 0.0025);
+assert.equal(constants.BACKCOURT_SHOT_CHANCE_MULTIPLIER, 0.00001);
 const nearMultiplier = constants.getShotDistanceMultiplier(70);
 const midMultiplier = constants.getShotDistanceMultiplier(300);
 const deepMultiplier = constants.getShotDistanceMultiplier(650);
 assert.ok(nearMultiplier > midMultiplier && midMultiplier > deepMultiplier,
   'Shot accuracy must decline as distance from the basket increases.');
-assert.ok(Math.abs(constants.applyBackcourtShotPenalty(0.8, 550, 1130) - 0.002) < 1e-12,
-  'Own-half shots must retain only 0.25 percent of their adjusted chance.');
+assert.ok(Math.abs(constants.applyBackcourtShotPenalty(0.8, 550, 1130) - 0.000008) < 1e-15,
+  'Own-half shots must retain only 0.001 percent of their adjusted chance.');
 const nearShooter = physics.createActor(players.STARTER_PLAYERS[0], 0, 0, 1030, 300);
 const fartherShooter = physics.createActor(players.STARTER_PLAYERS[0], 0, 0, 850, 300);
 const nearShot = ai.estimateShotChance(nearShooter, [], 1130, false);
@@ -157,7 +157,11 @@ assert.match(gameSource, /chanceBase -= \(1 - this\.cpuSkill\) \* 0\.16/);
 assert.match(gameSource, /chance \*= getShotDistanceMultiplier\(shotDistance\)/);
 assert.match(gameSource, /chance \*= 0\.65/);
 assert.match(gameSource, /applyBackcourtShotPenalty\(chance, plan\.startX, plan\.hoopX\)/);
+assert.match(gameSource, /clamp\(chance, inBackcourt \? 0\.000001 : 0\.03, 0\.97\)/,
+  'Live backcourt shots must not keep the old 0.1 percent probability floor.');
 assert.match(aiModuleSource, /chance \*= getShotDistanceMultiplier\(distance\)/);
+assert.match(aiModuleSource, /applyBackcourtPenalty && inBackcourt \? 0\.000001 : 0\.04/,
+  'AI backcourt shot estimates must use the same near-zero probability floor.');
 assert.match(gameSource, /actor\.team === 1 \? this\.cpuSkill : TEAMMATE_SKILL/);
 assert.match(gameSource, /0\.80 \+ this\.cpuSkill \* 0\.20/);
 assert.match(mainSource, /const boostedHomeRoster = applyTeamSynergy\(userRoster, homeSynergy\)/, 'home synergy must be applied to temporary match profiles');
