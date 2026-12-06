@@ -4,7 +4,7 @@ const [playersPath, synergyPath] = process.argv.slice(2);
 if (!playersPath || !synergyPath) throw new Error('Compiled players.js and synergy.js paths are required.');
 
 const { PLAYERS, STARTER_PLAYERS } = require(playersPath);
-const { TEAM_SYNERGIES, getActiveTeamSynergy, getEligibleTeamSynergies, getTeamSynergyProgress, applyTeamSynergy } = require(synergyPath);
+const { TEAM_SYNERGIES, getActiveTeamSynergy, getEligibleTeamSynergies, getTeamSynergyProgress, getTeamSynergiesForPlayer, applyTeamSynergy } = require(synergyPath);
 function player(id) {
   const found = [...PLAYERS, ...STARTER_PLAYERS].find((item) => item.id === id);
   assert.ok(found, 'Missing synergy roster player: ' + id);
@@ -12,6 +12,8 @@ function player(id) {
 }
 assert.equal(TEAM_SYNERGIES.length, 20);
 for (const synergy of TEAM_SYNERGIES) for (const id of synergy.playerIds) player(id);
+assert.deepEqual(getTeamSynergiesForPlayer('PG-01').map((item) => item.id), ['warriors-15-16','warriors-16-17']);
+assert.deepEqual(getTeamSynergiesForPlayer('unknown-player'), []);
 
 // The same Bulls core can represent three different seasons; the player picks the season.
 const bulls = [player('SG-11'), player('SF-11'), player('PF-16')];

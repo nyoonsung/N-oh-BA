@@ -72,6 +72,11 @@ for (const synergy of TEAM_SYNERGIES) {
   }
 }
 
+export function getTeamSynergiesForPlayer(playerId: string): TeamSynergy[] {
+  if (!validIds.has(playerId)) return [];
+  return TEAM_SYNERGIES.filter((synergy) => synergy.playerIds.includes(playerId));
+}
+
 export function getEligibleTeamSynergies(players: readonly PlayerProfile[]): TeamSynergy[] {
   if (players.length !== 3 || new Set(players.map((player) => player.id)).size !== 3) return [];
   return TEAM_SYNERGIES.filter((synergy) =>
