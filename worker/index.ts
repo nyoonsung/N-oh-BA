@@ -972,9 +972,13 @@ interface PvpFrameInput {
   shootReleased: boolean;
   switchPressed: boolean;
 }
+interface PvpInputEnvelope {
+  input: PvpFrameInput;
+  sentAt: number | null;
+}
 interface PvpFramePair {
-  home?: PvpFrameInput;
-  away?: PvpFrameInput;
+  home?: PvpInputEnvelope;
+  away?: PvpInputEnvelope;
 }
 
 /** Short-lived, invite-code room that relays paired fixed-step inputs to both players. */
@@ -1167,10 +1171,10 @@ export class PvpRoom extends DurableObject<Env> {
     }
     if (message.type === 'input' || message.type === 'input-batch') {
       const rawFrames: unknown[] = message.type === 'input'
-        ? [{ frame: message.frame, input: message.input }]
+        ? [{ frame: message.frame, input: message.input, sentAt: message.sentAt }]
         : Array.isArray(message.frames) ? message.frames : [];
       if (rawFrames.length < 1 || rawFrames.length > 4) return;
-      const parsed: Array<{ frame: number; input: PvpFrameInput }> = [];
+      const parsed: Array<{ frame: number; input: PvpFrameInput; sentAt: number | null }> = [];
       let previousFrame = this.nextFrame - 1;
       for (const rawFrame of rawFrames) {
         if (!rawFrame || typeof rawFrame !== 'object') return;
@@ -1179,7 +1183,9 @@ export class PvpRoom extends DurableObject<Env> {
         const input = this.cleanInput(entry.input);
         if (!Number.isSafeInteger(frame) || frame < this.nextFrame || frame > this.nextFrame + 180 ||
             frame <= previousFrame || !input) return;
-        parsed.push({ frame, input });
+        const sentAtValue = Number(entry.sentAt);
+        const sentAt = Number.isFinite(sentAtValue) && sentAtValue >= 0 && sentAtValue <= 1e12 ? sentAtValue : null;
+        parsed.push({ frame, input, sentAt });
         previousFrame = frame;
       }
       for (const entry of parsed) {
@@ -1189,14 +1195,21 @@ export class PvpRoom extends DurableObject<Env> {
           pair = {};
           this.frames.set(entry.frame, pair);
         }
-        if (role === 'host') pair.home = entry.input;
-        else pair.away = entry.input;
+        const envelope: PvpInputEnvelope = { input: entry.input, sentAt: entry.sentAt };
+        if (role === 'host') pair.home = envelope;
+        else pair.away = envelope;
       }
-      const readyFrames: Array<{ frame: number; home: PvpFrameInput; away: PvpFrameInput }> = [];
+      const readyFrames: Array<{ frame: number; home: PvpFrameInput; away: PvpFrameInput; homeSentAt: number | null; awaySentAt: number | null }> = [];
       while (readyFrames.length < 4) {
         const ready = this.frames.get(this.nextFrame);
         if (!ready?.home || !ready.away) break;
-        readyFrames.push({ frame: this.nextFrame, home: ready.home, away: ready.away });
+        readyFrames.push({
+          frame: this.nextFrame,
+          home: ready.home.input,
+          away: ready.away.input,
+          homeSentAt: ready.home.sentAt,
+          awaySentAt: ready.away.sentAt
+        });
         this.frames.delete(this.nextFrame);
         this.nextFrame += 1;
       }
