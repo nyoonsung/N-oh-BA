@@ -1,4 +1,8 @@
 import { gameRandom } from './random';
+import {
+  aiBlockReactionDelay, aiBlockTriggerChance, aiBlockTriggerReach,
+  aiStealTriggerChance, aiStealTriggerReach
+} from './defense';
 import { HOOPS, PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH, applyBackcourtShotPenalty, clamp, distance2D, getShotDistanceMultiplier, isBackcourtShot, isThreePointSpot } from './constants';
 import type { Actor, Ball } from './physics';
 
@@ -299,11 +303,16 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number, output?:
   intent.turbo = needsTurbo && gameRandom() < 0.2 + ctx.skill * 0.65;
   if (carrier && carrier.shot && carrier.team !== actor.team) {
     const dc = distance2D(actor.x, actor.y, carrier.x, carrier.y);
-    const reaction = 0.16 + (1 - ctx.skill) * 0.18;
-    if (dc < 40 + ctx.skill * 14 && carrier.shot.elapsed > reaction && actor.cooldown <= 0 && actor.z <= 0 && gameRandom() < 0.18 + ctx.skill * 0.42) intent.action = 'block';
-  } else if (guardingBall && distance2D(actor.x, actor.y, mark.x, mark.y) < PLAYER_RADIUS * (2.1 + ctx.skill * 1.1) && actor.cooldown <= 0) {
-    // Lower-skill opponents reach in less frequently and from closer range.
-    if (gameRandom() < (0.001 + ctx.skill * 0.0028) * (actor.profile.stats.defense / 7)) intent.action = 'steal';
+    const reaction = aiBlockReactionDelay(ctx.skill);
+    if (dc < aiBlockTriggerReach(ctx.skill) && carrier.shot.elapsed > reaction &&
+        actor.cooldown <= 0 && actor.z <= 0 && gameRandom() < aiBlockTriggerChance(ctx.skill)) {
+      intent.action = 'block';
+    }
+  } else if (guardingBall &&
+      distance2D(actor.x, actor.y, mark.x, mark.y) < aiStealTriggerReach(ctx.skill) &&
+      actor.cooldown <= 0) {
+    // More active ball pressure at every difficulty, with stronger timing and reach at higher levels.
+    if (gameRandom() < aiStealTriggerChance(ctx.skill, actor.profile.stats.defense)) intent.action = 'steal';
   }
   return intent;
 }
