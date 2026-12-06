@@ -126,7 +126,7 @@ assert.equal(playerByName('G. Payton').appearance.hairStyle, 'buzz');
 assert.equal(playerByName('J. Murray').appearance.hairStyle, 'afro');
 
 const revalidatedPhotos = require(playersPath).PHOTO_REVALIDATED_OFFICIAL_SOURCES;
-assert.equal(revalidatedPhotos.length, 163, 'The current visual recheck batch must contain one hundred sixty-three individually opened official headshots.');
+assert.equal(revalidatedPhotos.length, 173, 'The current visual recheck batch must contain one hundred seventy-three individually opened official headshots.');
 assert.equal(new Set(revalidatedPhotos.map(([name]) => name)).size, revalidatedPhotos.length, 'The rechecked headshot list must not contain duplicate player records.');
 for (const [name, sourceUrl] of revalidatedPhotos) {
   assert.ok(PLAYERS.some((player) => player.name === name), 'Rechecked official photo must map to a roster player: ' + name);
@@ -238,6 +238,16 @@ assert.equal(PLAYERS.find((player) => player.name === 'R. Barrett').appearance.h
 assert.equal(PLAYERS.find((player) => player.name === 'R. Covington').appearance.accessories.headband, true);
 assert.equal(PLAYERS.find((player) => player.name === 'P. Tucker SF').appearance.beardStyle, 'stubble');
 assert.equal(PLAYERS.find((player) => player.name === 'J. Vanderbilt SF').appearance.accessories.headband, true);
+assert.equal(PLAYERS.find((player) => player.name === 'G. Antetokounmpo').appearance.beardStyle, 'full_beard');
+assert.equal(PLAYERS.find((player) => player.name === 'P. Siakam').appearance.beardStyle, 'goatee');
+assert.equal(PLAYERS.find((player) => player.name === 'K. Porzingis').appearance.hairColor, '#49352d');
+assert.equal(PLAYERS.find((player) => player.name === 'J. Randle').appearance.beardStyle, 'full_beard');
+assert.equal(PLAYERS.find((player) => player.name === 'D. Sabonis').appearance.beardStyle, 'full_beard');
+assert.equal(PLAYERS.find((player) => player.name === 'L. Markkanen').appearance.beardStyle, 'none');
+assert.equal(PLAYERS.find((player) => player.name === 'J. Jackson Jr.').appearance.beardStyle, 'goatee');
+assert.equal(PLAYERS.find((player) => player.name === 'A. Gordon').appearance.hairStyle, 'dreads');
+assert.equal(PLAYERS.find((player) => player.name === 'T. Duncan').appearance.beardStyle, 'stubble');
+
 assert.equal(PLAYERS.find((player) => player.name === 'K. Kuzma').appearance.hairStyle, 'buzz');
 assert.equal(PLAYERS.find((player) => player.name === 'T. Prince SF').appearance.beardStyle, 'none');
 assert.equal(PLAYERS.find((player) => player.name === 'L. Deng').appearance.beardStyle, 'full_beard');
