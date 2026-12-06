@@ -668,7 +668,7 @@ assert.ok(gmSource.includes('let accountSelectionVersion = 0;'), 'GM account vie
 assert.ok(gmSource.includes('function isCurrentSelection(username: string, selectionVersion: number)'), 'GM mutations must check which account is currently selected.');
 assert.ok(gmSource.includes('normalizeAccountDetail(result.account, username)'), 'GM account detail responses must match the selected username before rendering.');
 assert.ok(gmSource.includes('await afterChange(result,') && gmSource.includes('targetUsername, selectionVersion'), 'Late GM mutation responses must not replace another selected account.');
-assert.ok(gmSource.includes('sortPlayersByRarity(ownedPlayers)'), 'GM owned players must be sorted by rarity.');
+assert.ok(gmSource.includes('const ownedPlayers = sortPlayersByRarity('), 'GM owned players must be sorted by rarity.');
 assert.ok(gmSource.includes('sortPlayersByRarity(matches)'), 'GM player browser must sort search results by rarity.');
 assert.ok(gmSource.includes("if (!selected) { renderAccounts(); return; }"), 'GM account list must clear the previous active row while the next account is loading.');
 assert.ok(gmSource.includes('playerRarityFilter.addEventListener'), 'GM player browser must support rarity selection.');
