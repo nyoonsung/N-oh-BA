@@ -129,8 +129,11 @@ assert.equal(playerByName('J. Murray').appearance.hairStyle, 'afro');
 
 const curry = playerByName('S. Curry');
 const haliburton = playerByName('T. Haliburton');
+const westbrook = playerByName('R. Westbrook');
 assert.deepEqual(curry.stats, { speed: 9.5, threePoint: 10, dunk: 4.2, defense: 6.3 });
 assert.deepEqual(haliburton.stats, { speed: 7.7, threePoint: 9.9, dunk: 5.8, defense: 6.7 }, 'Haliburton must keep his original, untuned-up base ratings.');
+assert.deepEqual(westbrook.stats, { speed: 10, threePoint: 6.5, dunk: 10, defense: 8.5 }, 'Russell Westbrook must retain his signature explosive athleticism, dunking and improved defense ratings.');
+assert.equal(rarityOf(westbrook), 'legend', 'Russell Westbrook must be classified as Legend.');
 assert.equal(rarityOf(curry), 'legend', 'Stephen Curry must remain in the Legend tier.');
 assert.equal(rarityOf(haliburton), 'epic', 'Tyrese Haliburton keeps his previous Epic tier without a rating boost.');
 
@@ -614,6 +617,7 @@ const tierFor = (name) => {
   return rarityOf(player);
 };
 assert.equal(tierFor('S. Curry'), 'legend', 'Stephen Curry must remain legend through elite game ratings plus career recognition.');
+assert.equal(tierFor('R. Westbrook'), 'legend', 'Russell Westbrook must receive the explicit Legend career classification.');
 assert.equal(tierFor('T. Haliburton'), 'epic', 'Tyrese Haliburton keeps his previous Epic tier without a rating boost.');
 assert.ok(playerOverallRating(PLAYERS.find((player) => player.name === 'S. Curry')) >= 8.4, 'Stephen Curry must retain a top game-ability rating.');
 assert.ok(rarityScore(PLAYERS.find((player) => player.name === 'S. Curry')) > playerOverallRating(PLAYERS.find((player) => player.name === 'S. Curry')), 'Career recognition must be a small additive correction, not a replacement rating.');
