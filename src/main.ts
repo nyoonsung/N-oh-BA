@@ -249,6 +249,10 @@ app.innerHTML = `
             <div class="league-panel-heading"><div><p>SEASON / POSTSEASON</p><h3 id="league-schedule-title">시즌 일정</h3></div><span id="league-schedule-count"></span></div>
             <div id="league-schedule-list" class="league-schedule-list"></div>
           </section>
+          <section id="league-awards-panel" class="league-panel league-awards-panel" hidden>
+            <div class="league-panel-heading"><div><p>NBA SEASON AWARDS</p><h3>시즌 시상식</h3></div><span id="league-awards-champion"></span></div>
+            <div id="league-awards-content" class="league-awards-content"></div>
+          </section>
           <div class="league-action-bar">
             <p id="league-action-note">다음 상대가 준비되어 있습니다.</p>
             <button class="arcade-btn" id="league-action-btn" type="button">다음 경기 시작</button>
@@ -506,6 +510,9 @@ const leagueRosterList = document.querySelector<HTMLDivElement>('#league-roster-
 const leagueScheduleTitle = document.querySelector<HTMLHeadingElement>('#league-schedule-title')!;
 const leagueScheduleCount = document.querySelector<HTMLElement>('#league-schedule-count')!;
 const leagueScheduleList = document.querySelector<HTMLDivElement>('#league-schedule-list')!;
+const leagueAwardsPanel = document.querySelector<HTMLElement>('#league-awards-panel')!;
+const leagueAwardsChampion = document.querySelector<HTMLElement>('#league-awards-champion')!;
+const leagueAwardsContent = document.querySelector<HTMLDivElement>('#league-awards-content')!;
 const leagueActionNote = document.querySelector<HTMLParagraphElement>('#league-action-note')!;
 const leagueActionButton = document.querySelector<HTMLButtonElement>('#league-action-btn')!;
 let leagueCareer: LeagueCareer = getLeagueCareer();
@@ -1831,6 +1838,45 @@ function renderLeagueScreen(): void {
     rosterPlayer.position + '</small></div>'
   ).join('');
 
+  const awards = season?.awards;
+  leagueAwardsPanel.hidden = !awards;
+  if (awards) {
+    const champion = getTeam(awards.championTeamId);
+    leagueAwardsChampion.textContent = 'CHAMPION · ' + (champion?.id ?? awards.championTeamId);
+    const awardCard = (title: string, player: typeof awards.categories[number]['winner'], id: string) =>
+      '<article class="league-award-card ' + id + '">' +
+      '<span>' + title + '</span>' +
+      (player
+        ? '<strong>' + escapeText(player.name) + '</strong><small>' + escapeText(player.teamName) + ' · #' + player.number + ' ' + player.position + '</small>' +
+          '<em>평균 ' + player.ppg.toFixed(1) + '점 · ' + player.rpg.toFixed(1) + '리바운드 · ' + player.apg.toFixed(1) + '어시스트</em>'
+        : '<strong>수상자 없음</strong><small>비교할 시즌 기록이 충분하지 않습니다.</small>') +
+      '</article>';
+    const categoryMarkup = awards.categories.map((category) =>
+      awardCard(category.title, category.winner, category.id)
+    ).join('');
+    const finalsMarkup = awardCard('파이널 MVP', awards.finalsMvp, 'finals-mvp');
+    const teamMarkup = (team: typeof awards.allNbaTeams[number], kind: string) =>
+      '<article class="league-award-team"><div><b>' + team.title + '</b><small>' + kind + '</small></div>' +
+      '<ol>' + team.players.map((player) =>
+        '<li><span>' + player.position + '</span><strong>' + escapeText(player.name) + '</strong><small>' +
+        escapeText(getTeam(player.teamId)?.id ?? player.teamId) + ' · #' + player.number + '</small></li>'
+      ).join('') + '</ol></article>';
+    leagueAwardsContent.innerHTML =
+      '<div class="league-award-category-grid">' + categoryMarkup + finalsMarkup + '</div>' +
+      '<div class="league-award-team-grid">' +
+      awards.allNbaTeams.map((team) => teamMarkup(team, 'ALL-NBA')).join('') +
+      awards.allDefensiveTeams.map((team) => teamMarkup(team, 'ALL-DEFENSIVE')).join('') +
+      (awards.allRookieTeam.length
+        ? '<article class="league-award-team"><div><b>올-루키 팀</b><small>ALL-ROOKIE</small></div><ol>' +
+          awards.allRookieTeam.map((player) => '<li><span>' + player.position + '</span><strong>' +
+            escapeText(player.name) + '</strong><small>' + escapeText(getTeam(player.teamId)?.id ?? player.teamId) +
+            ' · #' + player.number + '</small></li>').join('') + '</ol></article>'
+        : '') +
+      '</div><p class="league-awards-footnote">수상자는 누적 시즌 기록으로 결정됩니다. 식스맨상은 현재 3인 고정 라인업에 교체 선수가 없어 제외됩니다.</p>';
+  } else {
+    leagueAwardsContent.innerHTML = '';
+  }
+
   if (season?.stage === 'regular') {
     leagueScheduleTitle.textContent = '정규시즌 14경기 일정';
     leagueScheduleCount.textContent = played + ' / 14 완료';
@@ -1898,11 +1944,13 @@ function renderLeagueScreen(): void {
     leagueActionButton.disabled = false;
     leagueActionButton.dataset.action = 'new-season';
     leagueActionButton.textContent = season ? '다음 시즌 시작' : '정규시즌 시작';
-    leagueActionNote.textContent = season?.stage === 'champion'
-      ? '우승을 달성했습니다. 더 높은 AI 단계에서 새 시즌을 시작하세요.'
-      : season?.stage === 'eliminated'
-        ? '새 시즌에서 다시 플레이오프 진출을 노려보세요.'
-        : '14경기 정규시즌을 시작합니다.';
+    leagueActionNote.textContent = season?.awards
+      ? '시즌 시상식이 완료됐습니다. 아래에서 각 부문 수상자와 올-NBA 팀을 확인하세요.'
+      : season?.stage === 'champion'
+        ? '우승을 달성했습니다. 더 높은 AI 단계에서 새 시즌을 시작하세요.'
+        : season?.stage === 'eliminated'
+          ? '새 시즌에서 다시 플레이오프 진출을 노려보세요.'
+          : '14경기 정규시즌을 시작합니다.'
   }
 }
 
@@ -1990,7 +2038,7 @@ function renderResult(result: MatchResult): void {
   let leagueMessage = '';
   let leagueSavePromise: Promise<void> = Promise.resolve();
   if (!demo && matchMode === 'league') {
-    const progress = applyLeagueResult(leagueCareer, result.score);
+    const progress = applyLeagueResult(leagueCareer, result.score, result.players);
     leagueCareer = progress.career;
     leagueMessage = progress.message;
     if (progress.recorded) {
@@ -2049,7 +2097,7 @@ function renderResult(result: MatchResult): void {
         </table>
       </div>
       <div class="result-actions">
-        <button class="arcade-btn" id="rematch-btn" type="button">${matchMode === 'pvp' ? 'PVP 로비로' : leagueSeasonDone ? "리그 일정 / 다음 시즌" : matchMode === "league" ? "다음 경기" : "다시 경기"}</button>
+        <button class="arcade-btn" id="rematch-btn" type="button">${matchMode === 'pvp' ? 'PVP 로비로' : leagueSeasonDone ? "시상식 / 리그 일정" : matchMode === "league" ? "다음 경기" : "다시 경기"}</button>
         <button class="arcade-btn secondary" id="roster-btn" type="button">${matchMode === "league" ? "리그 일정" : "선수 다시 선택"}</button>
       </div>
     </div>`;

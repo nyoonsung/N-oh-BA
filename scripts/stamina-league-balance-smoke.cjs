@@ -169,3 +169,65 @@ assert.match(mainSource, /id="practice-ai-level"/, 'practice lobby must expose t
 assert.match(mainSource, /localStorage\.setItem\(PRACTICE_AI_LEVEL_STORAGE_KEY/, 'practice difficulty selection must persist');
 
 console.log('Gameplay checks passed: stamina balance, distance-based shooting and backcourt nerf, Q1 intermission/resume, synchronized PVP readiness, and best-of-three Finals.');
+
+
+// Season awards use accumulated 30-team player stats, actual box scores, and playoffs.
+const awardCareer = league.startLeagueSeason(league.createLeagueCareer(), 'NYK');
+const awardSeason = awardCareer.season;
+assert.ok(awardSeason.playerStats.length > 0, 'AI regular-season box scores must populate player stats before the first user game.');
+assert.ok(awardSeason.otherConferenceStandings.length === 15, 'The other conference standings must be simulated for league-wide awards.');
+const mikel = awardSeason.playerStats.find((row) => row.name === 'Mikel Brown Jr.');
+assert.ok(mikel?.rookie, 'The 2026 first-round rookie flag must survive simulated stat generation.');
+assert.equal(mikel.gamesPlayed, 13, 'Same-conference AI rosters should have 13 simulated games before user fixtures are played.');
+assert.equal(awardSeason.playerStats.some((row) => row.teamId === 'NYK'), false, 'The user franchise must wait for actual game box scores.');
+
+const fixtureOpponent = awardSeason.fixtures[0].opponentId;
+const boxLines = [
+  ...league.getTeamRoster('NYK').map((player) => ({
+    name: player.name, number: player.number, position: player.position, team: 0,
+    box: { points: 15, rebounds: 5, assists: 4, steals: 1, blocks: 1 }
+  })),
+  ...league.getTeamRoster(fixtureOpponent).map((player) => ({
+    name: player.name, number: player.number, position: player.position, team: 1,
+    box: { points: 12, rebounds: 4, assists: 3, steals: 1, blocks: 0 }
+  }))
+];
+const actualRecorded = league.applyLeagueResult(awardCareer, [80,72], boxLines);
+assert.equal(actualRecorded.recorded, true);
+assert.ok(actualRecorded.career.season.playerStats.some((row) => row.teamId === 'NYK' && row.gamesPlayed === 1),
+  'The user team player stats must come from the actual game result.');
+assert.ok(actualRecorded.career.season.playerStats.some((row) => row.teamId === fixtureOpponent && row.gamesPlayed === 14),
+  'The opponent must finish its 14-game regular season after its actual fixture.');
+
+const syntheticAwardsSeason = {
+  number: 3, teamId: 'BKN', conference: 'Eastern', stage: 'champion',
+  fixtures: [], standings: [], playoffRound: null, series: [], playIn: null,
+  nbaChampionTeamId: 'BKN',
+  playerStats: [
+    { playerKey:'BKN|Mikel Brown Jr.|0', teamId:'BKN', name:'Mikel Brown Jr.', position:'PG', number:0, rookie:true, gamesPlayed:14, points:350, rebounds:70, assists:84, steals:21, blocks:7, wins:10, losses:4 },
+    { playerKey:'BOS|Jayson Tatum|0', teamId:'BOS', name:'Jayson Tatum', position:'SF', number:0, rookie:false, gamesPlayed:14, points:420, rebounds:112, assists:56, steals:14, blocks:14, wins:12, losses:2 },
+    { playerKey:'LAL|Luka Doncic|77', teamId:'LAL', name:'Luka Doncic', position:'PG', number:77, rookie:false, gamesPlayed:14, points:390, rebounds:98, assists:140, steals:14, blocks:7, wins:8, losses:6 },
+    { playerKey:'DEN|Nikola Jokic|15', teamId:'DEN', name:'Nikola Jokic', position:'C', number:15, rookie:false, gamesPlayed:14, points:300, rebounds:168, assists:112, steals:14, blocks:28, wins:11, losses:3 }
+  ],
+  playoffStats: [
+    { playerKey:'BKN|Mikel Brown Jr.|0', teamId:'BKN', name:'Mikel Brown Jr.', position:'PG', number:0, rookie:true, gamesPlayed:8, points:200, rebounds:45, assists:60, steals:14, blocks:5, wins:6, losses:2 }
+  ],
+  finalsStats: [
+    { playerKey:'BKN|Mikel Brown Jr.|0', teamId:'BKN', name:'Mikel Brown Jr.', position:'PG', number:0, rookie:true, gamesPlayed:3, points:81, rebounds:21, assists:30, steals:9, blocks:3, wins:2, losses:1 }
+  ]
+};
+const previousRows = [{
+  playerKey:'BKN|Mikel Brown Jr.|0', teamId:'BKN', name:'Mikel Brown Jr.', position:'PG', number:0, rookie:true,
+  gamesPlayed:14, points:140, rebounds:42, assists:56, steals:7, blocks:2, wins:5, losses:9
+}];
+const seasonAwards = league.generateLeagueSeasonAwards(syntheticAwardsSeason, previousRows);
+assert.equal(seasonAwards.championTeamId, 'BKN');
+assert.ok(seasonAwards.categories.find((item) => item.id === 'mvp')?.winner);
+assert.equal(seasonAwards.categories.find((item) => item.id === 'rookie')?.winner?.name, 'Mikel Brown Jr.');
+assert.equal(seasonAwards.categories.find((item) => item.id === 'most-improved')?.winner?.name, 'Mikel Brown Jr.');
+assert.equal(seasonAwards.finalsMvp?.name, 'Mikel Brown Jr.');
+assert.equal(seasonAwards.allNbaTeams.length, 3);
+assert.equal(seasonAwards.allDefensiveTeams.length, 2);
+assert.ok(seasonAwards.allNbaTeams[0].players.length <= 5);
+assert.ok(seasonAwards.allDefensiveTeams[0].players.length <= 5);
+console.log('NBA awards checks passed: 30-team player stats, actual game box-score recording, Rookie of the Year, Most Improved, regular-season leaders, All-NBA, All-Defensive and Finals MVP.');

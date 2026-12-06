@@ -3993,3 +3993,37 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .practice-ai-difficulty { align-items: stretch; flex-direction: column; gap: 8px; margin-top: 9px; }
   .practice-ai-difficulty select { flex-basis: auto; width: 100%; }
 }
+
+
+/* NBA season awards */
+.league-awards-panel { margin-top: 13px; border-color: rgba(231,200,121,.42); background: linear-gradient(145deg,#17263b,#101b2d); }
+.league-awards-panel[hidden] { display:none !important; }
+.league-awards-panel > .league-panel-heading > span { color:#f2d78f; font:900 10px monospace; }
+.league-awards-content { display:grid; gap:14px; }
+.league-award-category-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:8px; }
+.league-award-card { display:grid; gap:5px; min-width:0; padding:12px; border:1px solid rgba(136,163,196,.2); background:rgba(8,18,32,.55); }
+.league-award-card > span { color:#d7bf82; font:900 10px "Malgun Gothic",sans-serif; }
+.league-award-card > strong { color:#f5f8ff; font:900 15px "Malgun Gothic",sans-serif; overflow-wrap:anywhere; }
+.league-award-card > small { color:#9cb2ce; font:9px "Malgun Gothic",sans-serif; }
+.league-award-card > em { color:#8de3d0; font:8px "Malgun Gothic",sans-serif; font-style:normal; line-height:1.45; }
+.league-award-card.mvp { border-color:rgba(244,207,107,.55); box-shadow:inset 0 0 0 1px rgba(244,207,107,.1); }
+.league-award-card.finals-mvp { border-color:rgba(113,192,255,.5); }
+.league-award-team-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.league-award-team { min-width:0; padding:12px; background:#0d192a; border:1px solid rgba(134,162,197,.22); }
+.league-award-team > div { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:8px; }
+.league-award-team > div b { color:#f5e6bf; font:900 11px "Malgun Gothic",sans-serif; }
+.league-award-team > div small { color:#7fa8c8; font:800 8px monospace; }
+.league-award-team ol { display:grid; gap:5px; margin:0; padding:0; list-style:none; }
+.league-award-team li { display:grid; grid-template-columns:25px minmax(0,1fr) auto; align-items:center; gap:7px; padding:6px 7px; background:rgba(30,50,75,.55); }
+.league-award-team li > span { color:#e2c77f; font:900 9px monospace; }
+.league-award-team li > strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#eaf2fc; font:800 10px "Malgun Gothic",sans-serif; }
+.league-award-team li > small { color:#8fa7c3; font:8px monospace; white-space:nowrap; }
+.league-awards-footnote { margin:0; color:#839ab6; font:9px/1.5 "Malgun Gothic",sans-serif; }
+@media (max-width:680px) {
+  .league-award-category-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .league-award-card { padding:9px; }
+  .league-award-card > strong { font-size:12px; }
+  .league-award-team-grid { grid-template-columns:1fr; }
+  .league-award-team li { grid-template-columns:22px minmax(0,1fr) auto; gap:5px; }
+  .league-award-team li > strong { font-size:9px; }
+}

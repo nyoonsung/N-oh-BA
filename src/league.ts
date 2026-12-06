@@ -4,12 +4,32 @@ export type Conference = 'Eastern' | 'Western';
 export type LeagueStage = 'regular' | 'playIn' | 'playoffs' | 'eliminated' | 'champion';
 export type PlayoffRound = 'firstRound' | 'semifinals' | 'conferenceFinals' | 'nbaFinals';
 
-export interface FranchisePlayer { name: string; position: Position; number: number; source?: string }
+export interface FranchisePlayer { name: string; position: Position; number: number; source?: string; rookie?: boolean }
 export interface NBATeam {
   id: string; name: string; conference: Conference; division: string; strength: number;
   colors: [string, string]; roster: [FranchisePlayer, FranchisePlayer, FranchisePlayer];
 }
 export interface LeagueStanding { teamId: string; wins: number; losses: number; pointsFor: number; pointsAgainst: number }
+export interface LeaguePlayerSeasonStats {
+  playerKey: string; teamId: string; name: string; position: Position; number: number; rookie: boolean;
+  gamesPlayed: number; points: number; rebounds: number; assists: number; steals: number; blocks: number;
+  wins: number; losses: number;
+}
+export interface LeagueGamePlayerLine {
+  name: string; number: number; position: string; team: 0 | 1;
+  box: { points: number; rebounds: number; assists: number; steals: number; blocks: number };
+}
+export interface LeagueAwardPlayer {
+  playerKey: string; teamId: string; teamName: string; name: string; number: number; position: Position;
+  gamesPlayed: number; ppg: number; rpg: number; apg: number; spg: number; bpg: number;
+}
+export interface LeagueAwardCategory { id: string; title: string; winner: LeagueAwardPlayer | null }
+export interface LeagueAwardTeam { title: string; players: LeagueAwardPlayer[] }
+export interface LeagueSeasonAwards {
+  seasonNumber: number; championTeamId: string; categories: LeagueAwardCategory[];
+  finalsMvp: LeagueAwardPlayer | null; allNbaTeams: LeagueAwardTeam[];
+  allDefensiveTeams: LeagueAwardTeam[]; allRookieTeam: LeagueAwardPlayer[];
+}
 export interface LeagueFixture { opponentId: string; played: boolean; won?: boolean; score?: [number, number] }
 export interface PlayoffSeries {
   teamAId: string; teamBId: string; winsA: number; winsB: number; bestOf: 3 | 5; winnerId?: string;
@@ -20,11 +40,17 @@ export interface LeagueSeason {
   number: number; teamId: string; conference: Conference; stage: LeagueStage;
   fixtures: LeagueFixture[]; standings: LeagueStanding[]; playoffRound: PlayoffRound | null;
   series: PlayoffSeries[]; playIn: LeaguePlayIn | null; otherConferenceChampionId?: string;
+  otherConferenceStandings?: LeagueStanding[];
+  playerStats?: LeaguePlayerSeasonStats[];
+  playoffStats?: LeaguePlayerSeasonStats[];
+  finalsStats?: LeaguePlayerSeasonStats[];
+  nbaChampionTeamId?: string;
+  awards?: LeagueSeasonAwards;
   lastResult?: { opponentId: string; won: boolean; score: [number, number] };
 }
 export interface LeagueCareer {
   version: 1; favoriteTeamId: string | null; championships: number; aiLevel: number;
-  seasonsPlayed: number; season: LeagueSeason | null;
+  seasonsPlayed: number; season: LeagueSeason | null; previousSeasonStats?: LeaguePlayerSeasonStats[];
 }
 
 export const AI_LEVELS = [
@@ -34,14 +60,14 @@ export const AI_LEVELS = [
   { name: '마스터', skill: 1.00 }
 ] as const;
 
-const player = (name: string, position: Position, number: number, source?: string): FranchisePlayer =>
-  ({ name, position, number, ...(source ? { source } : {}) });
+const player = (name: string, position: Position, number: number, source?: string, rookie = false): FranchisePlayer =>
+  ({ name, position, number, ...(source ? { source } : {}), ...(rookie ? { rookie: true } : {}) });
 
 /** 2026-27 clubs, divisions and current players; player affiliations follow NBA.com opening-night / team rosters. */
 export const NBA_TEAMS: NBATeam[] = [
   { id:'ATL',name:'Atlanta Hawks',conference:'Eastern',division:'Southeast',strength:85,colors:['#E03A3E','#C1D32F'],roster:[player('Jalen Johnson','SF',1,'G. Antetokounmpo'),player('Luguentz Dort','SG',0,'J. Holiday'),player('Dyson Daniels','PG',5,'R. Rondo')] },
   { id:'BOS',name:'Boston Celtics',conference:'Eastern',division:'Atlantic',strength:89,colors:['#007A33','#BA9653'],roster:[player('Jayson Tatum','SF',0,'J. Tatum'),player('Derrick White','PG',9,'J. Holiday'),player('Paul George','SF',13,'P. George')] },
-  { id:'BKN',name:'Brooklyn Nets',conference:'Eastern',division:'Atlantic',strength:78,colors:['#111111','#FFFFFF'],roster:[player('Mikel Brown Jr.','PG',0,'D. Fox'),player('Keon Ellis','SG',1,'J. Holiday'),player('Danny Wolf','PF',2,'C. Holmgren')] },
+  { id:'BKN',name:'Brooklyn Nets',conference:'Eastern',division:'Atlantic',strength:78,colors:['#111111','#FFFFFF'],roster:[player('Mikel Brown Jr.','PG',0,'D. Fox',true),player('Keon Ellis','SG',1,'J. Holiday'),player('Danny Wolf','PF',2,'C. Holmgren')] },
   { id:'NYK',name:'New York Knicks',conference:'Eastern',division:'Atlantic',strength:91,colors:['#006BB6','#F58426'],roster:[player('Jalen Brunson','PG',11,'L. Doncic'),player('OG Anunoby','SF',8,'K. Leonard'),player('Josh Hart','SF',3,'J. Brown')] },
   { id:'PHI',name:'Philadelphia 76ers',conference:'Eastern',division:'Atlantic',strength:92,colors:['#006BB6','#ED174C'],roster:[player('Joel Embiid','C',21,'J. Embiid'),player('VJ Edgecombe','SG',77,'D. Mitchell'),player('LeBron James','SF',23,'L. James')] },
   { id:'TOR',name:'Toronto Raptors',conference:'Eastern',division:'Atlantic',strength:86,colors:['#CE1141','#000000'],roster:[player('Kawhi Leonard','SF',2,'K. Leonard'),player('Scottie Barnes','SF',4,'J. Tatum'),player('Immanuel Quickley','PG',5,'S. Curry')] },
@@ -177,6 +203,265 @@ export function getTeamRoster(teamId: string, edition: 'association' | 'icon' = 
 export function createLeagueCareer(): LeagueCareer {
   return { version: 1, favoriteTeamId: null, championships: 0, aiLevel: 1, seasonsPlayed: 0, season: null };
 }
+
+function playerKey(teamId: string, name: string, number: number): string {
+  return teamId + '|' + name + '|' + number;
+}
+
+function addPlayerLine(
+  target: LeaguePlayerSeasonStats[],
+  teamId: string,
+  player: { name: string; number: number; position: Position; rookie?: boolean },
+  box: { points: number; rebounds: number; assists: number; steals: number; blocks: number },
+  won: boolean
+): void {
+  const key = playerKey(teamId, player.name, player.number);
+  let row = target.find((item) => item.playerKey === key);
+  if (!row) {
+    row = {
+      playerKey: key, teamId, name: player.name, position: player.position, number: player.number,
+      rookie: player.rookie === true, gamesPlayed: 0, points: 0, rebounds: 0, assists: 0,
+      steals: 0, blocks: 0, wins: 0, losses: 0
+    };
+    target.push(row);
+  }
+  row.gamesPlayed += 1;
+  row.points += Math.max(0, Math.floor(box.points));
+  row.rebounds += Math.max(0, Math.floor(box.rebounds));
+  row.assists += Math.max(0, Math.floor(box.assists));
+  row.steals += Math.max(0, Math.floor(box.steals));
+  row.blocks += Math.max(0, Math.floor(box.blocks));
+  if (won) row.wins += 1; else row.losses += 1;
+}
+
+function recordSimulatedTeamBox(target: LeaguePlayerSeasonStats[], teamId: string, points: number, opponentPoints: number): void {
+  const roster = getTeamRoster(teamId);
+  if (!roster.length) return;
+  const weights = roster.map((item) => 1.5 + item.stats.threePoint * 0.34 + item.stats.speed * 0.12 + item.stats.dunk * 0.12);
+  const totalWeight = weights.reduce((sum, value) => sum + value, 0);
+  const pointShares = weights.map((weight) => Math.floor(points * weight / totalWeight));
+  let remainder = points - pointShares.reduce((sum, value) => sum + value, 0);
+  for (let i = 0; remainder > 0; i = (i + 1) % roster.length, remainder -= 1) pointShares[i] += 1;
+  const won = points > opponentPoints;
+  roster.forEach((item, index) => {
+    const noise = () => Math.random() * 2 - 1;
+    const centerFactor = item.position === 'C' ? 1 : item.position === 'PF' ? 0.65 : 0.25;
+    addPlayerLine(target, teamId, {
+      name: item.name, number: item.number, position: item.position,
+      rookie: getTeam(teamId)?.roster.find((entry) => entry.name === item.name)?.rookie
+    }, {
+      points: pointShares[index],
+      rebounds: Math.max(1, Math.round(3.2 + centerFactor * 2.8 + item.stats.defense * 0.2 + noise())),
+      assists: Math.max(0, Math.round(1.4 + (item.position === 'PG' ? 2.5 : item.position === 'SG' ? 1.3 : 0.7) + item.stats.speed * 0.13 + noise())),
+      steals: Math.max(0, Math.round(0.45 + item.stats.defense * 0.1 + noise() * 0.55)),
+      blocks: Math.max(0, Math.round((item.position === 'C' ? 0.8 : item.position === 'PF' ? 0.55 : 0.15) + item.stats.defense * 0.08 + noise() * 0.5))
+    }, won);
+  });
+}
+
+function recordSimulatedMatch(
+  target: LeaguePlayerSeasonStats[] | undefined, teamAId: string, teamBId: string, score: [number, number]
+): void {
+  if (!target) return;
+  recordSimulatedTeamBox(target, teamAId, score[0], score[1]);
+  recordSimulatedTeamBox(target, teamBId, score[1], score[0]);
+}
+
+function recordActualLeagueBox(
+  season: LeagueSeason, opponentId: string, lines: readonly LeagueGamePlayerLine[] | undefined,
+  stage: 'regular' | 'playoff' | 'finals', userWon: boolean
+): void {
+  if (!lines?.length) return;
+  const target = stage === 'regular'
+    ? (season.playerStats ??= [])
+    : stage === 'finals'
+      ? (season.finalsStats ??= [])
+      : (season.playoffStats ??= []);
+  for (const line of lines) {
+    const teamId = line.team === 0 ? season.teamId : opponentId;
+    const rookie = getTeam(teamId)?.roster.find((entry) =>
+      entry.name === line.name && entry.number === line.number
+    )?.rookie;
+    addPlayerLine(target, teamId, {
+      name: line.name, number: line.number,
+      position: (['PG','SG','SF','PF','C'].includes(line.position) ? line.position : 'SG') as Position,
+      rookie
+    }, line.box, line.team === 0 ? userWon : !userWon);
+  }
+}
+
+function perGame(value: number, games: number): number { return games > 0 ? value / games : 0; }
+
+function toAwardPlayer(row: LeaguePlayerSeasonStats): LeagueAwardPlayer {
+  return {
+    playerKey: row.playerKey, teamId: row.teamId, teamName: getTeam(row.teamId)?.name ?? row.teamId,
+    name: row.name, number: row.number, position: row.position, gamesPlayed: row.gamesPlayed,
+    ppg: Number(perGame(row.points, row.gamesPlayed).toFixed(1)),
+    rpg: Number(perGame(row.rebounds, row.gamesPlayed).toFixed(1)),
+    apg: Number(perGame(row.assists, row.gamesPlayed).toFixed(1)),
+    spg: Number(perGame(row.steals, row.gamesPlayed).toFixed(1)),
+    bpg: Number(perGame(row.blocks, row.gamesPlayed).toFixed(1))
+  };
+}
+function playerImpact(row: LeagueAwardPlayer): number {
+  return row.ppg + row.rpg * 0.78 + row.apg * 1.12 + row.spg * 1.5 + row.bpg * 1.6;
+}
+function playerDefense(row: LeagueAwardPlayer): number {
+  return row.spg * 2 + row.bpg * 2.4 + row.rpg * 0.42;
+}
+function selectBalancedAwardTeam(pool: LeagueAwardPlayer[], score: (player: LeagueAwardPlayer) => number): LeagueAwardPlayer[] {
+  const remaining = [...pool];
+  const chosen: LeagueAwardPlayer[] = [];
+  const roles: Position[] = ['PG','SG','SF','PF','C'];
+  for (const role of roles) {
+    const index = remaining.map((item, i) => ({ item, i }))
+      .filter(({ item }) => item.position === role)
+      .sort((a, b) => score(b.item) - score(a.item))[0]?.i;
+    if (index !== undefined) chosen.push(remaining.splice(index, 1)[0]);
+  }
+  while (chosen.length < 5 && remaining.length) {
+    remaining.sort((a, b) => score(b) - score(a));
+    chosen.push(remaining.shift()!);
+  }
+  return chosen;
+}
+
+export function generateLeagueSeasonAwards(
+  season: LeagueSeason, previousStats: readonly LeaguePlayerSeasonStats[] = []
+): LeagueSeasonAwards {
+  const rawStats = season.playerStats ?? [];
+  const candidates = rawStats.filter((row) => row.gamesPlayed >= 5).map(toAwardPlayer);
+  const byKey = new Map(rawStats.map((row) => [row.playerKey, row]));
+  const winner = (score: (item: LeagueAwardPlayer) => number): LeagueAwardPlayer | null =>
+    [...candidates].sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name))[0] ?? null;
+  const categories: LeagueAwardCategory[] = [
+    { id:'mvp', title:'정규시즌 MVP', winner:winner((item) =>
+      playerImpact(item) + ((byKey.get(item.playerKey)?.wins ?? 0) / Math.max(1, item.gamesPlayed)) * 2.4) },
+    { id:'dpoy', title:'올해의 수비수', winner:winner(playerDefense) },
+    { id:'scoring', title:'득점왕', winner:winner((item) => item.ppg) },
+    { id:'rebounding', title:'리바운드왕', winner:winner((item) => item.rpg) },
+    { id:'assists', title:'어시스트왕', winner:winner((item) => item.apg) },
+    { id:'steals', title:'스틸왕', winner:winner((item) => item.spg) },
+    { id:'blocks', title:'블록왕', winner:winner((item) => item.bpg) }
+  ];
+
+  const previousByKey = new Map(previousStats.map((row) => [row.playerKey, row]));
+  const improvements = candidates.map((item) => {
+    const previous = previousByKey.get(item.playerKey);
+    if (!previous || previous.gamesPlayed < 5) return null;
+    return { item, growth: playerImpact(item) - playerImpact(toAwardPlayer(previous)) };
+  }).filter((entry): entry is { item: LeagueAwardPlayer; growth: number } => !!entry)
+    .sort((a, b) => b.growth - a.growth);
+  categories.splice(2, 0, {
+    id:'most-improved', title:'기량발전상',
+    winner: improvements[0] && improvements[0].growth > 0 ? improvements[0].item : null
+  });
+
+  const rookies = candidates.filter((item) => byKey.get(item.playerKey)?.rookie === true)
+    .sort((a, b) => playerImpact(b) - playerImpact(a));
+  if (rookies.length) categories.splice(2, 0, { id:'rookie', title:'신인왕', winner:rookies[0] });
+
+  const championId = season.nbaChampionTeamId ?? season.teamId;
+  const finalsPool = (season.finalsStats ?? []).filter((row) => row.teamId === championId && row.gamesPlayed > 0);
+  const playoffPool = (season.playoffStats ?? []).filter((row) => row.teamId === championId && row.gamesPlayed > 0);
+  const finalsMvp = (finalsPool.length ? finalsPool : playoffPool).map(toAwardPlayer)
+    .sort((a, b) => playerImpact(b) - playerImpact(a))[0] ?? null;
+
+  const rankedImpact = [...candidates].sort((a, b) => playerImpact(b) - playerImpact(a));
+  const allNbaTeams: LeagueAwardTeam[] = [];
+  const allNbaUsed = new Set<string>();
+  for (const title of ['올-NBA 퍼스트 팀','올-NBA 세컨드 팀','올-NBA 서드 팀']) {
+    const remaining = rankedImpact.filter((item) => !allNbaUsed.has(item.playerKey));
+    const players = selectBalancedAwardTeam(remaining, playerImpact);
+    players.forEach((item) => allNbaUsed.add(item.playerKey));
+    allNbaTeams.push({ title, players });
+  }
+
+  const rankedDefense = [...candidates].sort((a, b) => playerDefense(b) - playerDefense(a));
+  const allDefensiveTeams: LeagueAwardTeam[] = [];
+  const defenseUsed = new Set<string>();
+  for (const title of ['올-디펜시브 퍼스트 팀','올-디펜시브 세컨드 팀']) {
+    const remaining = rankedDefense.filter((item) => !defenseUsed.has(item.playerKey));
+    const players = selectBalancedAwardTeam(remaining, playerDefense);
+    players.forEach((item) => defenseUsed.add(item.playerKey));
+    allDefensiveTeams.push({ title, players });
+  }
+
+  return {
+    seasonNumber: season.number, championTeamId: championId, categories, finalsMvp,
+    allNbaTeams, allDefensiveTeams, allRookieTeam: selectBalancedAwardTeam(rookies, playerImpact)
+  };
+}
+
+function finalizeSeasonAwards(career: LeagueCareer, season: LeagueSeason, championTeamId: string): void {
+  season.nbaChampionTeamId = championTeamId;
+  season.awards = generateLeagueSeasonAwards(season, career.previousSeasonStats ?? []);
+}
+
+function simulatePlayoffChampionFromStandings(
+  standings: LeagueStanding[], aiLevel: number, playoffStats: LeaguePlayerSeasonStats[],
+  finalsStats: LeaguePlayerSeasonStats[], existingPlayIn?: LeaguePlayIn | null
+): string {
+  const seeds = rankStandings(standings).map((row) => row.teamId);
+  const winner78 = existingPlayIn?.sevenEight.winnerId ?? simulateOneGame(seeds[6], seeds[7], aiLevel, playoffStats);
+  const winner910 = existingPlayIn?.nineTen.winnerId ?? simulateOneGame(seeds[8], seeds[9], aiLevel, playoffStats);
+  const loser78 = winner78 === seeds[6] ? seeds[7] : seeds[6];
+  const winner8 = existingPlayIn?.eightSeed?.winnerId ?? simulateOneGame(loser78, winner910, aiLevel, playoffStats);
+  const qualifiers = [...seeds.slice(0,6), winner78, winner8];
+  const firstPairs: [string,string][] = [
+    [qualifiers[0],qualifiers[7]],[qualifiers[3],qualifiers[4]],
+    [qualifiers[2],qualifiers[5]],[qualifiers[1],qualifiers[6]]
+  ];
+  let winners = firstPairs.map(([a,b]) => simulateSeries(a,b,3,aiLevel,playoffStats).winnerId!);
+  winners = [[winners[0],winners[1]],[winners[2],winners[3]]]
+    .map(([a,b]) => simulateSeries(a,b,3,aiLevel,playoffStats).winnerId!);
+  return simulateSeries(winners[0],winners[1],3,aiLevel,playoffStats).winnerId!;
+}
+
+function finishEliminatedBeforePlayoffs(career: LeagueCareer, season: LeagueSeason): void {
+  const playoffStats = season.playoffStats ??= [];
+  const finalsStats = season.finalsStats ??= [];
+  const currentChampion = simulatePlayoffChampionFromStandings(
+    season.standings, career.aiLevel, playoffStats, finalsStats, season.playIn
+  );
+  let otherStandings = season.otherConferenceStandings;
+  if (!otherStandings?.length) otherStandings = simulateConference(
+    getConferenceTeams(season.conference === 'Eastern' ? 'Western' : 'Eastern'), career.aiLevel
+  );
+  const otherChampion = simulatePlayoffChampionFromStandings(otherStandings, career.aiLevel, playoffStats, finalsStats);
+  const finals = simulateSeries(currentChampion, otherChampion, 3, career.aiLevel, playoffStats, finalsStats);
+  finalizeSeasonAwards(career, season, finals.winnerId ?? currentChampion);
+}
+
+function finishEliminatedDuringPlayoffs(career: LeagueCareer, season: LeagueSeason): void {
+  const playoffStats = season.playoffStats ??= [];
+  const finalsStats = season.finalsStats ??= [];
+  const round = season.playoffRound;
+  const winners = season.series.map((series) => series.winnerId).filter((id): id is string => !!id);
+  if (round === 'nbaFinals') {
+    const final = season.series.find((series) => series.winnerId);
+    finalizeSeasonAwards(career, season, final?.winnerId ?? season.otherConferenceChampionId ?? season.teamId);
+    return;
+  }
+  let currentConferenceChampion = '';
+  if (round === 'firstRound') {
+    const semi = buildSeries(winners, 'semifinals', season.teamId, career.aiLevel, playoffStats);
+    const semiWinners = semi.map((series) => series.winnerId).filter((id): id is string => !!id);
+    const conferenceFinal = buildSeries(semiWinners, 'conferenceFinals', season.teamId, career.aiLevel, playoffStats);
+    currentConferenceChampion = conferenceFinal[0]?.winnerId ?? semiWinners[0] ?? winners[0];
+  } else if (round === 'semifinals') {
+    const conferenceFinal = buildSeries(winners, 'conferenceFinals', season.teamId, career.aiLevel, playoffStats);
+    currentConferenceChampion = conferenceFinal[0]?.winnerId ?? winners[0];
+  } else {
+    currentConferenceChampion = winners[0] ?? season.teamId;
+  }
+  const otherChampion = season.otherConferenceChampionId ?? simulateConferenceChampion(
+    season.conference === 'Eastern' ? 'Western' : 'Eastern', career.aiLevel, playoffStats, finalsStats
+  );
+  const finals = simulateSeries(currentConferenceChampion, otherChampion, 3, career.aiLevel, playoffStats, finalsStats);
+  finalizeSeasonAwards(career, season, finals.winnerId ?? currentConferenceChampion);
+}
+
 const clampLevel = (level: number): number => Math.max(1, Math.min(10, Math.floor(Number.isFinite(level) ? level : 1)));
 export function normalizeLeagueCareer(raw: unknown): LeagueCareer {
   if (!raw || typeof raw !== 'object') return createLeagueCareer();
@@ -204,7 +489,13 @@ export function normalizeLeagueCareer(raw: unknown): LeagueCareer {
         };
       })
       : [];
-    normalizedSeason = { ...season, teamId: getTeam(season.teamId)!.id, series };
+    normalizedSeason = {
+      ...season, teamId: getTeam(season.teamId)!.id, series,
+      playerStats: Array.isArray(season.playerStats) ? season.playerStats : [],
+      playoffStats: Array.isArray(season.playoffStats) ? season.playoffStats : [],
+      finalsStats: Array.isArray(season.finalsStats) ? season.finalsStats : [],
+      otherConferenceStandings: Array.isArray(season.otherConferenceStandings) ? season.otherConferenceStandings : []
+    };
 
     // A legacy Finals save that already reached two wins is complete under the
     // new format. Resolve it once so the player is never left on a dead series.
@@ -228,7 +519,8 @@ export function normalizeLeagueCareer(raw: unknown): LeagueCareer {
   return {
     version: 1, favoriteTeamId: teamId, championships, aiLevel,
     seasonsPlayed: Math.max(0, Math.floor(Number(value.seasonsPlayed) || 0)),
-    season: normalizedSeason
+    season: normalizedSeason,
+    ...(Array.isArray(value.previousSeasonStats) ? { previousSeasonStats: value.previousSeasonStats } : {})
   };
 }
 function shuffled<T>(items: T[]): T[] {
@@ -251,11 +543,13 @@ function simulateScore(teamAId: string, teamBId: string, aiLevel = 1): [number, 
   const margin = 2 + Math.floor(Math.random() * 12);
   return winA ? [base + margin, base] : [base, base + margin];
 }
-function simulateSeries(teamAId: string, teamBId: string, bestOf: 3 | 5, aiLevel: number): PlayoffSeries {
+function simulateSeries(teamAId: string, teamBId: string, bestOf: 3 | 5, aiLevel: number, playoffStats?: LeaguePlayerSeasonStats[], finalsStats?: LeaguePlayerSeasonStats[]): PlayoffSeries {
   const series: PlayoffSeries = { teamAId, teamBId, winsA: 0, winsB: 0, bestOf };
   const target = Math.ceil(bestOf / 2);
   while (series.winsA < target && series.winsB < target) {
     const score = simulateScore(teamAId, teamBId, aiLevel);
+    recordSimulatedMatch(playoffStats, teamAId, teamBId, score);
+    recordSimulatedMatch(finalsStats, teamAId, teamBId, score);
     if (score[0] > score[1]) series.winsA += 1;
     else series.winsB += 1;
   }
@@ -276,11 +570,13 @@ function rankStandings(standings: LeagueStanding[]): LeagueStanding[] {
 function makeStandings(teams: NBATeam[]): LeagueStanding[] {
   return teams.map((team) => ({ teamId: team.id, wins: 0, losses: 0, pointsFor: 0, pointsAgainst: 0 }));
 }
-function simulateConference(teams: NBATeam[], aiLevel: number): LeagueStanding[] {
+function simulateConference(teams: NBATeam[], aiLevel: number, playerStats?: LeaguePlayerSeasonStats[], excludedTeamId?: string): LeagueStanding[] {
   const table = makeStandings(teams);
   for (let i = 0; i < teams.length; i += 1) {
     for (let j = i + 1; j < teams.length; j += 1) {
+      if (teams[i].id === excludedTeamId || teams[j].id === excludedTeamId) continue;
       const score = simulateScore(teams[i].id, teams[j].id, aiLevel);
+      recordSimulatedMatch(playerStats, teams[i].id, teams[j].id, score);
       const a = table.find((row) => row.teamId === teams[i].id)!;
       const b = table.find((row) => row.teamId === teams[j].id)!;
       a.pointsFor += score[0]; a.pointsAgainst += score[1];
@@ -291,25 +587,16 @@ function simulateConference(teams: NBATeam[], aiLevel: number): LeagueStanding[]
   }
   return table;
 }
-function simulateOneGame(teamAId: string, teamBId: string, aiLevel: number): string {
+function simulateOneGame(teamAId: string, teamBId: string, aiLevel: number, playoffStats?: LeaguePlayerSeasonStats[]): string {
   const score = simulateScore(teamAId, teamBId, aiLevel);
+  recordSimulatedMatch(playoffStats, teamAId, teamBId, score);
   return score[0] > score[1] ? teamAId : teamBId;
 }
-function simulateConferenceChampion(conference: Conference, aiLevel: number): string {
-  const teams = getConferenceTeams(conference);
-  const standings = rankStandings(simulateConference(teams, aiLevel));
-  const seeds = standings.map((row) => row.teamId);
-  const winner78 = simulateOneGame(seeds[6], seeds[7], aiLevel);
-  const winner910 = simulateOneGame(seeds[8], seeds[9], aiLevel);
-  const loser78 = winner78 === seeds[6] ? seeds[7] : seeds[6];
-  const winner8 = simulateOneGame(loser78, winner910, aiLevel);
-  const qualifiers = [...seeds.slice(0, 6), winner78, winner8];
-  const pairs: [string, string][] = [[qualifiers[0],qualifiers[7]],[qualifiers[3],qualifiers[4]],[qualifiers[2],qualifiers[5]],[qualifiers[1],qualifiers[6]]];
-  let winners = pairs.map(([a,b]) => simulateSeries(a,b,3,aiLevel).winnerId!);
-  winners = [[winners[0],winners[1]],[winners[2],winners[3]]].map(([a,b]) => simulateSeries(a,b,3,aiLevel).winnerId!);
-  return simulateSeries(winners[0],winners[1],3,aiLevel).winnerId!;
+function simulateConferenceChampion(conference: Conference, aiLevel: number, playoffStats?: LeaguePlayerSeasonStats[], finalsStats?: LeaguePlayerSeasonStats[]): string {
+  const standings = simulateConference(getConferenceTeams(conference), aiLevel);
+  return simulatePlayoffChampionFromStandings(standings, aiLevel, playoffStats ?? [], finalsStats ?? []);
 }
-function buildSeries(teamIds: string[], round: PlayoffRound, playerTeamId: string, aiLevel: number): PlayoffSeries[] {
+function buildSeries(teamIds: string[], round: PlayoffRound, playerTeamId: string, aiLevel: number, playoffStats?: LeaguePlayerSeasonStats[]): PlayoffSeries[] {
   const bestOf: 3 | 5 = 3;
   const pairs: [string, string][] = round === 'firstRound'
     ? [[teamIds[0],teamIds[7]],[teamIds[3],teamIds[4]],[teamIds[2],teamIds[5]],[teamIds[1],teamIds[6]]]
@@ -318,7 +605,7 @@ function buildSeries(teamIds: string[], round: PlayoffRound, playerTeamId: strin
       : [[teamIds[0],teamIds[1]]];
   return pairs.map(([teamAId,teamBId]) => {
     if (teamAId === playerTeamId || teamBId === playerTeamId) return { teamAId,teamBId,winsA:0,winsB:0,bestOf };
-    return simulateSeries(teamAId,teamBId,bestOf,aiLevel);
+    return simulateSeries(teamAId,teamBId,bestOf,aiLevel,playoffStats);
   });
 }
 function createPlayIn(seeds: string[]): LeaguePlayIn {
@@ -339,13 +626,21 @@ function completePlayoffs(season: LeagueSeason, career: LeagueCareer): void {
   const qualifiers = [...ranked.slice(0,6), playIn.sevenEight.winnerId, playIn.eightSeed.winnerId];
   if (!qualifiers.includes(season.teamId)) {
     season.stage = 'eliminated'; season.playoffRound = null; season.series = [];
+    finishEliminatedBeforePlayoffs(career, season);
     return;
   }
   season.stage = 'playoffs';
   season.playoffRound = 'firstRound';
-  season.series = buildSeries(qualifiers,'firstRound',season.teamId,career.aiLevel);
+  season.playoffStats ??= [];
+  season.finalsStats ??= [];
+  season.series = buildSeries(qualifiers,'firstRound',season.teamId,career.aiLevel,season.playoffStats);
   const other: Conference = season.conference === 'Eastern' ? 'Western' : 'Eastern';
-  season.otherConferenceChampionId = simulateConferenceChampion(other, career.aiLevel);
+  const otherStandings = season.otherConferenceStandings?.length
+    ? season.otherConferenceStandings
+    : simulateConference(getConferenceTeams(other), career.aiLevel);
+  season.otherConferenceChampionId = simulatePlayoffChampionFromStandings(
+    otherStandings, career.aiLevel, season.playoffStats, season.finalsStats
+  );
 }
 function resolvePlayIn(career: LeagueCareer, season: LeagueSeason): void {
   const playIn = season.playIn;
@@ -353,7 +648,7 @@ function resolvePlayIn(career: LeagueCareer, season: LeagueSeason): void {
   const userId = season.teamId;
   if (!playIn.sevenEight.winnerId) {
     const game = playIn.sevenEight;
-    if (game.teamAId !== userId && game.teamBId !== userId) game.winnerId = simulateOneGame(game.teamAId,game.teamBId,career.aiLevel);
+    if (game.teamAId !== userId && game.teamBId !== userId) game.winnerId = simulateOneGame(game.teamAId,game.teamBId,career.aiLevel,season.playoffStats ??= []);
     else return;
   }
   if (!playIn.nineTen.winnerId) {
@@ -376,6 +671,7 @@ function openPostseason(career: LeagueCareer, season: LeagueSeason): void {
   const seed = ranked.indexOf(season.teamId) + 1;
   if (seed > 10) {
     season.stage = 'eliminated'; season.playoffRound = null; season.series = []; season.playIn = null;
+    finishEliminatedBeforePlayoffs(career, season);
     return;
   }
   season.stage = 'playIn';
@@ -387,46 +683,51 @@ function advancePlayerPlayoffs(career: LeagueCareer, season: LeagueSeason): void
   const current = season.series.find((series) => series.teamAId === season.teamId || series.teamBId === season.teamId);
   if (!current?.winnerId) return;
   if (current.winnerId !== season.teamId) {
-    season.stage = 'eliminated'; season.playoffRound = null; return;
+    season.stage = 'eliminated';
+    finishEliminatedDuringPlayoffs(career, season);
+    season.playoffRound = null;
+    return;
   }
   const winners = season.series.map((series) => series.winnerId).filter((id): id is string => !!id);
   if (season.playoffRound === 'firstRound') {
     season.playoffRound = 'semifinals';
-    season.series = buildSeries(winners,'semifinals',season.teamId,career.aiLevel);
+    season.series = buildSeries(winners,'semifinals',season.teamId,career.aiLevel,season.playoffStats ??= []);
   } else if (season.playoffRound === 'semifinals') {
     season.playoffRound = 'conferenceFinals';
-    season.series = buildSeries(winners,'conferenceFinals',season.teamId,career.aiLevel);
+    season.series = buildSeries(winners,'conferenceFinals',season.teamId,career.aiLevel,season.playoffStats ??= []);
   } else if (season.playoffRound === 'conferenceFinals') {
-    if (!season.otherConferenceChampionId) { season.stage='eliminated'; season.playoffRound=null; return; }
+    if (!season.otherConferenceChampionId) {
+      const other: Conference = season.conference === 'Eastern' ? 'Western' : 'Eastern';
+      season.otherConferenceChampionId = simulateConferenceChampion(other, career.aiLevel, season.playoffStats ??= [], season.finalsStats ??= []);
+    }
     season.playoffRound = 'nbaFinals';
     season.series = [{ teamAId:season.teamId,teamBId:season.otherConferenceChampionId,winsA:0,winsB:0,bestOf:3 }];
   } else if (season.playoffRound === 'nbaFinals') {
-    season.stage = 'champion'; season.playoffRound = null;
+    season.stage = 'champion';
+    season.playoffRound = null;
+    season.nbaChampionTeamId = season.teamId;
     career.championships += 1;
     career.aiLevel = clampLevel(career.aiLevel + 1);
+    finalizeSeasonAwards(career, season, season.teamId);
   }
 }
-
 export function startLeagueSeason(careerRaw: LeagueCareer, teamId: string): LeagueCareer {
   const team = getTeam(teamId);
   if (!team) throw new Error('선택한 NBA 구단을 찾을 수 없습니다.');
   const career = normalizeLeagueCareer(careerRaw);
+  if (career.season?.playerStats?.length) career.previousSeasonStats = career.season.playerStats.map((row) => ({ ...row }));
   career.favoriteTeamId = team.id;
   career.seasonsPlayed += 1;
   const opponents = shuffled(getConferenceTeams(team.conference).filter((candidate) => candidate.id !== team.id));
-  const standings = makeStandings(getConferenceTeams(team.conference));
-  // AI teams play each other once before the user's 14 head-to-head fixtures are played.
-  for (let i=0;i<opponents.length;i+=1) for (let j=i+1;j<opponents.length;j+=1) {
-    const score=simulateScore(opponents[i].id,opponents[j].id,career.aiLevel);
-    const a=standings.find((row)=>row.teamId===opponents[i].id)!;
-    const b=standings.find((row)=>row.teamId===opponents[j].id)!;
-    a.pointsFor+=score[0]; a.pointsAgainst+=score[1]; b.pointsFor+=score[1]; b.pointsAgainst+=score[0];
-    if(score[0]>score[1]){a.wins+=1;b.losses+=1;}else{b.wins+=1;a.losses+=1;}
-  }
+  const playerStats: LeaguePlayerSeasonStats[] = [];
+  const standings = simulateConference(getConferenceTeams(team.conference), career.aiLevel, playerStats, team.id);
+  const other: Conference = team.conference === 'Eastern' ? 'Western' : 'Eastern';
+  const otherConferenceStandings = simulateConference(getConferenceTeams(other), career.aiLevel, playerStats);
   career.season = {
     number:career.seasonsPlayed,teamId:team.id,conference:team.conference,stage:'regular',
     fixtures:opponents.map((opponent)=>({opponentId:opponent.id,played:false})),
-    standings,playoffRound:null,series:[],playIn:null
+    standings,otherConferenceStandings,playerStats,playoffStats:[],finalsStats:[],
+    playoffRound:null,series:[],playIn:null
   };
   return career;
 }
@@ -470,7 +771,9 @@ export function getCurrentLeagueRound(career: LeagueCareer): string {
   return season.stage==='champion'?'시즌 우승':'시즌 종료';
 }
 export function applyLeagueResult(
-  careerRaw: LeagueCareer, score: [number,number]
+  careerRaw: LeagueCareer,
+  score: [number,number],
+  playerLines?: readonly LeagueGamePlayerLine[]
 ): {career:LeagueCareer;recorded:boolean;message:string;champion:boolean} {
   const career=normalizeLeagueCareer(careerRaw);
   const championshipsBefore = career.championships;
@@ -480,8 +783,13 @@ export function applyLeagueResult(
     return {career,recorded:false,message:'진행 중인 리그 경기가 없습니다.',champion:false};
   }
   if(score[0]===score[1]) return {career,recorded:false,message:'동점 경기입니다. 재경기로 승부를 정해 주세요.',champion:false};
+  const stageBefore = season.stage;
+  const playoffRoundBefore = season.playoffRound;
   const won=score[0]>score[1];
   let opponentId='';
+  let shouldOpenPostseason = false;
+  let shouldResolvePlayIn = false;
+  let shouldAdvancePlayoffs = false;
   if(season.stage==='regular'){
     const fixture=season.fixtures.find((item)=>!item.played);
     if(!fixture) return {career,recorded:false,message:'정규시즌 14경기가 이미 끝났습니다.',champion:false};
@@ -490,7 +798,7 @@ export function applyLeagueResult(
     const b=season.standings.find((row)=>row.teamId===opponentId)!;
     a.pointsFor+=score[0];a.pointsAgainst+=score[1];b.pointsFor+=score[1];b.pointsAgainst+=score[0];
     if(won){a.wins+=1;b.losses+=1;}else{a.losses+=1;b.wins+=1;}
-    if(season.fixtures.every((item)=>item.played)) openPostseason(career,season);
+    shouldOpenPostseason = season.fixtures.every((item)=>item.played);
   } else if(season.stage==='playIn' && season.playIn){
     const game=[season.playIn.sevenEight,season.playIn.nineTen,season.playIn.eightSeed]
       .find((item)=>item&&!item.winnerId&&(item.teamAId===season.teamId||item.teamBId===season.teamId));
@@ -499,7 +807,7 @@ export function applyLeagueResult(
     game.winnerId=won?season.teamId:opponentId;
     if(!won && game===season.playIn.nineTen) season.stage='eliminated';
     if(!won && game===season.playIn.eightSeed) season.stage='eliminated';
-    if(season.stage==='playIn') resolvePlayIn(career,season);
+    shouldResolvePlayIn = season.stage === 'playIn';
   } else {
     const series=season.series.find((item)=>(item.teamAId===season.teamId||item.teamBId===season.teamId)&&!item.winnerId);
     if(!series) return {career,recorded:false,message:'진행 중인 플레이오프 시리즈가 없습니다.',champion:false};
@@ -509,13 +817,23 @@ export function applyLeagueResult(
     const target=Math.ceil(series.bestOf/2);
     if(series.winsA>=target) series.winnerId=series.teamAId;
     else if(series.winsB>=target) series.winnerId=series.teamBId;
-    if(series.winnerId) advancePlayerPlayoffs(career,season);
+    shouldAdvancePlayoffs = !!series.winnerId;
   }
+
+  const statStage = stageBefore === 'regular' ? 'regular' : playoffRoundBefore === 'nbaFinals' ? 'finals' : 'playoff';
+  recordActualLeagueBox(season, opponentId, playerLines, statStage, won);
+  if (stageBefore === 'regular' && shouldOpenPostseason) openPostseason(career,season);
+  else if (stageBefore === 'playIn' && season.stage === 'eliminated') finishEliminatedBeforePlayoffs(career, season);
+  else if (stageBefore === 'playIn' && shouldResolvePlayIn) resolvePlayIn(career,season);
+  else if (stageBefore === 'playoffs' && shouldAdvancePlayoffs) advancePlayerPlayoffs(career,season);
+
   season.lastResult={opponentId,won,score:[...score]};
   const champion = career.championships > championshipsBefore;
   const advanced = career.aiLevel > aiLevelBefore;
   const message = champion
-    ? advanced ? 'NBA 파이널 우승! 다음 AI 단계가 해금됐습니다.' : 'NBA 파이널 우승! 마스터 난이도를 유지합니다.'
-    : won ? '경기 승리!' : '경기 패배';
+    ? advanced ? 'NBA 파이널 우승! 시상식이 열리고 다음 AI 단계가 해금됐습니다.' : 'NBA 파이널 우승! 시상식이 열렸습니다.'
+    : season.awards
+      ? '시즌 종료! 모든 부문 수상자가 결정됐습니다.'
+      : won ? '경기 승리!' : '경기 패배';
   return {career,recorded:true,message,champion};
 }
