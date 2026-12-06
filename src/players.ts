@@ -634,6 +634,13 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'D. Sprewell': { hairStyle: 'braids', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
   'J. Stackhouse': { hairStyle: 'bald', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
   'M. Ginobili': { hairStyle: 'bald', beardStyle: 'stubble', hairColor: '#49352d', hairAccentColor: '#98704d', facialHairColor: '#59402f', headShape: 'long' },
+  'J. Mashburn': { hairStyle: 'buzz', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square' },
+  'E. Jones': { hairStyle: 'short', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square' },
+  'D. Granger': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square' },
+  'C. Butler': { hairStyle: 'bald', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round', armTattoos: true },
+  'B. Miller': { hairStyle: 'afro', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round' },
+  'D. Finney-Smith': { hairStyle: 'braids', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round', armTattoos: true },
+  'H. Barnes': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square' },
   'J. Erving': { hairStyle: 'afro', beardStyle: 'mustache', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round' },
   'S. Marion': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round', armTattoos: true },
   'R. Artest': { hairStyle: 'buzz', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round', armTattoos: true },
@@ -1186,7 +1193,17 @@ export const PHOTO_REVALIDATED_OFFICIAL_SOURCES: Array<[string, string]> = [
   ['K. Middleton', 'https://cdn.nba.com/headshots/nba/latest/1040x760/203114.png'],
   ['J. Grant', 'https://cdn.nba.com/headshots/nba/latest/1040x760/203924.png'],
   ['D. Hunter', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1629631.png'],
-  ['F. Wagner', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1630532.png']
+  ['F. Wagner', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1630532.png'],
+  ['J. Mashburn', 'https://cdn.nba.com/headshots/nba/latest/1040x760/469.png'],
+  ['E. Jones', 'https://cdn.nba.com/headshots/nba/latest/1040x760/224.png'],
+  ['D. Granger', 'https://cdn.nba.com/headshots/nba/latest/1040x760/101122.png'],
+  ['C. Butler', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2406.png'],
+  ['P. Banchero', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1631094.png'],
+  ['J. Williams SF', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1631114.png'],
+  ['B. Miller', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1641706.png'],
+  ['J. Green SG', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1630224.png'],
+  ['D. Finney-Smith', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1627827.png'],
+  ['H. Barnes', 'https://cdn.nba.com/headshots/nba/latest/1040x760/203084.png']
 ];
 
 const POSITION_STAT_INDEX: Record<Position, number> = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 };
