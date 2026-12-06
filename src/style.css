@@ -3677,6 +3677,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 
 
 /* Full roster collection: all 505 players, grouped by their existing rarity. */
+.roster-toolbar { flex-direction: column; align-items: flex-start; }
 .roster-rarity-tabs { width: 100%; margin-top: 8px; flex-wrap: wrap; }
 .roster-rarity-tabs[hidden] { display: none !important; }
 .roster-grid.collection-view {
