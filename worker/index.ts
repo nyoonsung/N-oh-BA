@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, calculatePlayerSale, calculatePlayerSales, rollDraw, type MatchOutcome } from '../src/economy';
+import { DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, addPlayersToCollection, normalizePlayerCollection, calculatePlayerSale, calculatePlayerSales, rollDraw, type MatchOutcome } from '../src/economy';
 import { getTeam, normalizeLeagueCareer, settleSeasonAwardRewards, type LeagueCareer } from '../src/league';
 import { findPlayer } from '../src/players';
 import { getActiveTeamSynergy } from '../src/synergy';
@@ -73,6 +73,7 @@ function sameHash(a: string, b: string): boolean {
 type SaveRow = {
   gold: number;
   owned: string;
+  collection: string;
   lineup: string;
   draws: number;
   league: string;
@@ -81,6 +82,7 @@ type SaveRow = {
 interface PublicSave {
   gold: number;
   owned: string[];
+  collection: string[];
   lineup: string[];
   draws: number;
   league: LeagueCareer;
@@ -113,6 +115,7 @@ export class Directory extends DurableObject<Env> {
         user_id INTEGER PRIMARY KEY,
         gold INTEGER NOT NULL DEFAULT 0,
         owned TEXT NOT NULL,
+        collection TEXT NOT NULL DEFAULT '[]',
         lineup TEXT NOT NULL,
         draws INTEGER NOT NULL DEFAULT 0,
         league TEXT NOT NULL DEFAULT '{}',
@@ -140,6 +143,11 @@ export class Directory extends DurableObject<Env> {
     `);
     // Safe additive migrations: preserve all existing accounts and saves.
     const saveColumns = this.sql.exec<{ name: string }>('PRAGMA table_info(saves)').toArray();
+    if (!saveColumns.some((column) => column.name === 'collection')) {
+      this.sql.exec("ALTER TABLE saves ADD COLUMN collection TEXT NOT NULL DEFAULT '[]'");
+      // Keep every player an existing account currently owns in its new permanent collection.
+      this.sql.exec('UPDATE saves SET collection = owned');
+    }
     if (!saveColumns.some((column) => column.name === 'league')) {
       this.sql.exec("ALTER TABLE saves ADD COLUMN league TEXT NOT NULL DEFAULT '{}' ");
     }
@@ -195,17 +203,19 @@ export class Directory extends DurableObject<Env> {
   }
 
   private saveOf(userId: number): PublicSave {
-    const row = this.sql.exec<SaveRow>('SELECT gold, owned, lineup, draws, league FROM saves WHERE user_id = ?', userId).toArray()[0];
+    const row = this.sql.exec<SaveRow>('SELECT gold, owned, collection, lineup, draws, league FROM saves WHERE user_id = ?', userId).toArray()[0];
     if (!row) throw new HttpError(500, '저장 데이터를 찾을 수 없습니다.');
     let league: LeagueCareer;
     try { league = normalizeLeagueCareer(JSON.parse(row.league || '{}')); }
     catch { league = normalizeLeagueCareer(null); }
     let owned: string[];
     let lineup: string[];
+    let recordedCollection: unknown = [];
     try {
       const parsedOwned: unknown = JSON.parse(row.owned);
       owned = Array.isArray(parsedOwned) ? parsedOwned.filter((id): id is string => typeof id === 'string') : [];
     } catch { owned = []; }
+    try { recordedCollection = JSON.parse(row.collection || '[]'); } catch { recordedCollection = []; }
     try {
       const parsedLineup: unknown = JSON.parse(row.lineup);
       lineup = Array.isArray(parsedLineup) ? parsedLineup.filter((id): id is string => typeof id === 'string').slice(0, 3) : [];
@@ -215,10 +225,11 @@ export class Directory extends DurableObject<Env> {
     for (const id of STARTER_IDS) {
       if (!owned.includes(id)) { owned.push(id); startersAdded = true; }
     }
-    if (startersAdded) {
-      this.sql.exec('UPDATE saves SET owned = ? WHERE user_id = ?', JSON.stringify(owned), userId);
+    const collection = normalizePlayerCollection(recordedCollection, owned);
+    if (startersAdded || JSON.stringify(collection) !== row.collection) {
+      this.sql.exec('UPDATE saves SET owned = ?, collection = ? WHERE user_id = ?', JSON.stringify(owned), JSON.stringify(collection), userId);
     }
-    return { gold: row.gold, owned, lineup, draws: row.draws, league };
+    return { gold: row.gold, owned, collection, lineup, draws: row.draws, league };
   }
 
   private newSession(userId: number): string {
@@ -299,7 +310,7 @@ export class Directory extends DurableObject<Env> {
       'INSERT INTO users (username, nickname, salt, hash, created) VALUES (?, ?, ?, ?, ?) RETURNING id',
       username, nickname, salt, hash, Date.now()
     ).one().id;
-    this.sql.exec('INSERT INTO saves (user_id, gold, owned, lineup) VALUES (?, 0, ?, ?)', userId, JSON.stringify(STARTER_IDS), JSON.stringify(STARTER_IDS.slice(0, 3)));
+    this.sql.exec('INSERT INTO saves (user_id, gold, owned, collection, lineup) VALUES (?, 0, ?, ?, ?)', userId, JSON.stringify(STARTER_IDS), JSON.stringify(STARTER_IDS), JSON.stringify(STARTER_IDS.slice(0, 3)));
     return this.session(userId, this.newSession(userId));
   }
 
@@ -465,9 +476,10 @@ export class Directory extends DurableObject<Env> {
     } else {
       return { ...this.adminView(target.id), changed: false };
     }
+    const collection = grant ? addPlayersToCollection(save.collection, [playerId]) : save.collection;
     this.sql.exec(
-      'UPDATE saves SET owned = ?, lineup = ? WHERE user_id = ?',
-      JSON.stringify(save.owned), JSON.stringify(save.lineup), target.id
+      'UPDATE saves SET owned = ?, collection = ?, lineup = ? WHERE user_id = ?',
+      JSON.stringify(save.owned), JSON.stringify(collection), JSON.stringify(save.lineup), target.id
     );
     return { ...this.adminView(target.id), changed: true };
   }
@@ -651,12 +663,15 @@ export class Directory extends DurableObject<Env> {
     if (offeredPlayerId) nextToOwned.push(offeredPlayerId);
     const nextFromLineup = fromSave.lineup.filter((playerId) => playerId !== offeredPlayerId && playerId !== requestedPlayerId);
     const nextToLineup = toSave.lineup.filter((playerId) => playerId !== offeredPlayerId && playerId !== requestedPlayerId);
+    // Players received in a trade are registered; outgoing players stay in the seller's lifetime record.
+    const nextFromCollection = addPlayersToCollection(fromSave.collection, requestedPlayerId ? [requestedPlayerId] : []);
+    const nextToCollection = addPlayersToCollection(toSave.collection, offeredPlayerId ? [offeredPlayerId] : []);
 
     // All checks finish before either account is written; no await occurs during the exchange.
-    this.sql.exec('UPDATE saves SET gold = ?, owned = ?, lineup = ? WHERE user_id = ?',
-      nextFromGold, JSON.stringify(nextFromOwned), JSON.stringify(nextFromLineup), trade.from_user_id);
-    this.sql.exec('UPDATE saves SET gold = ?, owned = ?, lineup = ? WHERE user_id = ?',
-      nextToGold, JSON.stringify(nextToOwned), JSON.stringify(nextToLineup), userId);
+    this.sql.exec('UPDATE saves SET gold = ?, owned = ?, collection = ?, lineup = ? WHERE user_id = ?',
+      nextFromGold, JSON.stringify(nextFromOwned), JSON.stringify(nextFromCollection), JSON.stringify(nextFromLineup), trade.from_user_id);
+    this.sql.exec('UPDATE saves SET gold = ?, owned = ?, collection = ?, lineup = ? WHERE user_id = ?',
+      nextToGold, JSON.stringify(nextToOwned), JSON.stringify(nextToCollection), JSON.stringify(nextToLineup), userId);
     this.sql.exec("UPDATE trade_offers SET status = 'accepted' WHERE id = ? AND status = 'pending'", id);
     return { id, status: 'accepted', save: this.saveOf(userId) };
   }
@@ -851,13 +866,14 @@ export class Directory extends DurableObject<Env> {
       const refund = isNew ? 0 : DUPLICATE_REFUND;
       if (isNew) save.owned.push(player.id);
       else refundTotal += refund;
+      save.collection = addPlayersToCollection(save.collection, [player.id]);
       results.push({ playerId: player.id, rarity, isNew, refund });
     }
     const nextGold = save.gold - cost + refundTotal;
     if (!Number.isSafeInteger(nextGold)) throw new HttpError(400, '보유 골드가 안전한 숫자 범위를 넘습니다.');
     save.gold = nextGold;
     save.draws += count;
-    this.sql.exec('UPDATE saves SET gold = ?, owned = ?, draws = ? WHERE user_id = ?', save.gold, JSON.stringify(save.owned), save.draws, userId);
+    this.sql.exec('UPDATE saves SET gold = ?, owned = ?, collection = ?, draws = ? WHERE user_id = ?', save.gold, JSON.stringify(save.owned), JSON.stringify(save.collection), save.draws, userId);
     return { results, save };
   }
 

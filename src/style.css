@@ -4027,3 +4027,58 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .league-award-team li { grid-template-columns:22px minmax(0,1fr) auto; gap:5px; }
   .league-award-team li > strong { font-size:9px; }
 }
+
+
+/* Roster search shared by the owned roster, sale list and permanent collection. */
+.roster-search-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 13px;
+}
+.roster-search-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 11px;
+  color: #92a8c3;
+  background: linear-gradient(145deg, #142238, #101c2e);
+  border: 1px solid rgba(117, 155, 194, .3);
+  border-radius: 8px;
+}
+.roster-search-box > span {
+  flex: 0 0 auto;
+  color: #e7c879;
+  font: 900 9px monospace;
+  letter-spacing: .04em;
+}
+.roster-search-box input {
+  width: 100%;
+  min-width: 0;
+  padding: 3px 0;
+  color: #f0f5fc;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font: 800 11px "Malgun Gothic", sans-serif;
+}
+.roster-search-box input::placeholder { color: #7287a2; }
+.roster-search-box:focus-within {
+  border-color: rgba(231, 200, 121, .8);
+  box-shadow: 0 0 0 2px rgba(231, 200, 121, .1);
+}
+.roster-search-count {
+  flex: 0 0 auto;
+  color: #8fa9c3;
+  font: 800 9px monospace;
+  white-space: nowrap;
+}
+@media (max-width: 620px) {
+  .roster-search-row { align-items: stretch; flex-direction: column; gap: 6px; }
+  .roster-search-count { align-self: flex-end; }
+  .roster-search-box { gap: 7px; padding: 8px; }
+  .roster-search-box > span { font-size: 8px; }
+  .roster-search-box input { font-size: 10px; }
+}

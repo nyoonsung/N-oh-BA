@@ -154,6 +154,21 @@ export const RARITY_ODDS: Array<[DrawRarity, number]> = [
 
 export const STARTER_IDS = STARTER_PLAYERS.map((player) => player.id);
 const starterSet = new Set(STARTER_IDS);
+const knownPlayerIds = new Set([...PLAYERS, ...STARTER_PLAYERS].map((player) => player.id));
+
+/** Keeps the lifetime player collection separate from the currently owned roster. */
+export function normalizePlayerCollection(collectionRaw: unknown, owned: readonly string[]): string[] {
+  const recorded = Array.isArray(collectionRaw)
+    ? collectionRaw.filter((id): id is string => typeof id === 'string' && knownPlayerIds.has(id))
+    : [];
+  const validOwned = owned.filter((id): id is string => typeof id === 'string' && knownPlayerIds.has(id));
+  return [...new Set([...recorded, ...validOwned])];
+}
+
+/** Adds newly acquired players without ever removing a previously recorded player. */
+export function addPlayersToCollection(collection: readonly string[], playerIds: readonly string[]): string[] {
+  return normalizePlayerCollection([...collection, ...playerIds], []);
+}
 
 /**
  * Hybrid rarity rating:

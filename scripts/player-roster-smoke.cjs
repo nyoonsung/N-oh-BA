@@ -6,7 +6,7 @@ const [playersPath, economyPath, localizationPath] = process.argv.slice(2);
 if (!playersPath || !economyPath || !localizationPath) throw new Error('Compiled players.js, economy.js and localization.js paths are required.');
 
 const { PLAYERS, PLAYERS_BY_POSITION, ALL_PLAYERS, STARTER_PLAYERS } = require(playersPath);
-const { poolSize, rarityOf, rarityScore, playerOverallRating, RARITY_ODDS, sortPlayersByRarity } = require(economyPath);
+const { poolSize, rarityOf, rarityScore, playerOverallRating, RARITY_ODDS, sortPlayersByRarity, normalizePlayerCollection, addPlayersToCollection } = require(economyPath);
 const { localizePlayerName } = require(localizationPath);
 const positions = ['PG', 'SG', 'SF', 'PF', 'C'];
 
@@ -147,6 +147,16 @@ assert.deepEqual(
   ['legend', 'epic', 'rare', 'common', 'starter'],
   'Collection sorting must place the highest rarity first while keeping starters at the bottom.'
 );
+
+const curryCollectionId = PLAYERS.find((player) => player.name === 'S. Curry').id;
+const haliburtonCollectionId = PLAYERS.find((player) => player.name === 'T. Haliburton').id;
+const legacyCollection = normalizePlayerCollection(undefined, [curryCollectionId]);
+assert.deepEqual(legacyCollection, [curryCollectionId], 'Legacy saves must seed the collection from their existing owned players.');
+const afterSaleCollection = normalizePlayerCollection(legacyCollection, []);
+assert.deepEqual(afterSaleCollection, legacyCollection, 'Selling a player must not erase their lifetime collection entry.');
+const afterNewAcquisition = addPlayersToCollection(afterSaleCollection, [haliburtonCollectionId, curryCollectionId]);
+assert.deepEqual(afterNewAcquisition, [curryCollectionId, haliburtonCollectionId], 'New acquisitions must be registered once without duplicating previous entries.');
+assert.deepEqual(afterSaleCollection, [curryCollectionId], 'Adding a player must not mutate the previous save array.');
 
 const revalidatedPhotos = require(playersPath).PHOTO_REVALIDATED_OFFICIAL_SOURCES;
 assert.equal(revalidatedPhotos.length, 190, 'The visual recheck ledger must contain one hundred ninety individually opened official headshots.');

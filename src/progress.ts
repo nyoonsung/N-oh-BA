@@ -1,6 +1,6 @@
 import { PLAYERS, STARTER_PLAYERS, findPlayer, type PlayerProfile } from './players';
 import {
-  DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, SEASON_AWARD_REWARD_GOLD, STARTER_IDS, calculatePlayerSale, calculatePlayerSales, rollDraw, sortPlayersByRarity,
+  DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, SEASON_AWARD_REWARD_GOLD, STARTER_IDS, addPlayersToCollection, normalizePlayerCollection, calculatePlayerSale, calculatePlayerSales, rollDraw, sortPlayersByRarity,
   type DrawRarity, type MatchOutcome
 } from './economy';
 import { apiRequest, isLoggedIn } from './account';
@@ -18,6 +18,8 @@ export {
 export interface SaveData {
   gold: number;
   owned: string[];
+  /** Every player ever acquired, even after being sold or traded away. */
+  collection: string[];
   draws: number;
   lineup: string[];
   league: LeagueCareer;
@@ -26,7 +28,7 @@ export interface SaveData {
 const STORAGE_KEY = 'nohba-progress-v1';
 
 function defaultSave(): SaveData {
-  return { gold: 0, owned: [...STARTER_IDS], draws: 0, lineup: STARTER_IDS.slice(0, 3), league: createLeagueCareer() };
+  return { gold: 0, owned: [...STARTER_IDS], collection: [...STARTER_IDS], draws: 0, lineup: STARTER_IDS.slice(0, 3), league: createLeagueCareer() };
 }
 
 /** Cleans up data coming from storage or the network. */
@@ -36,12 +38,14 @@ export function normalizeSave(parsed: Partial<SaveData> | null | undefined): Sav
     ? parsed.owned.filter((id): id is string => typeof id === 'string' && !!findPlayer(id))
     : [];
   for (const id of [...STARTER_IDS].reverse()) if (!owned.includes(id)) owned.unshift(id);
+  const collection = normalizePlayerCollection(parsed.collection, owned);
   const lineup = Array.isArray(parsed.lineup)
     ? [...new Set(parsed.lineup.filter((id): id is string => typeof id === 'string' && owned.includes(id)))].slice(0, 3)
     : [];
   return {
     gold: Number.isFinite(parsed.gold) ? Math.max(0, Math.floor(parsed.gold as number)) : 0,
     owned: [...new Set(owned)],
+    collection,
     draws: Number.isFinite(parsed.draws) ? Math.max(0, Math.floor(parsed.draws as number)) : 0,
     lineup,
     league: normalizeLeagueCareer(parsed.league)
@@ -109,6 +113,19 @@ export function getOwnedPlayers(): PlayerProfile[] {
 
 export function ownedCount(): number {
   return save.owned.length;
+}
+
+/** Players permanently registered in the lifetime collection. */
+export function getCollectedPlayers(): PlayerProfile[] {
+  return save.collection.map((id) => findPlayer(id)).filter((player): player is PlayerProfile => !!player);
+}
+
+export function isCollected(id: string): boolean {
+  return save.collection.includes(id);
+}
+
+export function collectionCount(): number {
+  return save.collection.length;
 }
 
 export function totalPlayerCount(): number {
@@ -238,6 +255,7 @@ export async function drawPlayers(count: 1 | 10): Promise<DrawResult[]> {
     const refund = isNew ? 0 : DUPLICATE_REFUND;
     if (isNew) save.owned.push(player.id);
     else refundTotal += refund;
+    save.collection = addPlayersToCollection(save.collection, [player.id]);
     results.push({ player, rarity, isNew, refund });
   }
   save.gold += refundTotal;
