@@ -1,7 +1,7 @@
 import './gm.css';
 import { PLAYERS, STARTER_PLAYERS, findPlayer, type PlayerProfile } from './players';
 import { localizePlayerName } from './localization';
-import { rarityOf, RARITY_LABEL } from './economy';
+import { rarityOf, RARITY_LABEL, sortPlayersByRarity, type Rarity } from './economy';
 
 type AccountSummary = {
   username: string;
@@ -21,6 +21,7 @@ type AccountDetail = {
   owned: string[];
   draws: number;
   lineup: string[];
+  invalid_owned_count?: number;
   last_seen: number;
   is_online: boolean;
 };
@@ -36,6 +37,8 @@ const catalog = [...STARTER_PLAYERS, ...PLAYERS];
 let gmToken: string | null = readToken();
 let accounts: AccountSummary[] = [];
 let selected: AccountDetail | null = null;
+let accountSelectionVersion = 0;
+let requestedUsername: string | null = null;
 let busy = false;
 
 function readToken(): string | null {
@@ -107,7 +110,7 @@ app.innerHTML = [
   '          <div id="gm-account-detail" hidden>',
   '            <div class="gm-account-header"><div><div class="gm-kicker">SELECTED PLAYER</div><h2 id="gm-selected-name">플레이어</h2><p id="gm-selected-meta"></p></div><div class="gm-stat-chips"><span><small>골드</small><b id="gm-selected-gold">0 G</b></span><span><small>보유 선수</small><b id="gm-selected-players">0명</b></span></div></div>',
   '            <section class="gm-section"><div class="gm-section-heading"><h3>재화 관리</h3><span>GOLD CONTROL</span></div><p>원하는 수량을 지급하거나 회수하고, 보유량 자체를 설정할 수 있습니다.</p><label class="gm-field-label" for="gm-gold-amount">골드 수량</label><input id="gm-gold-amount" class="gm-number-input" type="number" min="0" step="1" inputmode="numeric" placeholder="예: 100000"><div class="gm-actions"><button id="gm-gold-add" class="gm-primary" type="button">지급 +</button><button id="gm-gold-subtract" class="gm-secondary" type="button">회수 −</button><button id="gm-gold-set" class="gm-secondary" type="button">보유량 설정</button></div></section>',
-  '            <section class="gm-section"><div class="gm-section-heading"><h3>선수 관리</h3><span>PLAYER ROSTER</span></div><p>검색창이 비어 있으면 기본 선수 5명이 먼저 표시됩니다. 이름·포지션·선수 ID로 전체 선수를 검색할 수 있습니다.</p><label class="gm-field-label" for="gm-player-search">선수 이름 또는 포지션</label><input id="gm-player-search" class="gm-text-input" type="search" placeholder="기본 선수 자동 표시 · 이름 / PG / 선수 ID" autocomplete="off"><div id="gm-player-results" class="gm-player-results"><p class="gm-empty">기본 선수 목록을 불러오는 중...</p></div><h4 class="gm-owned-heading">현재 보유 선수</h4><div id="gm-owned-list" class="gm-owned-list"></div></section>',
+  '            <section class="gm-section"><div class="gm-section-heading"><h3>선수 관리</h3><span>PLAYER ROSTER</span></div><p>등급을 선택해 전설부터 기본 선수까지 구분해서 볼 수 있습니다. 전체 등급순은 전설 → 에픽 → 레어 → 일반 → 기본 순서입니다.</p><label class="gm-field-label" for="gm-player-rarity">선수 등급</label><select id="gm-player-rarity" class="gm-select-input"><option value="starter" selected>기본 선수</option><option value="legend">전설</option><option value="epic">에픽</option><option value="rare">레어</option><option value="common">일반</option><option value="all">전체 (등급순)</option></select><label class="gm-field-label" for="gm-player-search">선수 이름 또는 포지션</label><input id="gm-player-search" class="gm-text-input" type="search" placeholder="이름 / 한국어 이름 / PG / 선수 ID" autocomplete="off"><div id="gm-player-results" class="gm-player-results"><p class="gm-empty">기본 선수 목록을 불러오는 중...</p></div><h4 class="gm-owned-heading">현재 보유 선수</h4><div id="gm-owned-list" class="gm-owned-list"></div></section>',
   '            <p id="gm-action-status" class="gm-status" role="status" aria-live="polite"></p>',
   '          </div>',
   '        </section>',
@@ -134,10 +137,30 @@ const detail = element<HTMLElement>('#gm-detail');
 const emptyState = element<HTMLElement>('#gm-empty-state');
 const accountDetail = element<HTMLElement>('#gm-account-detail');
 const playerSearch = element<HTMLInputElement>('#gm-player-search');
+const playerRarityFilter = element<HTMLSelectElement>('#gm-player-rarity');
 const playerResults = element<HTMLDivElement>('#gm-player-results');
 const ownedList = element<HTMLDivElement>('#gm-owned-list');
 const goldAmount = element<HTMLInputElement>('#gm-gold-amount');
 
+function normalizeAccountDetail(account: AccountDetail, expectedUsername: string): AccountDetail {
+  if (!account || typeof account.username !== 'string' ||
+      account.username.trim().toLowerCase() !== expectedUsername.trim().toLowerCase()) {
+    throw new Error('선택한 계정과 응답한 계정이 일치하지 않습니다. 계정을 다시 선택해 주세요.');
+  }
+  const rawOwned: unknown[] = Array.isArray(account.owned) ? account.owned : [];
+  const validOwned = rawOwned.filter((id): id is string => typeof id === 'string' && !!findPlayer(id));
+  const owned = [...new Set(validOwned)];
+  const invalidOwnedCount = rawOwned.length - owned.length;
+  const lineup = Array.isArray(account.lineup)
+    ? [...new Set(account.lineup.filter((id): id is string => typeof id === 'string' && owned.includes(id)))].slice(0, 3)
+    : [];
+  return { ...account, owned, lineup, invalid_owned_count: invalidOwnedCount };
+}
+function isCurrentSelection(username: string, selectionVersion: number): boolean {
+  return accountSelectionVersion === selectionVersion &&
+    requestedUsername === username &&
+    selected?.username === username;
+}
 function status(target: HTMLElement, message: string, error = false): void {
   target.textContent = message;
   target.classList.toggle('is-error', error);
@@ -174,30 +197,48 @@ function rarityBadge(player: PlayerProfile): string {
 }
 function renderOwned(): void {
   if (!selected) { ownedList.innerHTML = ''; return; }
-  const ownedPlayers = selected.owned.map((id) => findPlayer(id)).filter((p): p is PlayerProfile => !!p);
-  ownedList.innerHTML = ownedPlayers.length ? ownedPlayers.map((player) =>
+  const ownedPlayers = sortPlayersByRarity(
+    selected.owned.map((id) => findPlayer(id)).filter((p): p is PlayerProfile => !!p)
+  );
+  const invalidNotice = (selected.invalid_owned_count ?? 0) > 0
+    ? '<p class="gm-empty is-error">현재 선수 목록과 일치하지 않는 저장 ID가 ' + selected.invalid_owned_count + '개 있습니다. 해당 ID는 잘못된 선수로 표시하지 않았습니다.</p>'
+    : '';
+  ownedList.innerHTML = invalidNotice + (ownedPlayers.length ? ownedPlayers.map((player) =>
     '<div class="gm-owned-row"><span><strong>' + escapeHtml(localizePlayerName(player.name)) + rarityBadge(player) + '</strong><small>' + player.position + ' · #' + player.number + '</small></span>' +
     (STARTER_PLAYERS.some((starter) => starter.id === player.id)
       ? ''
       : '<button class="gm-revoke" type="button" data-revoke="' + escapeHtml(player.id) + '">회수</button>') + '</div>'
-  ).join('') : '<p class="gm-empty">보유 선수가 없습니다.</p>';
+  ).join('') : '<p class="gm-empty">보유 선수가 없습니다.</p>');
 }
 function renderPlayerResults(): void {
   const query = playerSearch.value.trim().toLocaleLowerCase();
-  const starterOnly = !query || query === '기본' || query === '기본 선수' || query === 'starter' || query === 'starters';
-  const matches = starterOnly ? STARTER_PLAYERS : catalog.filter((player) =>
-    player.name.toLocaleLowerCase().includes(query) ||
-    localizePlayerName(player.name).toLocaleLowerCase().includes(query) ||
-    player.position.toLocaleLowerCase() === query ||
-    player.id.toLocaleLowerCase().includes(query)
-  ).slice(0, 24);
-  playerResults.innerHTML = matches.length ? matches.map((player) => {
+  const selectedRarity = playerRarityFilter.value as Rarity | 'all';
+  const searchAcrossCatalog = query.length > 0 && selectedRarity === 'starter';
+  const starterOnly = !query && selectedRarity === 'starter';
+  let matches = catalog.filter((player) => {
+    const matchesRarity = selectedRarity === 'all' || searchAcrossCatalog || rarityOf(player) === selectedRarity;
+    const matchesQuery = !query ||
+      player.name.toLocaleLowerCase().includes(query) ||
+      localizePlayerName(player.name).toLocaleLowerCase().includes(query) ||
+      player.position.toLocaleLowerCase() === query ||
+      player.id.toLocaleLowerCase().includes(query);
+    return matchesRarity && matchesQuery;
+  });
+  if (starterOnly) matches = STARTER_PLAYERS;
+  matches = sortPlayersByRarity(matches);
+  const selectedLabel = selectedRarity === 'all' || searchAcrossCatalog
+    ? '전체 등급순'
+    : RARITY_LABEL[selectedRarity];
+  const rows = matches.map((player) => {
     const owned = !!selected?.owned.includes(player.id);
     return '<div class="gm-player-row"><span><strong>' + escapeHtml(localizePlayerName(player.name)) + rarityBadge(player) + '</strong><small>' +
       player.position + ' · #' + player.number + ' · 민첩 ' + player.stats.speed.toFixed(1) + ' / 3점 ' + player.stats.threePoint.toFixed(1) +
       '</small></span><button type="button" data-grant="' + escapeHtml(player.id) + '" ' + (owned ? 'disabled' : '') + '>' +
       (owned ? '보유 중' : '선수 지급 +') + '</button></div>';
-  }).join('') : '<p class="gm-empty">검색 결과가 없습니다.</p>';
+  }).join('');
+  playerResults.innerHTML =
+    '<p class="gm-result-summary">' + escapeHtml(selectedLabel) + ' · ' + matches.length.toLocaleString('ko-KR') + '명</p>' +
+    (rows || '<p class="gm-empty">검색 결과가 없습니다.</p>');
 }
 function renderSelected(): void {
   detail.hidden = !selected;
@@ -213,7 +254,7 @@ function renderSelected(): void {
     ' · 마지막 활동 ' + lastSeenText +
     ' · 가입일 ' + new Date(selected.created).toLocaleDateString('ko-KR');
   element<HTMLElement>('#gm-selected-gold').textContent = selected.gold.toLocaleString('ko-KR') + ' G';
-  element<HTMLElement>('#gm-selected-players').textContent = selected.owned.length + '명';
+  element<HTMLElement>('#gm-selected-players').textContent = selected.owned.length + '명' + ((selected.invalid_owned_count ?? 0) ? ' · 미확인 ID ' + selected.invalid_owned_count : '');
   renderOwned();
   renderPlayerResults();
   renderAccounts();
@@ -245,44 +286,69 @@ async function loadAccounts(query = ''): Promise<void> {
   }
 }
 async function selectAccount(username: string): Promise<void> {
+  const selectionVersion = ++accountSelectionVersion;
+  requestedUsername = username;
+  selected = null;
+  status(actionStatus, '선택한 계정의 보유 선수를 불러오는 중...');
+  renderSelected();
   try {
     const result = await request<AccountResponse>('admin/account', { username });
-    selected = result.account;
+    if (selectionVersion !== accountSelectionVersion || requestedUsername !== username) return;
+    selected = normalizeAccountDetail(result.account, username);
     status(actionStatus, '');
     renderSelected();
   } catch (error) {
+    if (selectionVersion !== accountSelectionVersion || requestedUsername !== username) return;
+    selected = null;
+    requestedUsername = null;
+    renderSelected();
     status(actionStatus, error instanceof Error ? error.message : '계정 정보를 불러오지 못했습니다.', true);
   }
 }
-async function afterChange(result: AccountResponse, message: string): Promise<void> {
-  selected = result.account;
+async function afterChange(
+  result: AccountResponse,
+  message: string,
+  targetUsername: string,
+  selectionVersion: number
+): Promise<void> {
+  if (!isCurrentSelection(targetUsername, selectionVersion)) return;
+  selected = normalizeAccountDetail(result.account, targetUsername);
   renderSelected();
   status(actionStatus, message);
   await loadAccounts(searchInput.value.trim());
 }
 async function changeGold(mode: 'add' | 'subtract' | 'set'): Promise<void> {
   if (!selected) { status(actionStatus, '먼저 계정을 선택하세요.', true); return; }
+  const targetUsername = selected.username;
+  const selectionVersion = accountSelectionVersion;
   const amount = Number(goldAmount.value);
   if (!Number.isSafeInteger(amount) || amount < 0 || (mode !== 'set' && amount === 0)) {
     status(actionStatus, '0 이상의 정수를 입력하세요. 지급·회수는 1 이상이어야 합니다.', true);
     return;
   }
   try {
-    const result = await request<AccountResponse>('admin/gold', { username: selected.username, mode, amount });
-    status(actionStatus, '골드 ' + (mode === 'add' ? '지급' : mode === 'subtract' ? '회수' : '설정') + ' 완료!');
-    await afterChange(result, '골드 ' + (mode === 'add' ? '지급' : mode === 'subtract' ? '회수' : '설정') + ' 완료!');
-  } catch (error) { status(actionStatus, error instanceof Error ? error.message : '골드 변경에 실패했습니다.', true); }
+    const result = await request<AccountResponse>('admin/gold', { username: targetUsername, mode, amount });
+    await afterChange(result, '골드 ' + (mode === 'add' ? '지급' : mode === 'subtract' ? '회수' : '설정') + ' 완료!', targetUsername, selectionVersion);
+  } catch (error) {
+    if (!isCurrentSelection(targetUsername, selectionVersion)) return;
+    status(actionStatus, error instanceof Error ? error.message : '골드 변경에 실패했습니다.', true);
+  }
 }
 async function changePlayer(playerId: string, grant: boolean): Promise<void> {
   if (!selected) return;
+  const targetUsername = selected.username;
+  const selectionVersion = accountSelectionVersion;
   try {
     const result = await request<AccountResponse>(grant ? 'admin/player/grant' : 'admin/player/revoke', {
-      username: selected.username, playerId
+      username: targetUsername, playerId
     });
     const player = findPlayer(playerId);
     await afterChange(result, result.changed === false ? '이미 보유 중인 선수입니다.' :
-      (player ? localizePlayerName(player.name) : '선수') + (grant ? ' 지급 완료!' : ' 회수 완료!'));
-  } catch (error) { status(actionStatus, error instanceof Error ? error.message : '선수 변경에 실패했습니다.', true); }
+      (player ? localizePlayerName(player.name) : '선수') + (grant ? ' 지급 완료!' : ' 회수 완료!'), targetUsername, selectionVersion);
+  } catch (error) {
+    if (!isCurrentSelection(targetUsername, selectionVersion)) return;
+    status(actionStatus, error instanceof Error ? error.message : '선수 변경에 실패했습니다.', true);
+  }
 }
 async function initialize(): Promise<void> {
   try {
@@ -348,12 +414,16 @@ loginForm.addEventListener('submit', async (event) => {
 element<HTMLButtonElement>('#gm-logout').addEventListener('click', async () => {
   try { await request('gm/logout', {}); } catch { /* Clear the local session either way. */ }
   saveToken(null);
+  accountSelectionVersion += 1;
+  requestedUsername = null;
   selected = null;
   accounts = [];
   await initialize();
 });
 searchForm.addEventListener('submit', (event) => {
   event.preventDefault();
+  accountSelectionVersion += 1;
+  requestedUsername = null;
   selected = null;
   renderSelected();
   void loadAccounts(searchInput.value.trim());
@@ -363,6 +433,7 @@ accountList.addEventListener('click', (event) => {
   if (button?.dataset.account) void selectAccount(button.dataset.account);
 });
 playerSearch.addEventListener('input', renderPlayerResults);
+playerRarityFilter.addEventListener('change', renderPlayerResults);
 playerResults.addEventListener('click', (event) => {
   const button = (event.target as Element).closest<HTMLButtonElement>('[data-grant]');
   if (button?.dataset.grant && !button.disabled) void changePlayer(button.dataset.grant, true);
