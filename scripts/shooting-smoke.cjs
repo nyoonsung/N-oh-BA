@@ -87,13 +87,13 @@ const threePointBonuses = Array.from({ length: 10 }, (_, index) => shooting.getT
 for (let index = 1; index < threePointBonuses.length; index += 1) {
   assert.ok(threePointBonuses[index] > threePointBonuses[index - 1], 'Three-point probability bonus must rise at every rating');
 }
-assert.ok(threePointBonuses[9] - threePointBonuses[0] >= 0.35,
+assert.ok(threePointBonuses[9] - threePointBonuses[0] >= 0.55,
   'A rating 10 shooter must receive at least a 35-point advantage over rating 1');
-assert.equal(shooting.getThreePointSkillBonus(10), 0.18, 'Elite three-point rating must receive its full bonus');
-assert.equal(shooting.getThreePointSkillBonus(1), -0.18, 'Weak three-point rating must receive its full penalty');
+assert.equal(shooting.getThreePointSkillBonus(10), 0.28, 'Elite three-point rating must receive its full bonus');
+assert.equal(shooting.getThreePointSkillBonus(1), -0.28, 'Weak three-point rating must receive its full penalty');
 const lowSkillZones = shotMeter.getShotMeterZones(300, 1, true);
 const eliteSkillZones = shotMeter.getShotMeterZones(300, 10, true);
-assert.ok(eliteSkillZones.greenHalf >= lowSkillZones.greenHalf * 4,
+assert.ok(eliteSkillZones.greenHalf >= lowSkillZones.greenHalf * 5,
   'Elite shooter green window must be at least four times wider than a rating 1 shooter');
 assert.equal(shooting.getShotSpriteFrame(-1), 0, 'Shot sprite frames must clamp below zero');
 assert.equal(shooting.getShotSpriteFrame(2), 7, 'Shot sprite frames must clamp above the final frame');
@@ -125,6 +125,8 @@ const gameSource = fs.readFileSync(path.join(process.cwd(), 'src/game.ts'), 'utf
 const aiSource = fs.readFileSync(path.join(process.cwd(), 'src/ai.ts'), 'utf8');
 assert.match(gameSource, /chance \+= getThreePointSkillBonus\(threePointSkill\)/, "Live 3PT results must apply the player's stat bonus");
 assert.match(aiSource, /getThreePointSkillBonus\(threePointSkill\)/, 'AI shot evaluation must use the same 3PT stat curve');
+assert.match(gameSource, /clamp\(chance, inBackcourt \? 0\.001 : 0\.03, 0\.97\)/, 'Live backcourt attempts must not receive a generous probability floor');
+assert.match(aiSource, /applyBackcourtPenalty && inBackcourt \? 0\.001 : 0\.04/, 'AI must not inflate backcourt shot odds with a probability floor');
 assert.match(gameSource, /updateHeldBall\(ball, actor\);\s*actor\.shot = null;/, 'Ball must be snapped to the live hand pose immediately before release');
 
 console.log('Shooting checks passed: 505 players, seven shot families, shot animation alignment, all player views, steep 3PT rating curve, skill-scaled meter windows, AI/live probability consistency, and exact ball/hand attachment.');

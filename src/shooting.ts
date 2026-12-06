@@ -11,9 +11,9 @@ export type ShotStyle =
 
 export const SHOT_SPRITE_FRAMES = 8;
 
-const THREE_POINT_SKILL_BONUSES = [-0.18, -0.14, -0.10, -0.07, -0.04, 0, 0.045, 0.09, 0.135, 0.18] as const;
+const THREE_POINT_SKILL_BONUSES = [-0.28, -0.22, -0.16, -0.11, -0.06, 0, 0.07, 0.14, 0.21, 0.28] as const;
 
-/** Final-shot probability adjustment for a 1–10 three-point rating. */
+/** Aggressive final-shot probability adjustment for a 1–10 three-point rating. */
 export function getThreePointSkillBonus(skill: number): number {
   const safeSkill = Number.isFinite(skill) ? Math.max(1, Math.min(10, skill)) : 1;
   const lowerRating = Math.floor(safeSkill);
