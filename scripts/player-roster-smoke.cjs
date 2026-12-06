@@ -338,7 +338,7 @@ assert.equal(PLAYERS.find((player) => player.name === 'J. Posey').appearance.bea
 
 
 const photoReviewed = require(playersPath).PHOTO_REVIEWED_PLAYER_SOURCES;
-assert.equal(photoReviewed.length, 47, 'The visual-review audit list must contain 47 individually checked players.');
+assert.equal(photoReviewed.length, 48, 'The visual-review audit list must contain 48 individually checked players.');
 assert.equal(new Set(photoReviewed.map(([name]) => name)).size, photoReviewed.length, 'Every photo-reviewed player must be listed once.');
 for (const [name, sourceRef] of photoReviewed) {
   assert.ok(PLAYERS.some((player) => player.name === name), 'Photo review must map to a roster player: ' + name);
