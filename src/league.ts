@@ -1,3 +1,4 @@
+import { SEASON_AWARD_REWARD_GOLD } from './economy';
 import { PLAYERS, type PlayerProfile, type PlayerUniform, type Position, type UniformPattern } from './players';
 
 export type Conference = 'Eastern' | 'Western';
@@ -51,6 +52,8 @@ export interface LeagueSeason {
 export interface LeagueCareer {
   version: 1; favoriteTeamId: string | null; championships: number; aiLevel: number;
   seasonsPlayed: number; season: LeagueSeason | null; previousSeasonStats?: LeaguePlayerSeasonStats[];
+  /** Lifetime idempotency ledger for franchise season-award coin payouts. */
+  awardRewardClaims?: string[];
 }
 
 export const AI_LEVELS = [
@@ -398,6 +401,66 @@ function finalizeSeasonAwards(career: LeagueCareer, season: LeagueSeason, champi
   season.awards = generateLeagueSeasonAwards(season, career.previousSeasonStats ?? []);
 }
 
+function getTeamSeasonAwardKeys(season: LeagueSeason, teamId: string): string[] {
+  const awards = season.awards;
+  if (!awards) return [];
+  const keys: string[] = [];
+  for (const category of awards.categories ?? []) {
+    if (category.winner?.teamId === teamId) keys.push('category:' + category.id);
+  }
+  if (awards.finalsMvp?.teamId === teamId) keys.push('finals-mvp');
+  for (const team of awards.allNbaTeams ?? []) {
+    for (const player of team.players ?? []) {
+      if (player.teamId === teamId) keys.push('all-nba:' + team.title + ':' + player.playerKey);
+    }
+  }
+  for (const team of awards.allDefensiveTeams ?? []) {
+    for (const player of team.players ?? []) {
+      if (player.teamId === teamId) keys.push('all-defensive:' + team.title + ':' + player.playerKey);
+    }
+  }
+  for (const player of awards.allRookieTeam ?? []) {
+    if (player.teamId === teamId) keys.push('all-rookie:' + player.playerKey);
+  }
+  return [...new Set(keys)];
+}
+
+export interface SeasonAwardRewardSettlement {
+  career: LeagueCareer;
+  rewardGold: number;
+  awardCount: number;
+}
+
+/**
+ * Settles new franchise honors exactly once. The claim ledger is kept in the
+ * league career so a replayed request or stale tab cannot pay the same season twice.
+ */
+export function settleSeasonAwardRewards(
+  previousCareerRaw: unknown, nextCareerRaw: unknown
+): SeasonAwardRewardSettlement {
+  const previous = normalizeLeagueCareer(previousCareerRaw);
+  const next = normalizeLeagueCareer(nextCareerRaw);
+  const claimed = new Set([
+    ...(previous.awardRewardClaims ?? []),
+    ...(next.awardRewardClaims ?? [])
+  ]);
+  let awardCount = 0;
+  const season = next.season;
+  if (season?.awards) {
+    for (const awardKey of getTeamSeasonAwardKeys(season, season.teamId)) {
+      const claimKey = season.number + ':' + season.teamId + ':' + awardKey;
+      if (claimed.has(claimKey)) continue;
+      claimed.add(claimKey);
+      awardCount += 1;
+    }
+  }
+  return {
+    career: { ...next, awardRewardClaims: [...claimed].slice(-10000) },
+    rewardGold: awardCount * SEASON_AWARD_REWARD_GOLD,
+    awardCount
+  };
+}
+
 function simulatePlayoffChampionFromStandings(
   standings: LeagueStanding[], aiLevel: number, playoffStats: LeaguePlayerSeasonStats[],
   finalsStats: LeaguePlayerSeasonStats[], existingPlayIn?: LeaguePlayIn | null
@@ -516,11 +579,16 @@ export function normalizeLeagueCareer(raw: unknown): LeagueCareer {
     }
   }
 
+  const awardRewardClaims = Array.isArray(value.awardRewardClaims)
+    ? [...new Set(value.awardRewardClaims.filter((claim): claim is string =>
+      typeof claim === 'string' && claim.length > 0 && claim.length <= 256))].slice(-10000)
+    : [];
   return {
     version: 1, favoriteTeamId: teamId, championships, aiLevel,
     seasonsPlayed: Math.max(0, Math.floor(Number(value.seasonsPlayed) || 0)),
     season: normalizedSeason,
-    ...(Array.isArray(value.previousSeasonStats) ? { previousSeasonStats: value.previousSeasonStats } : {})
+    ...(Array.isArray(value.previousSeasonStats) ? { previousSeasonStats: value.previousSeasonStats } : {}),
+    awardRewardClaims
   };
 }
 function shuffled<T>(items: T[]): T[] {
