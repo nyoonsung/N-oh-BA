@@ -123,7 +123,7 @@ assert.match(rendererSource, /getShotSpriteFrame\(progress\)/, 'Renderer must se
 assert.match(physicsSource, /getShotBallHandOffset\(owner\.profile, owner\.view, frame\)/, 'Physics must attach the ball to the rendered hand joint');
 const gameSource = fs.readFileSync(path.join(process.cwd(), 'src/game.ts'), 'utf8');
 const aiSource = fs.readFileSync(path.join(process.cwd(), 'src/ai.ts'), 'utf8');
-assert.match(gameSource, /chance \+= getThreePointSkillBonus\(threePointSkill\)/, 'Live 3PT results must apply the player's stat bonus');
+assert.match(gameSource, /chance \+= getThreePointSkillBonus\(threePointSkill\)/, "Live 3PT results must apply the player's stat bonus");
 assert.match(aiSource, /getThreePointSkillBonus\(threePointSkill\)/, 'AI shot evaluation must use the same 3PT stat curve');
 assert.match(gameSource, /updateHeldBall\(ball, actor\);\s*actor\.shot = null;/, 'Ball must be snapped to the live hand pose immediately before release');
 
