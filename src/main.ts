@@ -916,7 +916,7 @@ function escapeText(value: string): string {
 }
 
 function normalizeRosterSearchText(value: string): string {
-  return value.normalize('NFKC').toLocaleLowerCase('ko-KR').replace(/[\\s\\-–—·_]/g, '');
+  return value.normalize('NFKC').toLocaleLowerCase('ko-KR').replace(/[\s\-–—·_]/g, '');
 }
 
 function matchesRosterSearch(player: PlayerProfile): boolean {
