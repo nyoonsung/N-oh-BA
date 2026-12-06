@@ -163,6 +163,9 @@ assert.match(mainSource, /const boostedAwayRoster = applyTeamSynergy\(opponentRo
 assert.match(mainSource, /const activeHomeRoster = mode === 'league' \? boostedHomeRoster : dressRosterForTeam\(boostedHomeRoster, homeTeamId, 'association'\)/, 'non-league modes must keep the selected player roster, apply synergy and use the favorite club kit');
 assert.match(mainSource, /const activeAwayRoster = mode === 'league' \? boostedAwayRoster : dressRosterForTeam\(boostedAwayRoster, awayTeamId, 'icon'\)/, 'the opponent roster must keep its kit after synergy is applied');
 assert.match(mainSource, /game\.start\(activeHomeRoster, activeAwayRoster, cpuSkill\)/, 'the selected player lineup with its franchise uniform and synergy must enter the match');
-assert.match(mainSource, /launchMatch\(selectedPlayers, cpuPlayers, 0\.38, 'practice'\)/);
+assert.match(mainSource, /const level = AI_LEVELS\[practiceAiLevel - 1\] \?\? AI_LEVELS\[3\]/, 'practice difficulty must resolve through the shared League difficulty table');
+assert.match(mainSource, /launchMatch\(selectedPlayers, cpuPlayers, level\.skill, 'practice'\)/, 'practice match must receive the selected AI skill');
+assert.match(mainSource, /id="practice-ai-level"/, 'practice lobby must expose the difficulty selector');
+assert.match(mainSource, /localStorage\.setItem\(PRACTICE_AI_LEVEL_STORAGE_KEY/, 'practice difficulty selection must persist');
 
 console.log('Gameplay checks passed: stamina balance, distance-based shooting and backcourt nerf, Q1 intermission/resume, synchronized PVP readiness, and best-of-three Finals.');

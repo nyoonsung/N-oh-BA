@@ -6,7 +6,7 @@ import {
   getGold, getOwnedPlayers, getSavedLineup, ownedCount, poolSize, rarityOf, sortPlayersByRarity, saveLineup, sellOwnedPlayer, sellOwnedPlayers, totalPlayerCount, type DrawResult
 } from './progress';
 import { localizePlayerName } from './localization';
-import { applyTeamSynergy, getActiveTeamSynergy, getEligibleTeamSynergies, getTeamSynergyProgress, getTeamSynergiesForPlayer, TEAM_SYNERGIES } from './synergy';
+import { applyTeamSynergy, getActiveTeamSynergy, getEligibleTeamSynergies, getTeamSynergyProgress, TEAM_SYNERGIES } from './synergy';
 import { drawPlayerPortrait } from './player-sprite';
 import { prewarmPlayerSprites, trimPlayerSpriteCache } from './pixel-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
@@ -19,17 +19,6 @@ import { AI_LEVELS, NBA_TEAMS, getTeam, getTeamRoster, getTeamUniform, getCurren
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('앱을 표시할 #app 요소를 찾을 수 없습니다.');
-
-const PRACTICE_AI_LEVEL_STORAGE_KEY = 'n-oh-ba-practice-ai-level';
-function readPracticeAiLevel(): number {
-  try {
-    const saved = Number(window.localStorage.getItem(PRACTICE_AI_LEVEL_STORAGE_KEY));
-    return Number.isInteger(saved) && saved >= 1 && saved <= AI_LEVELS.length ? saved : 4;
-  } catch {
-    return 4;
-  }
-}
-let practiceAiLevel = readPracticeAiLevel();
 
 app.innerHTML = `
   <div class="arcade-shell">
@@ -190,16 +179,6 @@ app.innerHTML = `
               <div class="cpu-emblem">CPU</div>
               <div><strong>원정팀 도전자</strong><small>선수 3명 · 파란 유니폼 · 인공지능 조작</small></div>
             </div>
-          </div>
-          <div class="practice-ai-difficulty" id="practice-ai-difficulty">
-            <div class="practice-ai-difficulty-copy">
-              <span>CPU DIFFICULTY</span>
-              <strong>연습 경기 AI 난이도</strong>
-              <small>리그 모드와 동일한 10단계 · 선택한 단계는 자동 저장됩니다.</small>
-            </div>
-            <select id="practice-ai-level" aria-label="연습 경기 AI 난이도">
-              ${AI_LEVELS.map((level, index) => '<option value="' + (index + 1) + '"' + (practiceAiLevel === index + 1 ? ' selected' : '') + '>' + level.name + '</option>').join('')}
-            </select>
           </div>
           <div class="selection-footer-actions">
             <p class="selection-hint" id="selection-hint">선수를 3명 선택하면 경기를 시작할 수 있습니다.</p>
@@ -476,8 +455,6 @@ const pvpModeButton = document.querySelector<HTMLButtonElement>('#pvp-mode-btn')
 const leaderboardButton = document.querySelector<HTMLButtonElement>('#leaderboard-btn')!;
 const tradeButton = document.querySelector<HTMLButtonElement>('#trade-btn')!;
 const pvpRoomPanel = document.querySelector<HTMLElement>('#pvp-room-panel')!;
-const practiceAiDifficulty = document.querySelector<HTMLElement>('#practice-ai-difficulty')!;
-const practiceAiLevelSelect = document.querySelector<HTMLSelectElement>('#practice-ai-level')!;
 const pvpCreateButton = document.querySelector<HTMLButtonElement>('#pvp-create-btn')!;
 const pvpJoinForm = document.querySelector<HTMLFormElement>('#pvp-join-form')!;
 const pvpRoomCodeInput = document.querySelector<HTMLInputElement>('#pvp-room-code')!;
@@ -982,7 +959,7 @@ function renderRoster(): void {
       ? '판매 가능 ' + sellableCount + '명 · 일반 40G / 레어 75G / 에픽 140G / 전설 260G · 기본 지급 선수는 판매 보호됩니다.'
       : '현재 필터에 판매 가능한 선수가 없습니다. 기본 지급 선수는 판매 보호됩니다.';
   } else if (activeRosterView === 'collection') {
-    rosterTip.textContent = '전체 ' + totalPlayerCount() + '명 · 해금 ' + ownedCount() + '명 · 카드의 팀 시너지 표시는 해당 선수가 속한 역대 팀/시즌입니다. 같은 시너지 선수 3명을 선발하면 효과가 발동합니다.';
+    rosterTip.textContent = '전체 ' + totalPlayerCount() + '명 · 해금 ' + ownedCount() + '명 · 미해금 선수는 이름과 등급만 표시됩니다. 해금한 선수 카드를 누르면 미리보기를 볼 수 있습니다.';
   } else {
     rosterTip.textContent = visible.length === 0
       ? '이 포지션 선수가 아직 없어요. 경기에서 골드를 모아 선수를 뽑아 보세요.'
@@ -1001,13 +978,6 @@ function renderRoster(): void {
         const unlocked = ownedIds.has(player.id);
         const name = escapeText(localizePlayerName(player.name));
         const rarityLabel = RARITY_LABEL[rarity];
-        const playerSynergies = getTeamSynergiesForPlayer(player.id);
-        const synergyMarkup = playerSynergies.length
-          ? '<span class="collection-player-synergies" aria-label="팀 시너지 소속">' + playerSynergies.map((synergy) =>
-            '<i class="collection-synergy-chip" title="' + escapeText(synergy.name + ' · ' + synergy.bonusLabel) + '">' +
-            escapeText(synergy.name) + '</i>'
-          ).join('') + '</span>'
-          : '<span class="collection-no-synergy">팀 시너지 미포함</span>';
         const portrait = unlocked
           ? '<canvas width="48" height="60" data-card-player="' + player.id + '"></canvas>'
           : '<span class="collection-unknown-avatar" aria-hidden="true">?</span>';
@@ -1018,7 +988,6 @@ function renderRoster(): void {
           '<span class="collection-avatar">' + portrait + '</span>' +
           '<span class="collection-player-info"><strong class="collection-player-name">' + name + '</strong>' +
           '<span class="collection-player-meta">#' + player.number + ' · ' + player.position + '</span>' +
-          synergyMarkup +
           '<em class="rarity-badge">' + rarityLabel + '</em></span>' +
           '<span class="collection-unlock-status">' + (unlocked ? '해금' : '미해금') + '</span></button>';
       }).join('');
@@ -1549,17 +1518,15 @@ function launchMatch(
   } else {
     const home = getTeam(homeTeamId);
     const away = getTeam(awayTeamId);
-    const practiceLevel = AI_LEVELS[practiceAiLevel - 1] ?? AI_LEVELS[3];
     if (title) title.textContent = (home?.name ?? '연습 경기') + ' vs ' + (away?.name ?? 'CPU');
-    if (subtitle) subtitle.textContent = '연습 경기 · ' + practiceLevel.name + ' AI · ' + getCourtThemeName() + ' · 쿼터당 2분';
+    if (subtitle) subtitle.textContent = '내 보유 선수 3명 · ' + getCourtThemeName() + ' · 쿼터당 2분';
   }
   layoutStage();
 }
 function startMatch(): void {
   if (selectedPlayers.length !== 3) return;
   cpuPlayers = cpuPlayers.length === 3 ? cpuPlayers : makeCpuRoster();
-  const level = AI_LEVELS[practiceAiLevel - 1] ?? AI_LEVELS[3];
-  launchMatch(selectedPlayers, cpuPlayers, level.skill, 'practice');
+  launchMatch(selectedPlayers, cpuPlayers, 0.38, 'practice');
 }
 
 function startLeagueMatch(): void {
@@ -1591,8 +1558,6 @@ function showLobby(mode: 'practice' | 'pvp' = 'practice'): void {
   trainingScreen.classList.remove('active');
   trainingExitButton.hidden = true;
   pvpRoomPanel.hidden = mode !== 'pvp';
-  practiceAiDifficulty.hidden = mode !== 'practice';
-  practiceAiLevelSelect.value = String(practiceAiLevel);
   pvpRoomCodeInput.value = '';
   pvpCopyButton.hidden = true;
   pvpRoomStatus.textContent = mode === 'pvp' ? '선수 3명을 선택한 뒤 방을 만들거나 초대 코드를 입력하세요.' : '';
@@ -1921,16 +1886,6 @@ function startOrContinueLeague(): void {
   });
   renderLeagueScreen();
 }
-
-practiceAiLevelSelect.addEventListener('change', () => {
-  const selected = Number(practiceAiLevelSelect.value);
-  if (!Number.isInteger(selected) || selected < 1 || selected > AI_LEVELS.length) {
-    practiceAiLevelSelect.value = String(practiceAiLevel);
-    return;
-  }
-  practiceAiLevel = selected;
-  try { window.localStorage.setItem(PRACTICE_AI_LEVEL_STORAGE_KEY, String(practiceAiLevel)); } catch { /* Keep the current session setting if storage is unavailable. */ }
-});
 
 practiceModeButton.addEventListener('click', () => showLobby('practice'));
 pvpModeButton.addEventListener('click', () => showLobby('pvp'));

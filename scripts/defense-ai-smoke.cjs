@@ -36,6 +36,7 @@ assert.match(gameSource, /0\.80 \+ this\.cpuSkill \* 0\.20/);
 assert.match(gameSource, /chanceBase -= \(1 - this\.cpuSkill\) \* 0\.16/);
 assert.match(gameSource, /blockGatherReach\(userControlled\)/);
 assert.match(gameSource, /stealAttemptReach\(userControlled\)/);
-assert.match(mainSource, /launchMatch\(selectedPlayers, cpuPlayers, 0\.38, 'practice'\)/);
+assert.match(mainSource, /const level = AI_LEVELS\[practiceAiLevel - 1\] \?\? AI_LEVELS\[3\]/, 'practice AI must use the selected shared difficulty level');
+assert.match(mainSource, /launchMatch\(selectedPlayers, cpuPlayers, level\.skill, 'practice'\)/, 'selected difficulty skill must reach the practice match');
 
 console.log('AI difficulty and player defense improvements passed.');
