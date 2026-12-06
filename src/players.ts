@@ -634,6 +634,14 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'D. Sprewell': { hairStyle: 'braids', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
   'J. Stackhouse': { hairStyle: 'bald', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
   'M. Ginobili': { hairStyle: 'bald', beardStyle: 'stubble', hairColor: '#49352d', hairAccentColor: '#98704d', facialHairColor: '#59402f', headShape: 'long' },
+  'K. Oubre Jr.': { hairStyle: 'afro', beardStyle: 'goatee', hairColor: '#743c2c', hairAccentColor: '#b96d4e', facialHairColor: '#211a1b', headShape: 'round', armTattoos: true },
+  'T. Murphy III': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round' },
+  'M. Porter Jr.': { skinTone: 'tan', hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'long' },
+  'A. Nesmith': { hairStyle: 'braids', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round' },
+  'J. Isaac SF': { hairStyle: 'afro', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'long', armTattoos: true },
+  'J. Crowder': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round', headband: true, headbandColor: '#f5f0e5', armTattoos: true },
+  'T. Ariza': { hairStyle: 'dreads', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round', armTattoos: true },
+  'S. Battier': { hairStyle: 'buzz', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square' },
   'J. Mashburn': { hairStyle: 'buzz', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square' },
   'E. Jones': { hairStyle: 'short', beardStyle: 'none', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square' },
   'D. Granger': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square' },
@@ -1212,7 +1220,15 @@ export const PHOTO_REVALIDATED_OFFICIAL_SOURCES: Array<[string, string]> = [
   ['S. Jackson SF', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1536.png'],
   ['C. Maggette', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1894.png'],
   ['J. Wilkes', 'https://cdn.nba.com/headshots/nba/latest/1040x760/78532.png'],
-  ['M. Barnes SF', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2440.png']
+  ['M. Barnes SF', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2440.png'],
+  ['K. Oubre Jr.', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1626162.png'],
+  ['T. Murphy III', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1630530.png'],
+  ['M. Porter Jr.', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1629008.png'],
+  ['A. Nesmith', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1630174.png'],
+  ['J. Isaac SF', 'https://cdn.nba.com/headshots/nba/latest/1040x760/1628371.png'],
+  ['J. Crowder', 'https://cdn.nba.com/headshots/nba/latest/1040x760/203109.png'],
+  ['T. Ariza', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2772.png'],
+  ['S. Battier', 'https://cdn.nba.com/headshots/nba/latest/1040x760/2203.png']
 ];
 
 const POSITION_STAT_INDEX: Record<Position, number> = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 };
