@@ -13,7 +13,7 @@ import { gameRandom } from './random';
 import { localizePlayerName } from './localization';
 import {
   blockFlightChance, blockFlightReach, blockGatherChance, blockGatherReach, blockReachHeightBonus,
-  stealAttemptChance, stealAttemptCooldown, stealAttemptReach, stealFailureStun
+  boostAiDifficulty, stealAttemptChance, stealAttemptCooldown, stealAttemptReach, stealFailureStun
 } from './defense';
 import { getShotMeterPosition, getShotTiming, timingBonus, type ShotTiming } from './shot-meter';
 import { getShotAutoReleaseTime, getShotMechanics, getThreePointSkillBonus } from './shooting';
@@ -150,7 +150,7 @@ export class GameEngine {
     if (userRoster.length !== 3 || opponentRoster.length !== 3) {
       throw new Error('A 3v3 game requires exactly three players on each team.');
     }
-    this.cpuSkill = Math.max(0.08, Math.min(1, Number.isFinite(cpuSkill) ? cpuSkill : CPU_SKILL));
+    this.cpuSkill = boostAiDifficulty(Math.max(0.08, Math.min(1, Number.isFinite(cpuSkill) ? cpuSkill : CPU_SKILL)));
     this.trainingMode = null;
     this.trainingShotInFlight = false;
     this.trainingResetAction = null;
@@ -200,7 +200,7 @@ export class GameEngine {
     this.trainingShotInFlight = false;
     this.trainingResetTimer = 0;
     this.trainingResetAction = null;
-    this.cpuSkill = 0.52;
+    this.cpuSkill = boostAiDifficulty(0.52);
     this.actors = [];
     this.score = [0, 0];
     this.quarter = 1;
@@ -410,7 +410,7 @@ export class GameEngine {
       if (actor.shot?.kind === 'dunk') this.driveDunk(actor, dt);
       else {
         // Opponent movement scales with its selected AI skill in every mode.
-        const movementMultiplier = actor.team === 1 && !this.networkMode ? 0.80 + this.cpuSkill * 0.20 : 1;
+        const movementMultiplier = actor.team === 1 && !this.networkMode ? 0.88 + this.cpuSkill * 0.12 : 1;
         moveActor(actor, moveX, moveY, dt, turbo, this.onFireTeam === actor.team, movementMultiplier);
       }
     }
@@ -817,7 +817,7 @@ export class GameEngine {
     actor.stamina = Math.max(0, actor.stamina - getShotStaminaCost(kind));
     chanceBase += (actor.stamina - 60) * 0.0017 + (fire ? 0.08 : 0);
     // CPU finishing is less reliable at lower skill levels in practice and league alike.
-    if (actor.team === 1 && !this.networkMode) chanceBase -= (1 - this.cpuSkill) * 0.16;
+    if (actor.team === 1 && !this.networkMode) chanceBase -= (1 - this.cpuSkill) * 0.18;
 
     actor.shot = {
       kind, elapsed: 0, dunkStyle, manual: manual && kind === 'jumper',

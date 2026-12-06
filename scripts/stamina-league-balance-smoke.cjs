@@ -151,9 +151,10 @@ assert.match(leagueSource, /bestOf:3/);
 
 assert.match(gameSource, /Math\.max\(0\.08, Math\.min\(1/);
 assert.match(gameSource, /actor\.stamina >= 22/);
+assert.match(gameSource, /boostAiDifficulty\(Math\.max\(0\.08, Math\.min\(1, Number\.isFinite\(cpuSkill\) \? cpuSkill : CPU_SKILL\)\)\)/);
 assert.match(gameSource, /getShotStaminaCost\(kind\)/);
 assert.match(gameSource, /chanceBase \+= \(actor\.stamina - 60\) \* 0\.0017/);
-assert.match(gameSource, /chanceBase -= \(1 - this\.cpuSkill\) \* 0\.16/);
+assert.match(gameSource, /chanceBase -= \(1 - this\.cpuSkill\) \* 0\.18/);
 assert.match(gameSource, /chance \*= getShotDistanceMultiplier\(shotDistance\)/);
 assert.match(gameSource, /chance \*= 0\.65/);
 assert.match(gameSource, /applyBackcourtShotPenalty\(chance, plan\.startX, plan\.hoopX\)/);
@@ -163,7 +164,7 @@ assert.match(aiModuleSource, /chance \*= getShotDistanceMultiplier\(distance\)/)
 assert.match(aiModuleSource, /applyBackcourtPenalty && inBackcourt \? 0\.000001 : 0\.04/,
   'AI backcourt shot estimates must use the same near-zero probability floor.');
 assert.match(gameSource, /actor\.team === 1 \? this\.cpuSkill : TEAMMATE_SKILL/);
-assert.match(gameSource, /0\.80 \+ this\.cpuSkill \* 0\.20/);
+assert.match(gameSource, /0\.88 \+ this\.cpuSkill \* 0\.12/);
 assert.match(mainSource, /const boostedHomeRoster = applyTeamSynergy\(userRoster, homeSynergy\)/, 'home synergy must be applied to temporary match profiles');
 assert.match(mainSource, /const boostedAwayRoster = applyTeamSynergy\(opponentRoster, awaySynergy\)/, 'away synergy must be applied to temporary match profiles');
 assert.match(mainSource, /const activeHomeRoster = mode === 'league' \? boostedHomeRoster : dressRosterForTeam\(boostedHomeRoster, homeTeamId, 'association'\)/, 'non-league modes must keep the selected player roster, apply synergy and use the favorite club kit');
