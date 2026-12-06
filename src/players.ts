@@ -1113,6 +1113,10 @@ export const PHOTO_REVIEWED_PLAYER_SOURCES: Array<[string, string]> = [
   [
     "J. Kidd",
     "turn829176image6"
+  ],
+  [
+    "D. Nowitzki",
+    "turn268224image0"
   ]
 ];
 
