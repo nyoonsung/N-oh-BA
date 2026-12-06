@@ -1,0 +1,31 @@
+name: Validate N-OH-BA team synergy search
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/synergy.ts"
+      - "src/main.ts"
+      - "scripts/synergy-smoke.cjs"
+      - ".github/workflows/validate-synergy.yml"
+  pull_request:
+    branches: [main]
+
+jobs:
+  team-synergy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: TypeScript and Cloudflare build
+        run: npm run build:cf
+      - name: Compile player and team synergy data
+        run: npx tsc src/players.ts src/synergy.ts --module commonjs --target ES2022 --moduleResolution node --outDir /tmp/n-oh-ba-synergy-smoke --strict --skipLibCheck
+      - name: Verify historical teams, player membership and synergy search index
+        run: node scripts/synergy-smoke.cjs /tmp/n-oh-ba-synergy-smoke/players.js /tmp/n-oh-ba-synergy-smoke/synergy.js
