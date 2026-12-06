@@ -139,6 +139,7 @@ app.innerHTML = `
             <div class="roster-view-tabs" role="tablist" aria-label="선수 명단 보기">
               <button class="tab active" id="roster-select-tab" type="button" aria-pressed="true">선수 선택</button>
               <button class="tab" id="roster-sell-tab" type="button" aria-pressed="false">선수 판매</button>
+              <button class="tab" id="roster-collection-tab" type="button" aria-pressed="false">선수 도감</button>
             </div>
             <div class="roster-toolbar">
               <div class="tabs" id="position-tabs">
@@ -148,6 +149,14 @@ app.innerHTML = `
                 <button class="tab" data-position="SF">SF</button>
                 <button class="tab" data-position="PF">PF</button>
                 <button class="tab" data-position="C">C</button>
+              </div>
+              <div class="tabs roster-rarity-tabs" id="rarity-filter-tabs" role="group" aria-label="선수 등급 필터" hidden>
+                <button class="tab active" type="button" data-rarity-filter="ALL">전체 등급</button>
+                <button class="tab" type="button" data-rarity-filter="legend">전설</button>
+                <button class="tab" type="button" data-rarity-filter="epic">에픽</button>
+                <button class="tab" type="button" data-rarity-filter="rare">레어</button>
+                <button class="tab" type="button" data-rarity-filter="common">일반</button>
+                <button class="tab" type="button" data-rarity-filter="starter">기본</button>
               </div>
             </div>
             <div class="bulk-sale-toolbar" id="bulk-sale-toolbar" hidden>
@@ -691,6 +700,10 @@ const gameScreen = document.querySelector<HTMLElement>('#game-screen')!;
 const rosterGrid = document.querySelector<HTMLDivElement>('#roster-grid')!;
 const rosterSelectTab = document.querySelector<HTMLButtonElement>('#roster-select-tab')!;
 const rosterSellTab = document.querySelector<HTMLButtonElement>('#roster-sell-tab')!;
+const rosterCollectionTab = document.querySelector<HTMLButtonElement>('#roster-collection-tab')!;
+const rarityFilterTabs = document.querySelector<HTMLDivElement>('#rarity-filter-tabs')!;
+const rosterEyebrow = document.querySelector<HTMLElement>('.roster-main-heading p')!;
+const rosterHeading = document.querySelector<HTMLElement>('.roster-main-heading h3')!;
 const bulkSaleToolbar = document.querySelector<HTMLDivElement>('#bulk-sale-toolbar')!;
 const bulkSaleSelectAll = document.querySelector<HTMLInputElement>('#bulk-sale-select-all')!;
 const bulkSaleSummary = document.querySelector<HTMLSpanElement>('#bulk-sale-summary')!;
@@ -773,7 +786,10 @@ context.imageSmoothingEnabled = false;
 let selectedPlayers: PlayerProfile[] = getSavedLineup();
 let cpuPlayers: PlayerProfile[] = [];
 let activePosition: Position | 'ALL' = 'ALL';
-let activeRosterView: 'select' | 'sell' = 'select';
+let activeRosterView: 'select' | 'sell' | 'collection' = 'select';
+let activeCollectionRarity: 'ALL' | 'legend' | 'epic' | 'rare' | 'common' | 'starter' = 'ALL';
+const COLLECTION_RARITY_ORDER = ['legend', 'epic', 'rare', 'common', 'starter'] as const;
+const COLLECTION_PLAYERS = sortPlayersByRarity([...PLAYERS, ...STARTER_PLAYERS]);
 let playerSelling = false;
 const selectedSalePlayerIds = new Set<string>();
 let focusedPlayer: PlayerProfile = STARTER_PLAYERS[0];
@@ -903,22 +919,42 @@ function toggleFocusedPlayer(): void {
  */
 function renderRoster(): void {
   const owned = sortPlayersByRarity(getOwnedPlayers());
-  const visible = activePosition === 'ALL' ? owned : owned.filter((player) => player.position === activePosition);
-  const sellableCount = visible.filter((player) => rarityOf(player) !== 'starter').length;
+  const ownedIds = new Set(owned.map((player) => player.id));
+  const visibleOwned = activePosition === 'ALL' ? owned : owned.filter((player) => player.position === activePosition);
+  const visibleCollection = COLLECTION_PLAYERS.filter((player) =>
+    (activePosition === 'ALL' || player.position === activePosition) &&
+    (activeCollectionRarity === 'ALL' || rarityOf(player) === activeCollectionRarity)
+  );
+  const visible = activeRosterView === 'collection' ? visibleCollection : visibleOwned;
+  const sellableCount = visibleOwned.filter((player) => rarityOf(player) !== 'starter').length;
   const ownedSellableIds = new Set(owned.filter((player) => rarityOf(player) !== 'starter').map((player) => player.id));
   for (const id of selectedSalePlayerIds) if (!ownedSellableIds.has(id)) selectedSalePlayerIds.delete(id);
-  rosterCount.textContent = '보유 ' + ownedCount() + ' / ' + totalPlayerCount();
+
+  rosterCount.textContent = activeRosterView === 'collection'
+    ? '해금 ' + ownedCount() + ' / ' + totalPlayerCount()
+    : '보유 ' + ownedCount() + ' / ' + totalPlayerCount();
   rosterSelectTab.classList.toggle('active', activeRosterView === 'select');
   rosterSellTab.classList.toggle('active', activeRosterView === 'sell');
+  rosterCollectionTab.classList.toggle('active', activeRosterView === 'collection');
   rosterSelectTab.setAttribute('aria-pressed', String(activeRosterView === 'select'));
   rosterSellTab.setAttribute('aria-pressed', String(activeRosterView === 'sell'));
+  rosterCollectionTab.setAttribute('aria-pressed', String(activeRosterView === 'collection'));
+  rosterEyebrow.textContent = activeRosterView === 'collection' ? 'PLAYER COLLECTION / 전체 선수 도감' : 'MY ROSTER / 보유 선수';
+  rosterHeading.textContent = activeRosterView === 'collection' ? '선수 도감' : '선수 명단';
   rosterGrid.classList.toggle('sale-view', activeRosterView === 'sell');
+  rosterGrid.classList.toggle('collection-view', activeRosterView === 'collection');
+  rarityFilterTabs.hidden = activeRosterView !== 'collection';
+  rarityFilterTabs.querySelectorAll<HTMLButtonElement>('[data-rarity-filter]').forEach((button) => {
+    button.classList.toggle('active', button.dataset.rarityFilter === activeCollectionRarity);
+  });
   bulkSaleToolbar.hidden = activeRosterView !== 'sell';
 
   if (activeRosterView === 'sell') {
     rosterTip.textContent = sellableCount > 0
       ? '판매 가능 ' + sellableCount + '명 · 일반 40G / 레어 75G / 에픽 140G / 전설 260G · 기본 지급 선수는 판매 보호됩니다.'
       : '현재 필터에 판매 가능한 선수가 없습니다. 기본 지급 선수는 판매 보호됩니다.';
+  } else if (activeRosterView === 'collection') {
+    rosterTip.textContent = '전체 ' + totalPlayerCount() + '명 · 해금 ' + ownedCount() + '명 · 미해금 선수는 이름과 등급만 표시됩니다. 해금한 선수 카드를 누르면 미리보기를 볼 수 있습니다.';
   } else {
     rosterTip.textContent = visible.length === 0
       ? '이 포지션 선수가 아직 없어요. 경기에서 골드를 모아 선수를 뽑아 보세요.'
@@ -928,45 +964,65 @@ function renderRoster(): void {
   rosterTip.classList.remove('error');
   releaseCanvases(rosterGrid);
 
-  rosterGrid.innerHTML = activeRosterView === 'select'
-    ? visible.map((player) => {
+  if (activeRosterView === 'collection') {
+    rosterGrid.innerHTML = COLLECTION_RARITY_ORDER.map((rarity) => {
+      const players = visibleCollection.filter((player) => rarityOf(player) === rarity);
+      if (players.length === 0) return '';
+      const unlockedInTier = players.filter((player) => ownedIds.has(player.id)).length;
+      const cards = players.map((player) => {
+        const unlocked = ownedIds.has(player.id);
+        const name = escapeText(localizePlayerName(player.name));
+        const rarityLabel = RARITY_LABEL[rarity];
+        const portrait = unlocked
+          ? '<canvas width="48" height="60" data-card-player="' + player.id + '"></canvas>'
+          : '<span class="collection-unknown-avatar" aria-hidden="true">?</span>';
+        return '<button class="collection-player-card ' + (unlocked ? 'is-unlocked' : 'is-locked') +
+          '" data-player-id="' + player.id + '" data-unlocked="' + unlocked + '" data-rarity="' + rarity +
+          '" type="button" ' + (unlocked ? '' : 'disabled') + ' aria-label="' + name + ', ' + rarityLabel +
+          ', ' + (unlocked ? '해금' : '미해금') + '">' +
+          '<span class="collection-avatar">' + portrait + '</span>' +
+          '<span class="collection-player-info"><strong class="collection-player-name">' + name + '</strong>' +
+          '<span class="collection-player-meta">#' + player.number + ' · ' + player.position + '</span>' +
+          '<em class="rarity-badge">' + rarityLabel + '</em></span>' +
+          '<span class="collection-unlock-status">' + (unlocked ? '해금' : '미해금') + '</span></button>';
+      }).join('');
+      return '<section class="collection-tier-group" data-rarity-group="' + rarity + '">' +
+        '<header class="collection-tier-heading"><strong>' + RARITY_LABEL[rarity] + '</strong>' +
+        '<span>해금 ' + unlockedInTier + ' / ' + players.length + '명</span></header>' +
+        '<div class="collection-tier-grid">' + cards + '</div></section>';
+    }).join('') || '<div class="collection-empty">선택한 포지션과 등급에 해당하는 선수가 없습니다.</div>';
+  } else if (activeRosterView === 'select') {
+    rosterGrid.innerHTML = visible.map((player) => {
       const stats = [player.stats.speed, player.stats.threePoint, player.stats.dunk, player.stats.defense];
       const rarity = rarityOf(player);
-      return `
-        <button class="player-card" data-player-id="${player.id}" data-rarity="${rarity}" type="button" aria-pressed="false">
-          <canvas width="48" height="60" data-card-player="${player.id}"></canvas>
-          <span class="player-card-info">
-            <span class="player-name">${escapeText(localizePlayerName(player.name))}</span>
-            <span class="player-meta">#${player.number} <b>${player.position}</b><em class="rarity-badge">${RARITY_LABEL[rarity]}</em></span>
-            <span class="player-rating-labels"><i>민첩</i><i>3점</i><i>덩크</i><i>수비</i></span>
-            <span class="player-rating">${stats.map((stat) => `<span class="rating-track"><i style="width:${stat * 10}%"></i></span>`).join('')}</span>
-          </span>
-        </button>`;
-    }).join('')
-    : visible.map((player) => {
+      return '<button class="player-card" data-player-id="' + player.id + '" data-rarity="' + rarity + '" type="button" aria-pressed="false">' +
+        '<canvas width="48" height="60" data-card-player="' + player.id + '"></canvas>' +
+        '<span class="player-card-info"><span class="player-name">' + escapeText(localizePlayerName(player.name)) + '</span>' +
+        '<span class="player-meta">#' + player.number + ' <b>' + player.position + '</b><em class="rarity-badge">' + RARITY_LABEL[rarity] + '</em></span>' +
+        '<span class="player-rating-labels"><i>민첩</i><i>3점</i><i>덩크</i><i>수비</i></span>' +
+        '<span class="player-rating">' + stats.map((stat) => '<span class="rating-track"><i style="width:' + stat * 10 + '%"></i></span>').join('') + '</span></span></button>';
+    }).join('');
+  } else {
+    rosterGrid.innerHTML = visible.map((player) => {
       const stats = [player.stats.speed, player.stats.threePoint, player.stats.dunk, player.stats.defense];
       const rarity = rarityOf(player);
       const protectedPlayer = rarity === 'starter';
       const price = protectedPlayer ? 0 : SELL_PRICE[rarity];
-      return `
-        <article class="player-card sale-player-card" data-player-id="${player.id}" data-rarity="${rarity}">
-          <label class="sale-select-cell">
-            <input type="checkbox" data-sale-select="${player.id}" ${selectedSalePlayerIds.has(player.id) ? 'checked' : ''} ${protectedPlayer ? 'disabled' : ''} aria-label="${escapeText(localizePlayerName(player.name))} 일괄 판매 선택">
-          </label>
-          <canvas width="48" height="60" data-card-player="${player.id}"></canvas>
-          <span class="player-card-info">
-            <span class="player-name">${escapeText(localizePlayerName(player.name))}</span>
-            <span class="player-meta">#${player.number} <b>${player.position}</b><em class="rarity-badge">${RARITY_LABEL[rarity]}</em></span>
-            <span class="player-rating-labels"><i>민첩</i><i>3점</i><i>덩크</i><i>수비</i></span>
-            <span class="player-rating">${stats.map((stat) => `<span class="rating-track"><i style="width:${stat * 10}%"></i></span>`).join('')}</span>
-          </span>
-          <span class="sale-player-action">
-            <small>${protectedPlayer ? '판매 보호' : '판매 금액'}</small>
-            <strong>${protectedPlayer ? '불가' : price.toLocaleString('ko-KR') + 'G'}</strong>
-            <button class="sell-player-btn" type="button" data-sell-player="${player.id}" ${protectedPlayer ? 'disabled' : ''}>${protectedPlayer ? '기본 선수' : '판매'}</button>
-          </span>
-        </article>`;
+      return '<article class="player-card sale-player-card" data-player-id="' + player.id + '" data-rarity="' + rarity + '">' +
+        '<label class="sale-select-cell"><input type="checkbox" data-sale-select="' + player.id + '" ' +
+        (selectedSalePlayerIds.has(player.id) ? 'checked' : '') + (protectedPlayer ? ' disabled' : '') +
+        ' aria-label="' + escapeText(localizePlayerName(player.name)) + ' 일괄 판매 선택"></label>' +
+        '<canvas width="48" height="60" data-card-player="' + player.id + '"></canvas>' +
+        '<span class="player-card-info"><span class="player-name">' + escapeText(localizePlayerName(player.name)) + '</span>' +
+        '<span class="player-meta">#' + player.number + ' <b>' + player.position + '</b><em class="rarity-badge">' + RARITY_LABEL[rarity] + '</em></span>' +
+        '<span class="player-rating-labels"><i>민첩</i><i>3점</i><i>덩크</i><i>수비</i></span>' +
+        '<span class="player-rating">' + stats.map((stat) => '<span class="rating-track"><i style="width:' + stat * 10 + '%"></i></span>').join('') + '</span></span>' +
+        '<span class="sale-player-action"><small>' + (protectedPlayer ? '판매 보호' : '판매 금액') + '</small>' +
+        '<strong>' + (protectedPlayer ? '불가' : price.toLocaleString('ko-KR') + 'G') + '</strong>' +
+        '<button class="sell-player-btn" type="button" data-sell-player="' + player.id + '"' + (protectedPlayer ? ' disabled' : '') + '>' +
+        (protectedPlayer ? '기본 선수' : '판매') + '</button></span></article>';
     }).join('');
+  }
 
   rosterGrid.querySelectorAll<HTMLCanvasElement>('canvas[data-card-player]').forEach((portrait) => {
     const profile = findPlayer(portrait.dataset.cardPlayer ?? '');
@@ -1130,12 +1186,36 @@ rosterSellTab.addEventListener('click', () => {
   activeRosterView = 'sell';
   renderRoster();
 });
+rosterCollectionTab.addEventListener('click', () => {
+  activeRosterView = 'collection';
+  renderRoster();
+});
+rarityFilterTabs.addEventListener('click', (event) => {
+  const button = (event.target as Element).closest<HTMLButtonElement>('[data-rarity-filter]');
+  const rarity = button?.dataset.rarityFilter;
+  if (!rarity || !['ALL', 'legend', 'epic', 'rare', 'common', 'starter'].includes(rarity)) return;
+  activeCollectionRarity = rarity as typeof activeCollectionRarity;
+  renderRoster();
+});
 
 rosterGrid.addEventListener('click', (event) => {
   const target = event.target as Element;
   const sellButton = target.closest<HTMLButtonElement>('[data-sell-player]');
   if (sellButton) {
     void sellPlayerFromRoster(sellButton.dataset.sellPlayer ?? '');
+    return;
+  }
+  if (activeRosterView === 'collection') {
+    const collectionCard = target.closest<HTMLButtonElement>('.collection-player-card');
+    if (!collectionCard || collectionCard.dataset.unlocked !== 'true') return;
+    const collectionPlayer = findPlayer(collectionCard.dataset.playerId ?? '');
+    if (!collectionPlayer) return;
+    focusedPlayer = collectionPlayer;
+    renderLobby();
+    if (window.matchMedia('(max-width: 700px)').matches) {
+      const top = focusPanel.getBoundingClientRect().top;
+      if (top < 0) focusPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
     return;
   }
   if (activeRosterView !== 'select') return;
@@ -2002,6 +2082,7 @@ function closeDraw(): void {
   if (lastDraw?.isNew) {
     focusedPlayer = lastDraw.player;
     activePosition = 'ALL';
+    activeCollectionRarity = 'ALL';
     document.querySelectorAll('[data-position]').forEach((tab) => tab.classList.toggle('active', (tab as HTMLElement).dataset.position === 'ALL'));
   }
   lastDraw = null;

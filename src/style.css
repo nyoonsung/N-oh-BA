@@ -3674,3 +3674,89 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .favorite-team-topbar-btn { padding-right:7px; }
   .favorite-team-topbar-change { font-size:8px; }
 }
+
+
+/* Full roster collection: all 505 players, grouped by their existing rarity. */
+.roster-rarity-tabs { width: 100%; margin-top: 8px; flex-wrap: wrap; }
+.roster-rarity-tabs[hidden] { display: none !important; }
+.roster-grid.collection-view {
+  display: block;
+  min-height: 430px;
+  padding: 4px 7px 4px 3px;
+}
+.collection-tier-group { margin: 0 0 20px; }
+.collection-tier-heading {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin: 0 0 9px; padding: 0 2px 8px;
+  border-bottom: 1px solid rgba(137, 185, 219, .2);
+}
+.collection-tier-heading strong { color: #eaf7ff; font-size: 13px; font-weight: 950; }
+.collection-tier-heading span { color: #8fa9c3; font: 800 10px "Malgun Gothic", sans-serif; }
+.collection-tier-group[data-rarity="legend"] .collection-tier-heading strong { color: #ffd56e; }
+.collection-tier-group[data-rarity="epic"] .collection-tier-heading strong { color: #d2a0ff; }
+.collection-tier-group[data-rarity="rare"] .collection-tier-heading strong { color: #79bbff; }
+.collection-tier-group[data-rarity="common"] .collection-tier-heading strong { color: #bec9d8; }
+.collection-tier-group[data-rarity="starter"] .collection-tier-heading strong { color: #82d9c1; }
+.collection-tier-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.collection-player-card {
+  display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 9px;
+  min-width: 0; min-height: 74px; padding: 8px; color: #edf5ff; text-align: left;
+  background: linear-gradient(145deg, rgba(27, 52, 79, .94), rgba(13, 31, 52, .98));
+  border: 1px solid rgba(124, 165, 203, .22); border-left-width: 3px; border-radius: 11px;
+}
+.collection-player-card:disabled { opacity: 1; cursor: default; }
+.collection-player-card.is-unlocked { cursor: pointer; }
+.collection-player-card.is-unlocked:hover { border-color: rgba(120, 220, 226, .75); filter: brightness(1.08); }
+.collection-player-card[data-rarity="legend"] { border-left-color: #ffcf4a; }
+.collection-player-card[data-rarity="epic"] { border-left-color: #b779ff; }
+.collection-player-card[data-rarity="rare"] { border-left-color: #5aa8ff; }
+.collection-player-card[data-rarity="common"] { border-left-color: #98a6b8; }
+.collection-player-card[data-rarity="starter"] { border-left-color: #65cdb2; }
+.collection-avatar {
+  display: grid; place-items: center; width: 48px; height: 56px; overflow: hidden;
+  background: linear-gradient(160deg, #173b59, #0b1c30);
+  border: 1px solid rgba(119, 206, 226, .16); border-radius: 8px;
+}
+.collection-avatar canvas { display: block; width: 46px; height: 54px; image-rendering: pixelated; }
+.collection-unknown-avatar {
+  display: grid; place-items: center; width: 100%; height: 100%;
+  color: #7890aa; font: 950 22px monospace;
+  background: radial-gradient(circle, rgba(92, 122, 155, .2), transparent 70%);
+}
+.collection-player-info { display: grid; min-width: 0; gap: 4px; }
+.collection-player-name {
+  overflow: hidden; color: #edf5ff; font: 900 11px/1.25 "Malgun Gothic", sans-serif;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.collection-player-meta { color: #8fa9c3; font: 800 9px monospace; }
+.collection-player-card .rarity-badge {
+  justify-self: start; padding: 1px 6px; border-radius: 999px;
+  font: 900 8px/14px "Malgun Gothic", sans-serif; font-style: normal;
+}
+.collection-player-card[data-rarity="legend"] .rarity-badge { color: #ffdc86; background: rgba(170, 120, 30, .2); }
+.collection-player-card[data-rarity="epic"] .rarity-badge { color: #d4adff; background: rgba(125, 74, 180, .22); }
+.collection-player-card[data-rarity="rare"] .rarity-badge { color: #8fc8ff; background: rgba(48, 98, 160, .22); }
+.collection-player-card[data-rarity="common"] .rarity-badge { color: #c7d0dc; background: rgba(113, 128, 150, .18); }
+.collection-player-card[data-rarity="starter"] .rarity-badge { color: #91e5ce; background: rgba(44, 135, 116, .2); }
+.collection-unlock-status {
+  align-self: center; justify-self: end; padding: 4px 6px; color: #83e4c3;
+  font: 900 8px "Malgun Gothic", sans-serif; background: rgba(43, 140, 108, .14);
+  border: 1px solid rgba(107, 226, 184, .24); border-radius: 999px; white-space: nowrap;
+}
+.collection-player-card.is-locked .collection-unlock-status {
+  color: #8394a8; background: rgba(107, 125, 148, .1); border-color: rgba(129, 150, 176, .16);
+}
+.collection-empty {
+  padding: 34px 12px; color: #91a8c0; text-align: center; font-size: 12px;
+  border: 1px dashed rgba(137, 185, 219, .25); border-radius: 12px;
+}
+@media (max-width: 1100px) {
+  .collection-tier-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .roster-view-tabs .tab { padding: 8px 7px; font-size: 10px; }
+  .collection-tier-grid { grid-template-columns: minmax(0, 1fr); }
+  .collection-player-card { grid-template-columns: 46px minmax(0, 1fr) auto; gap: 8px; }
+  .collection-avatar { width: 46px; height: 54px; }
+  .collection-player-name { font-size: 11px; }
+}
