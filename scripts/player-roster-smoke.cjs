@@ -126,7 +126,7 @@ assert.equal(playerByName('G. Payton').appearance.hairStyle, 'buzz');
 assert.equal(playerByName('J. Murray').appearance.hairStyle, 'afro');
 
 const revalidatedPhotos = require(playersPath).PHOTO_REVALIDATED_OFFICIAL_SOURCES;
-assert.equal(revalidatedPhotos.length, 99, 'The current visual recheck batch must contain ninety-nine individually opened official headshots.');
+assert.equal(revalidatedPhotos.length, 109, 'The current visual recheck batch must contain one hundred nine individually opened official headshots.');
 assert.equal(new Set(revalidatedPhotos.map(([name]) => name)).size, revalidatedPhotos.length, 'The rechecked headshot list must not contain duplicate player records.');
 for (const [name, sourceUrl] of revalidatedPhotos) {
   assert.ok(PLAYERS.some((player) => player.name === name), 'Rechecked official photo must map to a roster player: ' + name);
@@ -192,6 +192,15 @@ assert.equal(PLAYERS.find((player) => player.name === 'J. Erving').appearance.be
 assert.equal(PLAYERS.find((player) => player.name === 'S. Marion').appearance.beardStyle, 'goatee');
 assert.equal(PLAYERS.find((player) => player.name === 'R. Artest').appearance.hairStyle, 'buzz');
 assert.equal(PLAYERS.find((player) => player.name === 'A. Iguodala').appearance.beardStyle, 'goatee');
+assert.equal(PLAYERS.find((player) => player.name === 'T. Prince').appearance.beardStyle, 'full_beard');
+assert.equal(PLAYERS.find((player) => player.name === 'S. Mullin').appearance.beardStyle, 'none');
+assert.equal(PLAYERS.find((player) => player.name === 'A. Kirilenko').appearance.hairStyle, 'long');
+assert.equal(PLAYERS.find((player) => player.name === 'A. Kirilenko').appearance.hairColor, '#c6a06b');
+assert.equal(PLAYERS.find((player) => player.name === 'R. Gay').appearance.beardStyle, 'full_beard');
+assert.equal(PLAYERS.find((player) => player.name === 'P. Stojakovic').appearance.hairStyle, 'short');
+assert.equal(PLAYERS.find((player) => player.name === 'K. Middleton').appearance.hairStyle, 'buzz');
+assert.equal(PLAYERS.find((player) => player.name === 'D. Hunter').appearance.beardStyle, 'goatee');
+
 
 
 
