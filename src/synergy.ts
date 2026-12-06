@@ -18,7 +18,7 @@ export interface TeamSynergyProgress {
   bonusLabel: string;
   matchedCount: number;
   requiredCount: number;
-  kind?: 'team' | 'family';
+  kind?: 'team' | 'family' | 'national';
   eligible: boolean;
 }
 
