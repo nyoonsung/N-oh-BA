@@ -16,7 +16,7 @@ import {
   stealAttemptChance, stealAttemptCooldown, stealAttemptReach, stealFailureStun
 } from './defense';
 import { getShotMeterPosition, getShotTiming, timingBonus, type ShotTiming } from './shot-meter';
-import { getShotAutoReleaseTime, getShotMechanics } from './shooting';
+import { getShotAutoReleaseTime, getShotMechanics, getThreePointSkillBonus } from './shooting';
 import { chooseDunkStyle } from './dunking';
 import { advanceBuzzerReplay, resolveBuzzerReplayState, type BuzzerReplay } from './buzzer-replay';
 
@@ -853,7 +853,7 @@ export class GameEngine {
     if (manual && kind === 'jumper') {
       this.shotMeter = {
         actorId: actor.id, position: 0, distance: dist,
-        skill: value === 3 ? actor.profile.stats.threePoint : (actor.profile.stats.threePoint + actor.profile.stats.dunk) / 2 + 1,
+        skill: value === 3 ? Math.min(10, actor.profile.stats.threePoint + fire) : (actor.profile.stats.threePoint + actor.profile.stats.dunk) / 2 + 1,
         threePoint: value === 3,
         result: null, resultTimer: 0, releaseAt: mechanics.releaseAt, center: mechanics.meterCenter
       };
@@ -937,6 +937,7 @@ export class GameEngine {
     updateHeldBall(ball, actor);
     actor.shot = null;
     const hoop = plan.hoopX < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
+    const threePointSkill = Math.min(10, actor.profile.stats.threePoint + (this.onFireTeam === actor.team ? 2 : 0));
     let timing: ShotTiming;
     if (plan.manual && this.shotMeter?.actorId === actor.id) {
       timing = getShotTiming(this.shotMeter.distance, getShotMeterPosition(plan.elapsed, this.shotMeter.releaseAt, this.shotMeter.center), this.shotMeter.skill, this.shotMeter.threePoint, this.shotMeter.center);
@@ -961,7 +962,6 @@ export class GameEngine {
       if (plan.value === 3) {
         // Great shooters keep a higher perfect-release floor; weaker shooters
         // still benefit from perfect timing without sharing the same fixed floor.
-        const threePointSkill = Math.min(10, actor.profile.stats.threePoint + (this.onFireTeam === actor.team ? 2 : 0));
         chance = Math.max(chance, 0.58 + threePointSkill * 0.033);
       } else {
         chance = Math.max(chance, 0.86);
@@ -971,8 +971,12 @@ export class GameEngine {
     // meter cannot turn a half-court heave into a routine scoring option.
     const shotDistance = distance2D(plan.startX, plan.startY, hoop.x, hoop.y);
     chance *= getShotDistanceMultiplier(shotDistance);
-    // Three-pointers are intentionally harder than close and mid-range shots.
-    if (plan.value === 3) chance *= 0.65;
+    // Three-pointers are intentionally harder; the player's rating then sharply
+    // separates specialist shooters from players who rarely make shots at this range.
+    if (plan.value === 3) {
+      chance *= 0.65;
+      chance += getThreePointSkillBonus(threePointSkill);
+    }
     // A shot from the team's own half is an extremely low-percentage desperation attempt.
     const inBackcourt = isBackcourtShot(plan.startX, plan.hoopX);
     chance = applyBackcourtShotPenalty(chance, plan.startX, plan.hoopX);

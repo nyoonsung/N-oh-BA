@@ -7,7 +7,10 @@ on:
       - "src/constants.ts"
       - "src/ai.ts"
       - "src/game.ts"
+      - "src/shooting.ts"
+      - "src/shot-meter.ts"
       - "scripts/backcourt-shot-smoke.cjs"
+      - "scripts/shooting-smoke.cjs"
       - ".github/workflows/validate-backcourt-shots.yml"
   pull_request:
     branches: [main]
@@ -30,3 +33,5 @@ jobs:
         run: npx tsc src/constants.ts --module commonjs --target ES2022 --outDir /tmp/n-oh-ba-backcourt-smoke --strict --skipLibCheck
       - name: Verify both attacking directions and backcourt penalty
         run: node scripts/backcourt-shot-smoke.cjs /tmp/n-oh-ba-backcourt-smoke/constants.js
+      - name: Verify three-point rating gaps and shooting mechanics
+        run: npm run test:shooting

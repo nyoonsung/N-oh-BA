@@ -30,6 +30,7 @@ function loadTypeScript(relativePath) {
 const playersModule = loadTypeScript('src/players.ts');
 const shooting = loadTypeScript('src/shooting.ts');
 const sprites = loadTypeScript('src/pixel-sprite.ts');
+const shotMeter = loadTypeScript('src/shot-meter.ts');
 const roster = [...playersModule.STARTER_PLAYERS, ...playersModule.PLAYERS];
 
 assert.equal(roster.length, 505, 'Expected all 500 roster players and five starters');
@@ -82,6 +83,18 @@ for (const player of roster) {
 }
 
 assert.equal(styles.size, 7, 'Expected all seven signature shot families to be used');
+const threePointBonuses = Array.from({ length: 10 }, (_, index) => shooting.getThreePointSkillBonus(index + 1));
+for (let index = 1; index < threePointBonuses.length; index += 1) {
+  assert.ok(threePointBonuses[index] > threePointBonuses[index - 1], 'Three-point probability bonus must rise at every rating');
+}
+assert.ok(threePointBonuses[9] - threePointBonuses[0] >= 0.35,
+  'A rating 10 shooter must receive at least a 35-point advantage over rating 1');
+assert.equal(shooting.getThreePointSkillBonus(10), 0.18, 'Elite three-point rating must receive its full bonus');
+assert.equal(shooting.getThreePointSkillBonus(1), -0.18, 'Weak three-point rating must receive its full penalty');
+const lowSkillZones = shotMeter.getShotMeterZones(300, 1, true);
+const eliteSkillZones = shotMeter.getShotMeterZones(300, 10, true);
+assert.ok(eliteSkillZones.greenHalf >= lowSkillZones.greenHalf * 4,
+  'Elite shooter green window must be at least four times wider than a rating 1 shooter');
 assert.equal(shooting.getShotSpriteFrame(-1), 0, 'Shot sprite frames must clamp below zero');
 assert.equal(shooting.getShotSpriteFrame(2), 7, 'Shot sprite frames must clamp above the final frame');
 const signatureExpectations = {
@@ -109,6 +122,9 @@ assert.match(shootingSource, /export const SHOT_SPRITE_FRAMES = 8/, 'Shot frame 
 assert.match(rendererSource, /getShotSpriteFrame\(progress\)/, 'Renderer must select the matching shot frame');
 assert.match(physicsSource, /getShotBallHandOffset\(owner\.profile, owner\.view, frame\)/, 'Physics must attach the ball to the rendered hand joint');
 const gameSource = fs.readFileSync(path.join(process.cwd(), 'src/game.ts'), 'utf8');
+const aiSource = fs.readFileSync(path.join(process.cwd(), 'src/ai.ts'), 'utf8');
+assert.match(gameSource, /chance \+= getThreePointSkillBonus\(threePointSkill\)/, 'Live 3PT results must apply the player's stat bonus');
+assert.match(aiSource, /getThreePointSkillBonus\(threePointSkill\)/, 'AI shot evaluation must use the same 3PT stat curve');
 assert.match(gameSource, /updateHeldBall\(ball, actor\);\s*actor\.shot = null;/, 'Ball must be snapped to the live hand pose immediately before release');
 
-console.log('Shooting mechanics checks passed: 505 players, seven shot families, release/meter alignment, all three views across eight frames, signature assignments, and exact ball/hand attachment.');
+console.log('Shooting checks passed: 505 players, seven shot families, shot animation alignment, all player views, steep 3PT rating curve, skill-scaled meter windows, AI/live probability consistency, and exact ball/hand attachment.');
