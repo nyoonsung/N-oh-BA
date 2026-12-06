@@ -25,14 +25,14 @@ assert.equal(physics.getShotStaminaCost('dunk'), 10);
 
 // Long-range attempts lose accuracy monotonically, and own-half heaves receive
 // a severe multiplicative penalty even after ideal release timing.
-assert.equal(constants.BACKCOURT_SHOT_CHANCE_MULTIPLIER, 0.06);
+assert.equal(constants.BACKCOURT_SHOT_CHANCE_MULTIPLIER, 0.0025);
 const nearMultiplier = constants.getShotDistanceMultiplier(70);
 const midMultiplier = constants.getShotDistanceMultiplier(300);
 const deepMultiplier = constants.getShotDistanceMultiplier(650);
 assert.ok(nearMultiplier > midMultiplier && midMultiplier > deepMultiplier,
   'Shot accuracy must decline as distance from the basket increases.');
-assert.ok(Math.abs(constants.applyBackcourtShotPenalty(0.8, 550, 1130) - 0.048) < 1e-9,
-  'Own-half shots must be reduced to six percent of their adjusted chance.');
+assert.ok(Math.abs(constants.applyBackcourtShotPenalty(0.8, 550, 1130) - 0.002) < 1e-12,
+  'Own-half shots must retain only 0.25 percent of their adjusted chance.');
 const nearShooter = physics.createActor(players.STARTER_PLAYERS[0], 0, 0, 1030, 300);
 const fartherShooter = physics.createActor(players.STARTER_PLAYERS[0], 0, 0, 850, 300);
 const nearShot = ai.estimateShotChance(nearShooter, [], 1130, false);
