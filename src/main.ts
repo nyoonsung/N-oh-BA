@@ -15,7 +15,7 @@ import { COURT_THEMES, drawCourtPreview, getCourtTheme, renderGame, setControlHi
 import { unlockAudio } from './audio';
 import { ApiError, apiRequest, getProfile, getSessionToken, hasStoredToken, isLoggedIn, login, logout, register, restoreSession, serverAvailable } from './account';
 import { beginMatch, getLeagueCareer, saveLeagueCareer, useAccountSave, type SaveData } from './progress';
-import { AI_LEVELS, NBA_TEAMS, getTeam, getTeamRoster, getTeamUniform, getCurrentLeagueRound, getLeagueOpponent, startLeagueSeason, startNextLeagueSeason, applyLeagueResult, type LeagueCareer, type Conference } from './league';
+import { AI_LEVELS, NBA_TEAMS, getTeam, getTeamRoster, getTeamUniform, getCurrentLeagueRound, getLeagueOpponent, startLeagueSeason, startNextLeagueSeason, applyLeagueResult, type LeagueCareer, type Conference, type LeagueAwardPlayer, type LeagueAwardTeam } from './league';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('앱을 표시할 #app 요소를 찾을 수 없습니다.');
@@ -1843,7 +1843,7 @@ function renderLeagueScreen(): void {
   if (awards) {
     const champion = getTeam(awards.championTeamId);
     leagueAwardsChampion.textContent = 'CHAMPION · ' + (champion?.id ?? awards.championTeamId);
-    const awardCard = (title: string, player: typeof awards.categories[number]['winner'], id: string) =>
+    const awardCard = (title: string, player: LeagueAwardPlayer | null, id: string) =>
       '<article class="league-award-card ' + id + '">' +
       '<span>' + title + '</span>' +
       (player
@@ -1855,7 +1855,7 @@ function renderLeagueScreen(): void {
       awardCard(category.title, category.winner, category.id)
     ).join('');
     const finalsMarkup = awardCard('파이널 MVP', awards.finalsMvp, 'finals-mvp');
-    const teamMarkup = (team: typeof awards.allNbaTeams[number], kind: string) =>
+    const teamMarkup = (team: LeagueAwardTeam, kind: string) =>
       '<article class="league-award-team"><div><b>' + team.title + '</b><small>' + kind + '</small></div>' +
       '<ol>' + team.players.map((player) =>
         '<li><span>' + player.position + '</span><strong>' + escapeText(player.name) + '</strong><small>' +

@@ -144,7 +144,9 @@ assert.match(mainSource, /type: 'quarter-ready'/);
 assert.match(mainSource, /message\.type === 'quarter-resume'/);
 assert.match(workerSource, /message\.type === 'quarter-ready'/);
 assert.match(workerSource, /type: 'quarter-resume', quarter, frame: this\.nextFrame/);
-assert.match(leagueSource, /simulateSeries\(winners\[0\],winners\[1\],3,aiLevel\)/);
+assert.match(leagueSource, /simulateSeries\(winners\[0\],winners\[1\],3,aiLevel,playoffStats\)/, 'AI playoffs must accumulate player box scores for awards.');
+assert.match(leagueSource, /finalizeSeasonAwards\(career, season, season\.teamId\)/, 'NBA Finals champions must trigger the season awards ceremony.');
+assert.match(leagueSource, /recordActualLeagueBox\(season, opponentId, playerLines, statStage, won\)/, 'User played games must be stored from actual box-score lines.');
 assert.match(leagueSource, /bestOf:3/);
 
 assert.match(gameSource, /Math\.max\(0\.08, Math\.min\(1/);
