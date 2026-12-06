@@ -6,7 +6,7 @@ import {
   getGold, getOwnedPlayers, getSavedLineup, ownedCount, poolSize, rarityOf, sortPlayersByRarity, saveLineup, sellOwnedPlayer, sellOwnedPlayers, totalPlayerCount, type DrawResult
 } from './progress';
 import { localizePlayerName } from './localization';
-import { applyTeamSynergy, getActiveTeamSynergy, getEligibleTeamSynergies, getTeamSynergyProgress } from './synergy';
+import { applyTeamSynergy, getActiveTeamSynergy, getEligibleTeamSynergies, getTeamSynergyProgress, TEAM_SYNERGIES } from './synergy';
 import { drawPlayerPortrait } from './player-sprite';
 import { prewarmPlayerSprites, trimPlayerSpriteCache } from './pixel-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
@@ -1255,6 +1255,13 @@ function renderLineup(): void {
     .filter((entry) => entry.matchedCount >= 2 && !entry.eligible)
     .sort((a, b) => b.matchedCount - a.matchedCount)
     .slice(0, 3);
+  const synergyCatalog = '<details class="lineup-synergy-catalog"><summary>전체 시너지 팀 선수 명단 보기 · ' + TEAM_SYNERGIES.length + '개</summary>' +
+    '<div class="lineup-synergy-catalog-grid">' + TEAM_SYNERGIES.map((synergy) => {
+      const members = synergy.playerIds.map((id) => findPlayer(id)).filter((player): player is PlayerProfile => !!player);
+      const names = members.map((player) => escapeText(localizePlayerName(player.name))).join(' · ');
+      return '<article class="lineup-synergy-catalog-item"><strong>' + synergy.name + '</strong>' +
+        '<span>' + synergy.bonusLabel + '</span><p>' + names + '</p></article>';
+    }).join('') + '</div></details>';
 
   if (eligibleSynergies.length > 0) {
     const prompt = eligibleSynergies.length > 1 && !activeSynergy
@@ -1272,7 +1279,7 @@ function renderLineup(): void {
           '<span class="lineup-synergy-choice-name">' + synergy.name + '</span>' +
           '<span class="lineup-synergy-choice-bonus">' + synergy.bonusLabel + '</span>' +
           '<span class="lineup-synergy-choice-action">' + (selected ? '적용 중' : '이 시너지 선택') + '</span></button>';
-      }).join('') + '</div>';
+      }).join('') + '</div>' + synergyCatalog;
   } else {
     lineupSynergyPanel.innerHTML =
       '<div class="lineup-synergy-heading"><strong>TEAM SYNERGY</strong><span>시즌별 선수 3명 조합</span></div>' +
@@ -1282,7 +1289,7 @@ function renderLineup(): void {
             '<div class="lineup-synergy-progress-item"><strong>' + entry.name + '</strong>' +
             '<span>' + entry.matchedCount + '/3명 · ' + entry.bonusLabel + '</span></div>'
           ).join('') + '</div>'
-        : '');
+        : '') + synergyCatalog;
   }
 
   releaseCanvases(lineupList);
