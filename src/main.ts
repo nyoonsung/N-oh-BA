@@ -694,7 +694,13 @@ let pvpAwayTeamId: string | null = null;
 let matchHomeTeamId: string | null = null;
 let matchAwayTeamId: string | null = null;
 type PvpRole = 'host' | 'guest';
-interface PvpFramePair { frame: number; home: GameInput; away: GameInput; }
+interface PvpFramePair {
+  frame: number;
+  home: GameInput;
+  away: GameInput;
+  homeSentAt?: number | null;
+  awaySentAt?: number | null;
+}
 interface PvpMatchReady {
   home: { nickname: string; players: PlayerProfile[]; favoriteTeamId: string; synergyId?: string | null };
   away: { nickname: string; players: PlayerProfile[]; favoriteTeamId: string; synergyId?: string | null };
@@ -718,29 +724,74 @@ let pvpNextOutgoingFrame = 0;
 let pvpNextIncomingFrame = 0;
 let pvpSendAccumulator = 0;
 let pvpSimulationAccumulator = 0;
-let pvpOutgoingBatch: Array<{ frame: number; input: GameInput }> = [];
+let pvpOutgoingBatch: Array<{ frame: number; input: GameInput; sentAt: number }> = [];
 let lastPvpRenderTimestamp = 0;
-const PVP_INPUT_BATCH_SIZE = 2;
+const PVP_INPUT_BATCH_SIZE = 1;
 const PVP_RENDER_INTERVAL = 1000 / 60;
 const GAME_RENDER_INTERVAL = 1000 / 60;
 let lastGameRenderTimestamp = 0;
-const PVP_SOCKET_BUFFER_LIMIT = 24 * 1024;
+const PVP_SOCKET_BUFFER_LIMIT = 8 * 1024;
+const PVP_MIN_BUFFERED_FRAMES = 2;
+const PVP_MAX_BUFFERED_FRAMES = 7;
+let pvpTargetBufferFrames = PVP_MIN_BUFFERED_FRAMES;
+let pvpRttEstimateMs = 0;
+let pvpJitterEstimateMs = 0;
 const PVP_MAX_PENDING_INPUT_FRAMES = 180;
 const PVP_MAX_SIMULATION_STEPS_PER_FRAME = 4;
 const PVP_FRAME_QUEUE_CAPACITY = 600;
 const pvpFrameQueue: Array<PvpFramePair | undefined> = new Array(PVP_FRAME_QUEUE_CAPACITY);
 
-function queuePvpFrame(frame: number, home: GameInput, away: GameInput): void {
+function queuePvpFrame(
+  frame: number,
+  home: GameInput,
+  away: GameInput,
+  homeSentAt?: number,
+  awaySentAt?: number
+): void {
   if (!Number.isSafeInteger(frame) || frame < pvpNextIncomingFrame ||
       frame >= pvpNextIncomingFrame + PVP_FRAME_QUEUE_CAPACITY) return;
   const index = frame % PVP_FRAME_QUEUE_CAPACITY;
   const queued = pvpFrameQueue[index];
   if (queued && queued.frame !== frame && queued.frame >= pvpNextIncomingFrame) return;
-  pvpFrameQueue[index] = { frame, home, away };
+  pvpFrameQueue[index] = { frame, home, away, homeSentAt, awaySentAt };
+  observePvpRoundTrip(pvpRole === 'guest' ? awaySentAt : homeSentAt);
 }
 
 function clearPvpFrameQueue(): void {
   pvpFrameQueue.fill(undefined);
+}
+
+/** Check only the small contiguous prefix needed by the lockstep playout buffer. */
+function hasPvpBufferedFrames(required: number): boolean {
+  for (let offset = 0; offset < required; offset += 1) {
+    const frame = pvpNextIncomingFrame + offset;
+    const queued = pvpFrameQueue[frame % PVP_FRAME_QUEUE_CAPACITY];
+    if (!queued || queued.frame !== frame) return false;
+  }
+  return true;
+}
+
+/** Estimate peer round-trip delay and adapt the extra jitter cushion gradually. */
+function observePvpRoundTrip(sentAt: number | null | undefined): void {
+  if (typeof sentAt !== 'number' || !Number.isFinite(sentAt) || sentAt < 0) return;
+  const sample = Math.max(0, Math.min(2000, performance.now() - sentAt));
+  if (pvpRttEstimateMs === 0) {
+    pvpRttEstimateMs = sample;
+    pvpJitterEstimateMs = 0;
+  } else {
+    const variation = Math.abs(sample - pvpRttEstimateMs);
+    pvpJitterEstimateMs += (variation - pvpJitterEstimateMs) * 0.15;
+    pvpRttEstimateMs += (sample - pvpRttEstimateMs) * 0.12;
+  }
+  const desired = Math.max(
+    PVP_MIN_BUFFERED_FRAMES,
+    Math.min(PVP_MAX_BUFFERED_FRAMES, Math.ceil((pvpJitterEstimateMs * 2 + 8) / (FIXED_DT * 1000)))
+  );
+  if (desired > pvpTargetBufferFrames) {
+    pvpTargetBufferFrames = Math.min(desired, pvpTargetBufferFrames + 1);
+  } else if (desired < pvpTargetBufferFrames && hasPvpBufferedFrames(pvpTargetBufferFrames + 2)) {
+    pvpTargetBufferFrames = Math.max(desired, pvpTargetBufferFrames - 1);
+  }
 }
 const gameScreen = document.querySelector<HTMLElement>('#game-screen')!;
 const rosterGrid = document.querySelector<HTMLDivElement>('#roster-grid')!;
@@ -1607,6 +1658,9 @@ function launchMatch(
     pvpSendAccumulator = 0;
     pvpSimulationAccumulator = 0;
     pvpOutgoingBatch = [];
+    pvpTargetBufferFrames = PVP_MIN_BUFFERED_FRAMES;
+    pvpRttEstimateMs = 0;
+    pvpJitterEstimateMs = 0;
     lastPvpRenderTimestamp = 0;
     clearPvpFrameQueue();
   } else {
@@ -2847,6 +2901,9 @@ function disconnectPvp(): void {
   pvpSendAccumulator = 0;
   pvpSimulationAccumulator = 0;
   pvpOutgoingBatch = [];
+  pvpTargetBufferFrames = PVP_MIN_BUFFERED_FRAMES;
+  pvpRttEstimateMs = 0;
+  pvpJitterEstimateMs = 0;
   lastPvpRenderTimestamp = 0;
   renderLobby();
 }
@@ -2929,12 +2986,18 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
       const frame = Number(message.frame);
       const home = message.home as GameInput;
       const away = message.away as GameInput;
-      if (home && away) queuePvpFrame(frame, home, away);
+      if (home && away) queuePvpFrame(frame, home, away,
+        typeof message.homeSentAt === 'number' ? message.homeSentAt : undefined,
+        typeof message.awaySentAt === 'number' ? message.awaySentAt : undefined);
     } else if (message.type === 'frames' && Array.isArray(message.frames)) {
       for (const item of message.frames) {
         if (!item || typeof item !== 'object') continue;
-        const pair = item as { frame?: unknown; home?: GameInput; away?: GameInput };
-        if (pair.home && pair.away) queuePvpFrame(Number(pair.frame), pair.home, pair.away);
+        const pair = item as { frame?: unknown; home?: GameInput; away?: GameInput; homeSentAt?: unknown; awaySentAt?: unknown };
+        if (pair.home && pair.away) queuePvpFrame(
+          Number(pair.frame), pair.home, pair.away,
+          typeof pair.homeSentAt === 'number' ? pair.homeSentAt : undefined,
+          typeof pair.awaySentAt === 'number' ? pair.awaySentAt : undefined
+        );
       }
     } else if (message.type === 'verified-result') {
       const verifiedId = String(message.matchId ?? '').toLowerCase();
@@ -3154,7 +3217,7 @@ function frame(timestamp: number): void {
         const input = sent === 0 ? rawInput : {
           ...rawInput, passPressed: false, shootPressed: false, shootReleased: false, switchPressed: false
         };
-        pvpOutgoingBatch.push({ frame: pvpNextOutgoingFrame, input });
+        pvpOutgoingBatch.push({ frame: pvpNextOutgoingFrame, input, sentAt: performance.now() });
         pvpNextOutgoingFrame += 1;
         pvpSendAccumulator -= FIXED_DT;
         sent += 1;
@@ -3176,7 +3239,7 @@ function frame(timestamp: number): void {
         }
         const queueIndex = pvpNextIncomingFrame % PVP_FRAME_QUEUE_CAPACITY;
         const pair = pvpFrameQueue[queueIndex];
-        if (!pair || pair.frame !== pvpNextIncomingFrame) break;
+        if (!hasPvpBufferedFrames(pvpTargetBufferFrames + 1) || !pair || pair.frame !== pvpNextIncomingFrame) break;
         if (pvpRandomState) {
           const previousRandomState = swapGameRandomState(pvpRandomState);
           try {
