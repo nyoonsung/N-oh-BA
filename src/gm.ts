@@ -244,7 +244,7 @@ function renderSelected(): void {
   detail.hidden = !selected;
   emptyState.hidden = !!selected;
   accountDetail.hidden = !selected;
-  if (!selected) return;
+  if (!selected) { renderAccounts(); return; }
   element<HTMLElement>('#gm-selected-name').textContent = selected.nickname + ' (@' + selected.username + ')';
   const lastSeenText = selected.last_seen > 0
     ? new Date(selected.last_seen).toLocaleString('ko-KR')
