@@ -1,15 +1,38 @@
 import { clamp } from './constants';
 
 export function stealAttemptReach(userControlled: boolean): number {
-  return userControlled ? 64 : 46;
+  return userControlled ? 64 : 52;
 }
 
 export function stealAttemptCooldown(userControlled: boolean): number {
-  return userControlled ? 0.42 : 0.6;
+  return userControlled ? 0.42 : 0.48;
 }
 
 export function stealFailureStun(userControlled: boolean): number {
-  return userControlled ? 0.1 : 0.28;
+  return userControlled ? 0.1 : 0.23;
+}
+
+/** AI defenders close the gap enough to pressure the handle without reaching from across the court. */
+export function aiStealTriggerReach(skill: number): number {
+  return Math.min(stealAttemptReach(false), 13 * (2.7 + clamp(skill, 0, 1) * 1.4));
+}
+
+/** Per-update trigger chance; the separate stealAttemptChance still decides whether the reach-in succeeds. */
+export function aiStealTriggerChance(skill: number, defense: number): number {
+  return clamp((0.0025 + clamp(skill, 0, 1) * 0.0055) * (Math.max(0, defense) / 7), 0, 0.012);
+}
+
+/** AI reacts sooner and from farther away as difficulty increases. */
+export function aiBlockTriggerReach(skill: number): number {
+  return 52 + clamp(skill, 0, 1) * 20;
+}
+
+export function aiBlockReactionDelay(skill: number): number {
+  return 0.08 + (1 - clamp(skill, 0, 1)) * 0.12;
+}
+
+export function aiBlockTriggerChance(skill: number): number {
+  return 0.28 + clamp(skill, 0, 1) * 0.48;
 }
 
 export function stealAttemptChance(
@@ -33,15 +56,15 @@ export function stealAttemptChance(
 }
 
 export function blockGatherReach(userControlled: boolean): number {
-  return userControlled ? 48 : 30;
+  return userControlled ? 48 : 38;
 }
 
 export function blockFlightReach(userControlled: boolean): number {
-  return userControlled ? 44 : 28;
+  return userControlled ? 44 : 36;
 }
 
 export function blockReachHeightBonus(userControlled: boolean): number {
-  return userControlled ? 18 : 0;
+  return userControlled ? 18 : 10;
 }
 
 export function blockGatherChance(
@@ -51,13 +74,13 @@ export function blockGatherChance(
   userControlled: boolean
 ): number {
   if (!userControlled) {
-    return 0.08 + defense * 0.026 + heightDifference * 0.7 - (isDunk ? 0.1 : 0);
+    return clamp(0.15 + defense * 0.03 + heightDifference * 0.7 - (isDunk ? 0.08 : 0), 0.12, 0.62);
   }
   return clamp(0.28 + defense * 0.034 + heightDifference * 0.55
     - (isDunk ? 0.12 : 0), 0.22, 0.76);
 }
 
 export function blockFlightChance(defense: number, userControlled: boolean): number {
-  if (!userControlled) return 0.2 + defense * 0.025;
+  if (!userControlled) return clamp(0.28 + defense * 0.028, 0.30, 0.72);
   return clamp(0.34 + defense * 0.028, 0.30, 0.72);
 }
