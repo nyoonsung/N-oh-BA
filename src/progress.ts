@@ -1,13 +1,13 @@
 import { PLAYERS, STARTER_PLAYERS, findPlayer, type PlayerProfile } from './players';
 import {
-  DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, calculatePlayerSale, calculatePlayerSales, rollDraw, sortPlayersByRarity,
+  DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, SEASON_AWARD_REWARD_GOLD, STARTER_IDS, calculatePlayerSale, calculatePlayerSales, rollDraw, sortPlayersByRarity,
   type DrawRarity, type MatchOutcome
 } from './economy';
 import { apiRequest, isLoggedIn } from './account';
-import { createLeagueCareer, normalizeLeagueCareer, type LeagueCareer } from './league';
+import { createLeagueCareer, normalizeLeagueCareer, settleSeasonAwardRewards, type LeagueCareer } from './league';
 
 export {
-  DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, SELL_PRICE, RARITY_LABEL, RARITY_ODDS, poolSize, rarityOf, sortPlayersByRarity, type Rarity
+  DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, SEASON_AWARD_REWARD_GOLD, SELL_PRICE, RARITY_LABEL, RARITY_ODDS, poolSize, rarityOf, sortPlayersByRarity, type Rarity
 } from './economy';
 
 /**
@@ -77,15 +77,21 @@ export function getLeagueCareer(): LeagueCareer {
   return normalizeLeagueCareer(save.league);
 }
 
-/** Persists the league career to the account database or this browser's guest save. */
-export async function saveLeagueCareer(career: LeagueCareer, won = false): Promise<void> {
-  save.league = normalizeLeagueCareer(career);
+/** Persists the league career and returns season-award gold newly paid by the account/save. */
+export async function saveLeagueCareer(career: LeagueCareer, won = false): Promise<number> {
+  const nextLeague = normalizeLeagueCareer(career);
   if (isLoggedIn()) {
-    const data = await apiRequest<{ save: SaveData }>('/api/league', { league: save.league, won });
+    const data = await apiRequest<{ save: SaveData; seasonAwardReward?: number }>('/api/league', { league: nextLeague, won });
     save = normalizeSave(data.save);
-  } else {
-    writeSave();
+    return Number.isSafeInteger(data.seasonAwardReward) ? Math.max(0, Number(data.seasonAwardReward)) : 0;
   }
+  const settlement = settleSeasonAwardRewards(save.league, nextLeague);
+  const nextGold = save.gold + settlement.rewardGold;
+  if (!Number.isSafeInteger(nextGold)) throw new Error('보유 골드가 안전한 숫자 범위를 넘었습니다.');
+  save.gold = nextGold;
+  save.league = settlement.career;
+  writeSave();
+  return settlement.rewardGold;
 }
 
 export function getGold(): number {
