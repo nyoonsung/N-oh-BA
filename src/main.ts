@@ -6,7 +6,7 @@ import {
   getGold, getOwnedPlayers, getSavedLineup, ownedCount, poolSize, rarityOf, sortPlayersByRarity, saveLineup, sellOwnedPlayer, sellOwnedPlayers, totalPlayerCount, type DrawResult
 } from './progress';
 import { localizePlayerName } from './localization';
-import { applyTeamSynergy, getActiveTeamSynergy, getEligibleTeamSynergies, getTeamSynergyProgress, getTeamSynergiesForPlayer, TEAM_SYNERGIES } from './synergy';
+import { applyTeamSynergy, getActiveTeamSynergy, getEligibleTeamSynergies, getTeamSynergyProgress, getTeamSynergiesForPlayer, ALL_SYNERGIES } from './synergy';
 import { drawPlayerPortrait } from './player-sprite';
 import { prewarmPlayerSprites, trimPlayerSpriteCache } from './pixel-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
@@ -982,7 +982,7 @@ function renderRoster(): void {
       ? '판매 가능 ' + sellableCount + '명 · 일반 40G / 레어 75G / 에픽 140G / 전설 260G · 기본 지급 선수는 판매 보호됩니다.'
       : '현재 필터에 판매 가능한 선수가 없습니다. 기본 지급 선수는 판매 보호됩니다.';
   } else if (activeRosterView === 'collection') {
-    rosterTip.textContent = '전체 ' + totalPlayerCount() + '명 · 해금 ' + ownedCount() + '명 · 카드의 팀 시너지 표시는 해당 선수가 속한 역대 팀/시즌입니다. 같은 시너지 선수 3명을 선발하면 효과가 발동합니다.';
+    rosterTip.textContent = '전체 ' + totalPlayerCount() + '명 · 해금 ' + ownedCount() + '명 · 카드의 시너지 표시는 역대 팀·시즌 및 가족 조합 소속입니다. 팀 시너지는 같은 팀 선수 3명, 가족 시너지는 표시된 가족 구성원 전원을 선발하면 발동합니다.';
   } else {
     rosterTip.textContent = visible.length === 0
       ? '이 포지션 선수가 아직 없어요. 경기에서 골드를 모아 선수를 뽑아 보세요.'
@@ -1003,11 +1003,11 @@ function renderRoster(): void {
         const rarityLabel = RARITY_LABEL[rarity];
         const playerSynergies = getTeamSynergiesForPlayer(player.id);
         const synergyMarkup = playerSynergies.length
-          ? '<span class="collection-player-synergies" aria-label="팀 시너지 소속">' + playerSynergies.map((synergy) =>
+          ? '<span class="collection-player-synergies" aria-label="시너지 소속">' + playerSynergies.map((synergy) =>
             '<i class="collection-synergy-chip" title="' + escapeText(synergy.name + ' · ' + synergy.bonusLabel) + '">' +
-            escapeText(synergy.name) + '</i>'
+            escapeText((synergy.kind === 'family' ? '가족 · ' : '') + synergy.name) + '</i>'
           ).join('') + '</span>'
-          : '<span class="collection-no-synergy">팀 시너지 미포함</span>';
+          : '<span class="collection-no-synergy">시너지 미포함</span>';
         const portrait = unlocked
           ? '<canvas width="48" height="60" data-card-player="' + player.id + '"></canvas>'
           : '<span class="collection-unknown-avatar" aria-hidden="true">?</span>';
@@ -1283,14 +1283,14 @@ function renderLineup(): void {
   if (eligibleSynergies.length === 1) selectedTeamSynergyId = eligibleSynergies[0].id;
   const activeSynergy = getActiveTeamSynergy(selectedPlayers, selectedTeamSynergyId);
   const progress = getTeamSynergyProgress(selectedPlayers)
-    .filter((entry) => entry.matchedCount >= 2 && !entry.eligible)
+    .filter((entry) => entry.matchedCount >= (entry.kind === 'family' ? 1 : 2) && !entry.eligible)
     .sort((a, b) => b.matchedCount - a.matchedCount)
     .slice(0, 3);
-  const synergyCatalog = '<details class="lineup-synergy-catalog"><summary>전체 시너지 팀 선수 명단 보기 · ' + TEAM_SYNERGIES.length + '개</summary>' +
-    '<div class="lineup-synergy-catalog-grid">' + TEAM_SYNERGIES.map((synergy) => {
+  const synergyCatalog = '<details class="lineup-synergy-catalog"><summary>전체 팀·가족 시너지 보기 · ' + ALL_SYNERGIES.length + '개</summary>' +
+    '<div class="lineup-synergy-catalog-grid">' + ALL_SYNERGIES.map((synergy) => {
       const members = synergy.playerIds.map((id) => findPlayer(id)).filter((player): player is PlayerProfile => !!player);
       const names = members.map((player) => escapeText(localizePlayerName(player.name))).join(' · ');
-      return '<article class="lineup-synergy-catalog-item"><strong>' + synergy.name + '</strong>' +
+      return '<article class="lineup-synergy-catalog-item"><strong>' + (synergy.kind === 'family' ? 'FAMILY · ' : 'TEAM · ') + synergy.name + '</strong>' +
         '<span>' + synergy.bonusLabel + '</span><p>' + names + '</p></article>';
     }).join('') + '</div></details>';
 
@@ -1299,9 +1299,11 @@ function renderLineup(): void {
       ? '<p class="lineup-synergy-note">여러 시즌 조건이 겹쳤어. 적용할 팀 시너지를 골라 줘.</p>'
       : eligibleSynergies.length > 1
         ? '<p class="lineup-synergy-note">선택한 시즌 시너지만 경기 중 적용돼.</p>'
-        : '<p class="lineup-synergy-note">3인 조합 완성! 팀 시너지가 자동으로 적용돼.</p>';
+        : eligibleSynergies[0].kind === 'family'
+        ? '<p class="lineup-synergy-note">가족 구성원 조합 완성! 가족 시너지가 경기 중 적용돼.</p>'
+        : '<p class="lineup-synergy-note">역대 팀 선수 3명 조합 완성! 팀 시너지가 경기 중 적용돼.</p>';
     lineupSynergyPanel.innerHTML =
-      '<div class="lineup-synergy-heading"><strong>TEAM SYNERGY</strong><span>조합 완성 · ' + eligibleSynergies.length + '개 가능</span></div>' +
+      '<div class="lineup-synergy-heading"><strong>LINEUP SYNERGY</strong><span>조합 완성 · ' + eligibleSynergies.length + '개 가능</span></div>' +
       prompt +
       '<div class="lineup-synergy-options">' + eligibleSynergies.map((synergy) => {
         const selected = activeSynergy?.id === synergy.id;
@@ -1313,12 +1315,12 @@ function renderLineup(): void {
       }).join('') + '</div>' + synergyCatalog;
   } else {
     lineupSynergyPanel.innerHTML =
-      '<div class="lineup-synergy-heading"><strong>TEAM SYNERGY</strong><span>시즌별 선수 3명 조합</span></div>' +
-      '<p class="lineup-synergy-note">같은 시즌 팀 선수 3명을 선발하면 시너지가 발동해. 선수 3명 모두 해당 시즌 명단에 포함되어야 해.</p>' +
+      '<div class="lineup-synergy-heading"><strong>LINEUP SYNERGY</strong><span>역대 팀·가족 조합</span></div>' +
+      '<p class="lineup-synergy-note">역대 팀 선수 3명 또는 가족 시너지에 표시된 구성원을 모두 선발하면 효과가 발동해.</p>' +
       (progress.length
         ? '<div class="lineup-synergy-progress-list">' + progress.map((entry) =>
             '<div class="lineup-synergy-progress-item"><strong>' + entry.name + '</strong>' +
-            '<span>' + entry.matchedCount + '/3명 · ' + entry.bonusLabel + '</span></div>'
+            '<span>' + entry.matchedCount + '/' + entry.requiredCount + '명 · ' + entry.bonusLabel + '</span></div>'
           ).join('') + '</div>'
         : '') + synergyCatalog;
   }

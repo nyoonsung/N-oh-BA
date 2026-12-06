@@ -1,6 +1,8 @@
 import { PLAYERS, STARTER_PLAYERS, type PlayerProfile } from './players';
 
 export interface TeamSynergy {
+  /** Team = any three from a historical roster; family = every listed relative must be selected. */
+  kind?: 'team' | 'family';
   id: string;
   name: string;
   bonusLabel: string;
@@ -15,6 +17,8 @@ export interface TeamSynergyProgress {
   name: string;
   bonusLabel: string;
   matchedCount: number;
+  requiredCount: number;
+  kind?: 'team' | 'family';
   eligible: boolean;
 }
 
@@ -59,12 +63,85 @@ export const TEAM_SYNERGIES: readonly TeamSynergy[] = [
   { id:'suns-06-07', name:'06–07 피닉스 선즈', bonusLabel:'민첩 +0.2 · 3점슛 +0.4',
     playerIds:['PG-15','SF-22','PF-22','SG-78'], speedBonus:0.2, threePointBonus:0.4, dunkBonus:0, defenseBonus:0 },
   { id:'rockets-94-95', name:'94–95 휴스턴 로키츠', bonusLabel:'민첩 +0.2 · 덩크 +0.3',
-    playerIds:['C-15','SG-19','SF-25','PG-68'], speedBonus:0.2, threePointBonus:0, dunkBonus:0.3, defenseBonus:0 }
+    playerIds:['C-15','SG-19','SF-25','PG-68'], speedBonus:0.2, threePointBonus:0, dunkBonus:0.3, defenseBonus:0 },
+  { id:'warriors-14-15', name:'14–15 골든스테이트 워리어스', bonusLabel:'3점슛 +0.4 · 수비 +0.1',
+    playerIds:['PG-01','SG-08','PF-37','SF-46','SF-24','C-39'], speedBonus:0, threePointBonus:0.4, dunkBonus:0, defenseBonus:0.1 },
+  { id:'warriors-17-18', name:'17–18 골든스테이트 워리어스', bonusLabel:'민첩 +0.2 · 3점슛 +0.3',
+    playerIds:['PG-01','SG-08','SF-02','PF-37','SF-24','C-54'], speedBonus:0.2, threePointBonus:0.3, dunkBonus:0, defenseBonus:0 },
+  { id:'warriors-21-22', name:'21–22 골든스테이트 워리어스', bonusLabel:'민첩 +0.2 · 수비 +0.2',
+    playerIds:['PG-01','SG-08','PF-37','SF-07','SG-33','C-51'], speedBonus:0.2, threePointBonus:0, dunkBonus:0, defenseBonus:0.2 },
+  { id:'cavaliers-16-17', name:'16–17 클리블랜드 캐벌리어스', bonusLabel:'덩크 +0.2 · 3점슛 +0.2',
+    playerIds:['SF-01','PG-07','PF-28','SG-98','C-98'], speedBonus:0, threePointBonus:0.2, dunkBonus:0.2, defenseBonus:0 },
+  { id:'lakers-19-20', name:'19–20 LA 레이커스', bonusLabel:'덩크 +0.3 · 수비 +0.2',
+    playerIds:['SF-01','PF-02','PG-19','C-24'], speedBonus:0, threePointBonus:0, dunkBonus:0.3, defenseBonus:0.2 },
+  { id:'raptors-18-19', name:'18–19 토론토 랩터스', bonusLabel:'수비 +0.3 · 3점슛 +0.2',
+    playerIds:['SF-04','PG-25','PF-04','SG-96','C-22','PG-35'], speedBonus:0, threePointBonus:0.2, dunkBonus:0, defenseBonus:0.3 },
+  { id:'bucks-20-21', name:'20–21 밀워키 벅스', bonusLabel:'덩크 +0.2 · 수비 +0.2',
+    playerIds:['PF-01','PG-10','SF-32','C-29'], speedBonus:0, threePointBonus:0, dunkBonus:0.2, defenseBonus:0.2 },
+  { id:'nuggets-22-23', name:'22–23 덴버 너기츠', bonusLabel:'민첩 +0.2 · 3점슛 +0.2',
+    playerIds:['C-01','PG-34','PF-10','SF-50','SG-46'], speedBonus:0.2, threePointBonus:0.2, dunkBonus:0, defenseBonus:0 },
+  { id:'celtics-22-23', name:'22–23 보스턴 셀틱스', bonusLabel:'수비 +0.3 · 3점슛 +0.2',
+    playerIds:['SF-03','SG-06','PG-50','PF-27','C-53','PG-51'], speedBonus:0, threePointBonus:0.2, dunkBonus:0, defenseBonus:0.3 },
+  { id:'celtics-23-24', name:'23–24 보스턴 셀틱스 우승 시즌', bonusLabel:'민첩 +0.2 · 3점슛 +0.2 · 수비 +0.2',
+    playerIds:['SF-03','SG-06','PG-10','PF-08','PG-51'], speedBonus:0.2, threePointBonus:0.2, dunkBonus:0, defenseBonus:0.2 },
+  { id:'rockets-17-18', name:'17–18 휴스턴 로키츠', bonusLabel:'3점슛 +0.3 · 민첩 +0.2',
+    playerIds:['PG-12','PG-03','SG-47','SF-96','C-32'], speedBonus:0.2, threePointBonus:0.3, dunkBonus:0, defenseBonus:0 },
+  { id:'kings-01-02', name:'01–02 새크라멘토 킹스', bonusLabel:'3점슛 +0.2 · 민첩 +0.2',
+    playerIds:['PG-64','SG-59','SF-31','PF-23','C-61'], speedBonus:0.2, threePointBonus:0.2, dunkBonus:0, defenseBonus:0 },
+  { id:'jazz-97-98', name:'97–98 유타 재즈', bonusLabel:'3점슛 +0.2 · 수비 +0.2',
+    playerIds:['PG-16','PF-12','SG-67'], speedBonus:0, threePointBonus:0.2, dunkBonus:0, defenseBonus:0.2 },
+  { id:'pistons-88-89', name:'88–89 디트로이트 피스톤스 배드 보이즈', bonusLabel:'수비 +0.3 · 민첩 +0.2',
+    playerIds:['PG-14','SG-37','PF-16','C-69'], speedBonus:0.2, threePointBonus:0, dunkBonus:0, defenseBonus:0.3 },
+  { id:'sonics-94-95', name:'94–95 시애틀 슈퍼소닉스', bonusLabel:'민첩 +0.3 · 덩크 +0.2',
+    playerIds:['PG-20','PF-20','SF-76'], speedBonus:0.3, threePointBonus:0, dunkBonus:0.2, defenseBonus:0 },
+  { id:'lakers-08-09', name:'08–09 LA 레이커스', bonusLabel:'덩크 +0.2 · 수비 +0.2',
+    playerIds:['SG-12','PF-19','PG-97','PF-43','C-64'], speedBonus:0, threePointBonus:0, dunkBonus:0.2, defenseBonus:0.2 },
+  { id:'spurs-04-05', name:'04–05 샌안토니오 스퍼스', bonusLabel:'민첩 +0.2 · 수비 +0.2',
+    playerIds:['PF-11','PG-22','SG-16','SG-60','SF-25'], speedBonus:0.2, threePointBonus:0, dunkBonus:0, defenseBonus:0.2 },
+  { id:'clippers-12-13', name:'12–13 LA 클리퍼스', bonusLabel:'민첩 +0.2 · 덩크 +0.2',
+    playerIds:['PG-03','PF-21','C-82','SG-28'], speedBonus:0.2, threePointBonus:0, dunkBonus:0.2, defenseBonus:0 },
+  { id:'magic-08-09', name:'08–09 올랜도 매직', bonusLabel:'3점슛 +0.2 · 수비 +0.2',
+    playerIds:['C-24','PG-89','SF-73','SF-30'], speedBonus:0, threePointBonus:0.2, dunkBonus:0, defenseBonus:0.2 },
+  { id:'nuggets-07-08', name:'07–08 덴버 너기츠', bonusLabel:'민첩 +0.2 · 덩크 +0.2',
+    playerIds:['PG-17','SF-16','SG-98','C-65'], speedBonus:0.2, threePointBonus:0, dunkBonus:0.2, defenseBonus:0 },
+  { id:'knicks-12-13', name:'12–13 뉴욕 닉스', bonusLabel:'3점슛 +0.2 · 민첩 +0.2',
+    playerIds:['SF-16','SG-98','C-23','PG-21'], speedBonus:0.2, threePointBonus:0.2, dunkBonus:0, defenseBonus:0 },
+  { id:'heat-10-11', name:'10–11 마이애미 히트 빅 3', bonusLabel:'민첩 +0.2 · 덩크 +0.2',
+    playerIds:['SF-01','SG-13','PF-26','PF-78'], speedBonus:0.2, threePointBonus:0, dunkBonus:0.2, defenseBonus:0 },
+  { id:'nets-02-03', name:'02–03 뉴저지 네츠', bonusLabel:'민첩 +0.2 · 수비 +0.2',
+    playerIds:['PG-21','PF-88','SF-59','C-25'], speedBonus:0.2, threePointBonus:0, dunkBonus:0, defenseBonus:0.2 },
+  { id:'blazers-08-09', name:'08–09 포틀랜드 트레일블레이저스', bonusLabel:'민첩 +0.2 · 수비 +0.2',
+    playerIds:['SG-24','PF-25','C-79','SF-74'], speedBonus:0.2, threePointBonus:0, dunkBonus:0, defenseBonus:0.2 }
 ];
 
+export const FAMILY_SYNERGIES: readonly TeamSynergy[] = [
+  { id:'family-james', kind:'family', name:'르브론 부자', bonusLabel:'덩크 +0.2 · 수비 +0.2',
+    playerIds:['SF-01','SG-61'], speedBonus:0, threePointBonus:0, dunkBonus:0.2, defenseBonus:0.2 },
+  { id:'family-curry', kind:'family', name:'커리 가족', bonusLabel:'3점슛 +0.4 · 민첩 +0.1',
+    playerIds:['PG-01','SG-62','SG-63'], speedBonus:0.1, threePointBonus:0.4, dunkBonus:0, defenseBonus:0 },
+  { id:'family-hardaway', kind:'family', name:'하더웨이 부자', bonusLabel:'민첩 +0.2 · 3점슛 +0.2',
+    playerIds:['PG-66','SG-57'], speedBonus:0.2, threePointBonus:0.2, dunkBonus:0, defenseBonus:0 },
+  { id:'family-sabonis', kind:'family', name:'사보니스 부자', bonusLabel:'덩크 +0.2 · 수비 +0.2',
+    playerIds:['C-20','PF-06'], speedBonus:0, threePointBonus:0, dunkBonus:0.2, defenseBonus:0.2 },
+  { id:'family-nance', kind:'family', name:'낸스 부자', bonusLabel:'덩크 +0.2 · 수비 +0.2',
+    playerIds:['PF-91','PF-92'], speedBonus:0, threePointBonus:0, dunkBonus:0.2, defenseBonus:0.2 },
+  { id:'family-barry', kind:'family', name:'배리 가족', bonusLabel:'3점슛 +0.3 · 민첩 +0.1',
+    playerIds:['SF-90','SG-60','SG-92'], speedBonus:0.1, threePointBonus:0.3, dunkBonus:0, defenseBonus:0 },
+  { id:'family-gasol', kind:'family', name:'가솔 형제', bonusLabel:'수비 +0.3',
+    playerIds:['PF-19','C-22'], speedBonus:0, threePointBonus:0, dunkBonus:0, defenseBonus:0.3 },
+  { id:'family-lopez', kind:'family', name:'로페즈 쌍둥이', bonusLabel:'수비 +0.2 · 덩크 +0.1',
+    playerIds:['C-29','C-92'], speedBonus:0, threePointBonus:0, dunkBonus:0.1, defenseBonus:0.2 },
+  { id:'family-morris', kind:'family', name:'모리스 쌍둥이', bonusLabel:'덩크 +0.2 · 수비 +0.2',
+    playerIds:['SF-56','PF-89'], speedBonus:0, threePointBonus:0, dunkBonus:0.2, defenseBonus:0.2 }
+];
+
+export const ALL_SYNERGIES: readonly TeamSynergy[] = [...TEAM_SYNERGIES, ...FAMILY_SYNERGIES];
+
+
 const validIds = new Set([...PLAYERS, ...STARTER_PLAYERS].map((player) => player.id));
-for (const synergy of TEAM_SYNERGIES) {
-  if (synergy.playerIds.length < 3 || new Set(synergy.playerIds).size !== synergy.playerIds.length) {
+for (const synergy of ALL_SYNERGIES) {
+  const minCount = synergy.kind === 'family' ? 2 : 3;
+  if (synergy.playerIds.length < minCount || (synergy.kind === 'family' && synergy.playerIds.length > 3) || new Set(synergy.playerIds).size !== synergy.playerIds.length) {
     throw new Error('팀 시너지 선수 명단이 올바르지 않습니다: ' + synergy.id);
   }
   for (const id of synergy.playerIds) {
@@ -74,26 +151,35 @@ for (const synergy of TEAM_SYNERGIES) {
 
 export function getTeamSynergiesForPlayer(playerId: string): TeamSynergy[] {
   if (!validIds.has(playerId)) return [];
-  return TEAM_SYNERGIES.filter((synergy) => synergy.playerIds.includes(playerId));
+  return ALL_SYNERGIES.filter((synergy) => synergy.playerIds.includes(playerId));
 }
 
 export function getEligibleTeamSynergies(players: readonly PlayerProfile[]): TeamSynergy[] {
   if (players.length !== 3 || new Set(players.map((player) => player.id)).size !== 3) return [];
-  return TEAM_SYNERGIES.filter((synergy) =>
-    players.every((player) => synergy.playerIds.includes(player.id))
+  const selectedIds = new Set(players.map((player) => player.id));
+  return ALL_SYNERGIES.filter((synergy) => synergy.kind === 'family'
+    ? synergy.playerIds.every((id) => selectedIds.has(id))
+    : players.every((player) => synergy.playerIds.includes(player.id))
   );
 }
 
 export function getTeamSynergyProgress(players: readonly PlayerProfile[]): TeamSynergyProgress[] {
   const selectedIds = new Set(players.map((player) => player.id));
-  return TEAM_SYNERGIES.map((synergy) => {
+  return ALL_SYNERGIES.map((synergy) => {
     const matchedCount = synergy.playerIds.filter((id) => selectedIds.has(id)).length;
+    const requiredCount = synergy.kind === 'family' ? synergy.playerIds.length : 3;
+    const eligible = players.length === 3 && new Set(players.map((player) => player.id)).size === 3 &&
+      (synergy.kind === 'family'
+        ? synergy.playerIds.every((id) => selectedIds.has(id))
+        : players.every((player) => synergy.playerIds.includes(player.id)));
     return {
       id: synergy.id,
       name: synergy.name,
       bonusLabel: synergy.bonusLabel,
       matchedCount,
-      eligible: players.length === 3 && matchedCount === 3 && new Set(players.map((player) => player.id)).size === 3
+      requiredCount,
+      kind: synergy.kind,
+      eligible
     };
   });
 }
