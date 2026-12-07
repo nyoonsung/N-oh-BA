@@ -148,7 +148,7 @@ const DATA: Record<Position, Row[]> = {
     ["D. Fisher",2,"brown",0.95,1.03,"fade","goatee","",7,8,4,8],
     ["J. Jack",2,"brown",1,1.04,"fade","stubble","",7,7,6,6],
     ["M. Carter-Williams",1,"dark",1.05,1.08,"fade","stubble","",7,6,7,7],
-    ["R. Felton",2,"brown",1,1.1,"short","full_beard","",7,7,5,5]
+    ["R. Felton",2,"brown",1,1.1,"short","full_beard","",7,7,5,5],
     ["J. Teague",0,"tan",1,1,"short","goatee","",7.8,7.3,6.5,6.5],
     ["D. Collison",2,"light",0.97,0.98,"short","stubble","",8.2,6.8,5.5,6.5],
     ["E. Bledsoe",2,"brown",0.96,1.08,"fade","goatee","a",8.6,6,8.4,7.2],
@@ -270,7 +270,7 @@ const DATA: Record<Position, Row[]> = {
     ["A. Afflalo",4,"brown",1.03,1.08,"short","stubble","",7,8,6,8],
     ["J. Smith SG",5,"brown",1.03,1.08,"fade","goatee","a",8,8,9,6],
     ["B. Rush SG",4,"brown",1.04,1,"short","stubble","",7,8,7,6],
-    ["E. Turner SG",1,"brown",1.04,1.06,"short","stubble","",8,7,7,7]
+    ["E. Turner SG",1,"brown",1.04,1.06,"short","stubble","",8,7,7,7],
     ["N. Young",0,"brown",1.06,1.01,"afro","stubble","a",7.3,7.8,7.5,5.6],
     ["W. Matthews",23,"brown",1.02,1.07,"buzz","stubble","a",7,7.7,6.4,7.2],
     ["C. Lee",5,"brown",1,0.98,"fade","goatee","",7.2,6.8,6.2,7.4],
@@ -395,7 +395,7 @@ const DATA: Record<Position, Row[]> = {
     ["V. Radmanovic",77,"light",1.15,1,"long","stubble","",6,9,7,6],
     ["D. Posey SF",41,"brown",1.08,1.1,"short","goatee","",7,7,7,9],
     ["K. Johnson SF",5,"brown",1.08,1.05,"short","stubble","",8,6,8,8],
-    ["J. Vanderbilt SF",2,"dark",1.11,1.05,"braids","none","",9,5,8,9]
+    ["J. Vanderbilt SF",2,"dark",1.11,1.05,"braids","none","",9,5,8,9],
     ["T. Sefolosha",2,"dark",1.1,1.04,"short","stubble","",7,5.5,6,8.4],
     ["W. Chandler",21,"brown",1.12,1.08,"fade","stubble","a",7.2,6.2,7.8,6.7],
     ["J. Dudley",9,"light",1.05,1.1,"short","stubble","",5.8,7,5.8,7],
@@ -517,7 +517,7 @@ const DATA: Record<Position, Row[]> = {
     ["P. Patterson",54,"brown",1.12,1.12,"short","goatee","",6,8,7,8],
     ["S. Williams PF",32,"brown",1.14,1.14,"short","none","",5,6,8,9],
     ["R. Evans PF",30,"brown",1.08,1.2,"bald","none","",5,2,7,9],
-    ["C. Williamson PF",23,"brown",1.12,1.17,"bald","goatee","",6,6,9,8]
+    ["C. Williamson PF",23,"brown",1.12,1.17,"bald","goatee","",6,6,9,8],
     ["C. Frye",8,"tan",1.16,1.12,"short","stubble","",5.4,8.4,6.4,6.1],
     ["M. Williams PF",2,"light",1.16,1.08,"short","stubble","",6.9,6.7,7.4,6.9],
     ["A. Johnson PF",15,"dark",1.1,1.15,"fade","full_beard","a",7.2,4.5,7.2,8],
@@ -642,7 +642,7 @@ const DATA: Record<Position, Row[]> = {
     ["R. LaFrentz",45,"light",1.22,1.05,"short","stubble","",5,8,8,8],
     ["T. Thompson C",13,"brown",1.15,1.2,"short","goatee","",7,4,9,8],
     ["J. Thompson C",1,"light",1.17,1.18,"short","stubble","",5,6,8,7],
-    ["K. Perkins C",5,"brown",1.15,1.22,"short","full_beard","",4,4,8,10]
+    ["K. Perkins C",5,"brown",1.15,1.22,"short","full_beard","",4,4,8,10],
     ["B. Haywood",33,"dark",1.2,1.2,"short","goatee","",5,1.8,7.4,8],
     ["S. Hawes",31,"light",1.19,1.15,"long","stubble","",5.7,7,7,6.3],
     ["T. Splitter",22,"light",1.2,1.25,"short","stubble","",5.5,3.5,7.5,8.2],
