@@ -438,7 +438,7 @@ export class GameEngine {
       }
     }
     separateActors(this.actors);
-    for (const actor of this.actors) this.updateView(actor, dt, ballCarrier);
+    for (const actor of this.actors) this.updateView(actor, dt, ballCarrier ?? undefined);
     if (!this.pendingQuarterEnd) {
       this.autoSwitchDefender(dt, 0, ballCarrier);
       if (this.networkMode) this.autoSwitchDefender(dt, 1, ballCarrier);
