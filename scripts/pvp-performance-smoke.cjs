@@ -41,7 +41,7 @@ assert.match(main, /socket\.bufferedAmount > PVP_SOCKET_BUFFER_LIMIT/, 'PVP shou
 assert.match(main, /PVP_MIN_BUFFERED_FRAMES = 1/, 'PVP should begin with a single-frame cushion to limit baseline input delay.');
 assert.match(main, /PVP_MAX_BUFFERED_FRAMES = 5/, 'PVP jitter buffering should remain strictly bounded.');
 assert.match(main, /hasPvpBufferedFrames\(pvpTargetBufferFrames \+ 1\)/, 'PVP simulation should keep the adaptive input buffer ahead');
-assert.match(main, /sentAt: performance\.now\(\)/, 'PVP inputs should carry a local monotonic send timestamp');
+assert.match(main, /slot\.sentAt = performance\.now\(\)/, 'PVP inputs should carry a local monotonic send timestamp');
 assert.match(main, /observePvpRoundTrip\(/, 'PVP should adapt its buffer from measured round-trip delay variation');
 assert.match(main, /PVP_FRAME_QUEUE_CAPACITY = 600/, 'incoming PVP frames should use a bounded queue');
 assert.match(main, /pvpFrameQueue: PvpFramePair\[\]/, 'incoming PVP frames should use a preallocated ring buffer');
