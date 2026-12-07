@@ -46,9 +46,12 @@ jobs:
         run: |
           npx tsc src/game.ts src/physics.ts src/league.ts src/players.ts --module commonjs --moduleResolution node --target ES2022 --outDir /tmp/n-oh-ba-balance-smoke --strict --skipLibCheck
           node scripts/stamina-league-balance-smoke.cjs /tmp/n-oh-ba-balance-smoke/physics.js /tmp/n-oh-ba-balance-smoke/league.js /tmp/n-oh-ba-balance-smoke/players.js /tmp/n-oh-ba-balance-smoke/game.js /tmp/n-oh-ba-balance-smoke/constants.js /tmp/n-oh-ba-balance-smoke/ai.js
-      - name: Verify PVP performance and frame batching
+      - name: Verify PVP performance, fixed-step CPU budget and frame batching
         if: env.HAS_TOKEN == 'true'
-        run: npm run test:pvp-performance
+        run: |
+          npm run test:pvp-performance
+          npx tsc src/game.ts src/players.ts --module commonjs --moduleResolution node --target ES2022 --outDir /tmp/n-oh-ba-pvp-runtime --strict --skipLibCheck
+          node --expose-gc scripts/pvp-runtime-benchmark.cjs /tmp/n-oh-ba-pvp-runtime/game.js /tmp/n-oh-ba-pvp-runtime/players.js
       - name: Verify selectable court theme designs
         if: env.HAS_TOKEN == 'true'
         run: npm run test:courts
