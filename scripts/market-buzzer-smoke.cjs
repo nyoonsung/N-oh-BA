@@ -13,7 +13,11 @@ const { PLAYERS, STARTER_PLAYERS } = playersModule;
 const { STARTER_IDS, SELL_PRICE, rarityOf, calculatePlayerSale, calculatePlayerSales } = economy;
 
 assert.deepEqual(SELL_PRICE, { common: 40, rare: 75, epic: 140, legend: 260 });
-assert.ok(SELL_PRICE.common > economy.DUPLICATE_REFUND, 'Selling a new common player should beat duplicate compensation');
+assert.deepEqual(
+  Object.fromEntries(Object.entries(SELL_PRICE).map(([tier, price]) => [tier, economy.getDuplicateRefund(tier)])),
+  SELL_PRICE,
+  'A duplicate draw must refund exactly the same gold as selling that rarity.'
+);
 assert.ok(SELL_PRICE.common < SELL_PRICE.rare && SELL_PRICE.rare < SELL_PRICE.epic && SELL_PRICE.epic < SELL_PRICE.legend, 'Sale value must rise strictly with rarity');
 const expectedSaleValue = Object.entries(SELL_PRICE).reduce((sum, [tier, price]) => {
   const odds = economy.RARITY_ODDS.find(([rarity]) => rarity === tier)?.[1] ?? 0;
