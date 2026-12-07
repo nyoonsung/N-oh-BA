@@ -1,6 +1,6 @@
 import {
   BALL_RADIUS, HOOPS, QUARTER_SECONDS, RIM_RADIUS, RIM_Z, SHOT_CLOCK_SECONDS, WORLD_HEIGHT, WORLD_WIDTH,
-  applyBackcourtShotPenalty, clamp, distance2D, getShotDistanceMultiplier, isBackcourtShot, isThreePointSpot, type TeamId
+  applyShotChanceBalance, BACKCOURT_THREE_POINT_CHANCE_CAP, SHOT_CHANCE_MULTIPLIER, clamp, distance2D, getShotDistanceMultiplier, isBackcourtShot, isThreePointSpot, type TeamId
 } from './constants';
 import type { PlayerProfile } from './players';
 import { choosePassTarget, estimateShotChance, getAIIntent, goalXForTeam, passIsSafe, type AIContext, type AIIntent } from './ai';
@@ -16,7 +16,7 @@ import {
   boostAiDifficulty, stealAttemptChance, stealAttemptCooldown, stealAttemptReach, stealFailureStun
 } from './defense';
 import { getShotMeterPosition, getShotTiming, timingBonus, type ShotTiming } from './shot-meter';
-import { getShotAutoReleaseTime, getShotMechanics, getThreePointSkillBonus } from './shooting';
+import { getMissShotAim, getShotAutoReleaseTime, getShotMechanics, getThreePointSkillBonus } from './shooting';
 import { chooseDunkStyle } from './dunking';
 import { advanceBuzzerReplay, resolveBuzzerReplayState, type BuzzerReplay } from './buzzer-replay';
 
@@ -923,7 +923,7 @@ export class GameEngine {
     actor.vz = 60;
     actor.z = Math.max(actor.z, 30);
     const hoop = plan.hoopX < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
-    const made = gameRandom() < clamp(plan.chanceBase, 0.05, 0.97);
+    const made = gameRandom() < clamp(plan.chanceBase * SHOT_CHANCE_MULTIPLIER, 0.05, 0.97);
     releaseOwner(ball, this.actors);
     ball.shooterId = actor.id;
     ball.shotTeam = actor.team;
@@ -1015,7 +1015,10 @@ export class GameEngine {
     }
     // A shot from the team's own half is an extremely low-percentage desperation attempt.
     const inBackcourt = isBackcourtShot(plan.startX, plan.hoopX);
-    chance = applyBackcourtShotPenalty(chance, plan.startX, plan.hoopX);
+    chance = applyShotChanceBalance(chance, plan.startX, plan.hoopX, plan.value);
+    // Keep the defensive-half three-point attempt virtually impossible even if
+    // future timing/stat bonuses change the ordinary shot formula.
+    if (plan.value === 3 && inBackcourt) chance = Math.min(chance, BACKCOURT_THREE_POINT_CHANCE_CAP);
     chance = clamp(chance, inBackcourt ? 0.000001 : 0.03, 0.97);
     const made = gameRandom() < chance;
     // Aim: makes go through the middle, misses clip the rim.
@@ -1027,11 +1030,16 @@ export class GameEngine {
       const a = gameRandom() * Math.PI * 2;
       aimX += Math.cos(a) * err; aimY += Math.sin(a) * err;
     } else {
-      const err = 9 + gameRandom() * 7 + (timing === 'gray' ? 6 : 0);
-      const along = (gameRandom() < 0.55 ? 1 : -1) * (0.55 + gameRandom() * 0.45);
-      const lateral = (gameRandom() - 0.5) * 1.2;
-      aimX += (dirX / dl * along - dirY / dl * lateral) * err;
-      aimY += (dirY / dl * along + dirX / dl * lateral) * err;
+      // A miss must clear the scoring cylinder; the previous 9–16px target
+      // offset often remained inside the rim and turned "misses" into baskets.
+      const missDistance = (plan.kind === 'layup' ? RIM_RADIUS + 1 : RIM_RADIUS + 4)
+        + gameRandom() * (plan.kind === 'layup' ? 4 : 6)
+        + (timing === 'gray' ? 3 : 0);
+      const along = gameRandom() < 0.55 ? 1 : -1;
+      const lateral = (gameRandom() - 0.5) * 0.8;
+      const missAim = getMissShotAim(actor.x, actor.y, hoop.x, hoop.y, missDistance, along, lateral);
+      aimX = missAim.x;
+      aimY = missAim.y;
     }
     launchShot(ball, actor, aimX, aimY, RIM_Z, plan.value, plan.kind === 'layup');
     this.recordTrainingShot(actor);
