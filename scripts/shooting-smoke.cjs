@@ -33,7 +33,7 @@ const sprites = loadTypeScript('src/pixel-sprite.ts');
 const shotMeter = loadTypeScript('src/shot-meter.ts');
 const roster = [...playersModule.STARTER_PLAYERS, ...playersModule.PLAYERS];
 
-assert.equal(roster.length, 505, 'Expected all 500 roster players and five starters');
+assert.equal(roster.length, 601, 'Expected all 596 roster players and five starters');
 const styles = new Set();
 const views = ['side', 'front', 'back'];
 
@@ -129,4 +129,4 @@ assert.match(gameSource, /clamp\(chance, inBackcourt \? 0\.000001 : 0\.03, 0\.97
 assert.match(aiSource, /applyBackcourtPenalty && inBackcourt \? 0\.000001 : 0\.04/, 'AI must not inflate backcourt shot odds with a probability floor');
 assert.match(gameSource, /updateHeldBall\(ball, actor\);\s*actor\.shot = null;/, 'Ball must be snapped to the live hand pose immediately before release');
 
-console.log('Shooting checks passed: 505 players, seven shot families, shot animation alignment, all player views, steep 3PT rating curve, skill-scaled meter windows, AI/live probability consistency, and exact ball/hand attachment.');
+console.log('Shooting checks passed: 601 players, seven shot families, shot animation alignment, all player views, steep 3PT rating curve, skill-scaled meter windows, AI/live probability consistency, and exact ball/hand attachment.');
