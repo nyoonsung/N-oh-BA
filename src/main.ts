@@ -1118,19 +1118,32 @@ function renderFocusedPlayer(): void {
   focusHeight.textContent = player.appearance.heightScale >= 1.18 ? '장신형' :
     player.appearance.heightScale <= 0.96 ? '단신형' : '표준형';
 
-  const ratings: Array<[string, number, string]> = [
-    ['민첩', player.stats.speed, 'speed'],
-    ['3점슛', player.stats.threePoint, 'three'],
-    ['덩크', player.stats.dunk, 'dunk'],
-    ['수비', player.stats.defense, 'defense']
+  const lineupSynergies = getActiveTeamSynergies(selectedPlayers, selectedTeamSynergyId);
+  const isInLineup = selectedPlayers.some((entry) => entry.id === player.id);
+  const receivesSynergy = isInLineup && lineupSynergies.length > 0;
+  const boostedPlayer = receivesSynergy ? applyTeamSynergies([player], lineupSynergies)[0] : player;
+  const ratings: Array<[string, number, number, string]> = [
+    ['민첩', player.stats.speed, boostedPlayer.stats.speed, 'speed'],
+    ['3점슛', player.stats.threePoint, boostedPlayer.stats.threePoint, 'three'],
+    ['덩크', player.stats.dunk, boostedPlayer.stats.dunk, 'dunk'],
+    ['수비', player.stats.defense, boostedPlayer.stats.defense, 'defense']
   ];
-  focusStats.innerHTML = ratings.map(([label, value, kind]) => `
-    <div class="focus-stat-row">
-      <span>${label}</span>
-      <div class="focus-stat-track ${kind}"><i style="width:${value * 10}%"></i></div>
-      <b>${value.toFixed(1)}<small>/10</small></b>
-    </div>
-  `).join('');
+  const synergyStatus = receivesSynergy
+    ? lineupSynergies.map((synergy) => escapeText(synergy.name)).join(' · ')
+    : lineupSynergies.length > 0
+      ? '현재 선발 라인업 선수에게 적용 중'
+      : '현재 발동 중인 시너지 없음';
+  focusStats.innerHTML =
+    '<div class="focus-synergy-readout ' + (receivesSynergy ? 'is-active' : '') + '">' +
+      '<strong>' + (receivesSynergy ? '시너지 적용 후' : '기본 능력치') + '</strong>' +
+      '<span>' + synergyStatus + '</span></div>' +
+    ratings.map(([label, baseValue, value, kind]) => `
+      <div class="focus-stat-row">
+        <span>${label}</span>
+        <div class="focus-stat-track ${kind}"><i style="width:${value * 10}%"></i></div>
+        <b class="focus-stat-values">${receivesSynergy ? '<small class="focus-stat-base">' + baseValue.toFixed(1) + ' → </small>' : ''}${value.toFixed(1)}<small>/10</small></b>
+      </div>
+    `).join('');
 
   const selected = selectedPlayers.some((entry) => entry.id === player.id);
   const currentlyOwned = isOwned(player.id);
@@ -1588,14 +1601,30 @@ function renderLineup(): void {
         : '') + synergyCatalog;
   }
 
+  const boostedLineup = activeSynergies.length > 0
+    ? applyTeamSynergies(selectedPlayers, activeSynergies)
+    : selectedPlayers;
+  const boostedById = new Map(boostedLineup.map((player) => [player.id, player]));
   releaseCanvases(lineupList);
   lineupList.innerHTML = [0, 1, 2].map((index) => {
     const player = selectedPlayers[index];
     if (!player) return '<div class="lineup-card empty">빈 자리</div>';
+    const effective = boostedById.get(player.id) ?? player;
+    const statValues: Array<[string, number]> = [
+      ['민첩', effective.stats.speed],
+      ['3점슛', effective.stats.threePoint],
+      ['덩크', effective.stats.dunk],
+      ['수비', effective.stats.defense]
+    ];
+    const statLabel = activeSynergies.length > 0 ? '시너지 적용 후' : '기본 능력치';
     return '<div class="lineup-card">' +
       '<canvas width="40" height="48" data-lineup-player="' + player.id + '"></canvas>' +
-      '<div><div class="lineup-name">' + escapeText(localizePlayerName(player.name)) + '</div>' +
-      '<div class="lineup-detail">#' + player.number + ' / ' + player.position + '</div></div>' +
+      '<div class="lineup-player-details"><div class="lineup-name">' + escapeText(localizePlayerName(player.name)) + '</div>' +
+      '<div class="lineup-detail">#' + player.number + ' / ' + player.position + '</div>' +
+      '<div class="lineup-card-stat-label">' + statLabel + '</div>' +
+      '<div class="lineup-card-stats" aria-label="' + statLabel + '">' +
+      statValues.map(([label, value]) => '<span>' + label + ' <b>' + value.toFixed(1) + '</b></span>').join('') +
+      '</div></div>' +
       '<button class="remove-pick" type="button" data-remove-player="' + player.id + '" aria-label="' +
       escapeText(localizePlayerName(player.name)) + ' 선수 제외">×</button></div>';
   }).join('');
@@ -1639,10 +1668,11 @@ function syncEconomy(): void {
 function renderLobby(): void {
   saveLineup(selectedPlayers);
   syncEconomy();
-  renderFocusedPlayer();
   if (lobbyMode === 'practice') syncPracticeOpponentSelection();
   syncRoster();
   renderLineup();
+  // Resolve the active synergy first so the focused player's comparison uses the current lineup.
+  renderFocusedPlayer();
   const synergyChoiceRequired = getEligibleTeamSynergies(selectedPlayers).length > 1 && !selectedTeamSynergyId;
   const lineupReady = selectedPlayers.length === 3 && !synergyChoiceRequired;
   startButton.disabled = !lineupReady;
