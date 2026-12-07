@@ -93,4 +93,58 @@ assert.match(renderer, /drawBuzzerBanner\(ctx, game\)/);
 assert.match(renderer, /if \(!game\.buzzerReplay\) drawShotMeter\(ctx, game\)/);
 assert.match(renderer, /if \(game\.state === 'playing' && !game\.buzzerReplay\) drawBottomBar\(ctx, game\)/);
 
-console.log('Buzzer replay checks passed: made/missed transitions, single resolution, frame-time carryover, impact decay, camera zoom/return, and gameplay action locks.');
+const compiledDir = process.argv[2];
+if (compiledDir) {
+  const outputDir = path.resolve(compiledDir);
+  const { GameEngine } = require(path.join(outputDir, 'game.js'));
+  const { STARTER_PLAYERS } = require(path.join(outputDir, 'players.js'));
+
+  function makeStuckBuzzerGame(quarter) {
+    const engine = new GameEngine();
+    const roster = STARTER_PLAYERS.slice(0, 3);
+    engine.start(roster, roster);
+    engine.quarter = quarter;
+    engine.score = [14, 10];
+    engine.pendingQuarterEnd = true;
+    engine.quarterEndElapsed = 1;
+    engine.buzzerReplay = {
+      phase: 'return', outcome: 'made', elapsed: BUZZER_RETURN_SECONDS, impactTimer: 0
+    };
+    engine.deadTimer = 0;
+    engine.deadNext = null;
+    // Simulate the exact bad end state: replay has completed, but the ball is
+    // still marked as a live shot and would previously block finishQuarter().
+    engine.ball.mode = 'shot';
+    engine.ball.x = 600;
+    engine.ball.y = 300;
+    engine.ball.z = 400;
+    engine.ball.vx = 0;
+    engine.ball.vy = 0;
+    engine.ball.vz = 0;
+    return engine;
+  }
+
+  const finalGame = makeStuckBuzzerGame(2);
+  finalGame.update(1 / 60);
+  assert.equal(finalGame.state, 'result', 'A final-quarter buzzer shot must always reach the result state.');
+  assert.deepEqual(finalGame.result.score, [14, 10], 'Buzzer cleanup must preserve the final score.');
+  assert.equal(finalGame.pendingQuarterEnd, false);
+  assert.equal(finalGame.ball.mode, 'dead', 'Orphaned live-shot state must be cleared.');
+
+  const firstQuarterGame = makeStuckBuzzerGame(1);
+  firstQuarterGame.update(1 / 60);
+  assert.equal(firstQuarterGame.quarterBreak, true, 'A Q1 buzzer shot must reach the intermission state.');
+  assert.equal(firstQuarterGame.state, 'playing');
+  assert.equal(firstQuarterGame.pendingQuarterEnd, false);
+
+  const watchdogGame = makeStuckBuzzerGame(2);
+  watchdogGame.quarterEndElapsed = 5.49;
+  watchdogGame.buzzerReplay = {
+    phase: 'flight', outcome: 'pending', elapsed: 0, impactTimer: 0
+  };
+  watchdogGame.update(1 / 60);
+  assert.equal(watchdogGame.state, 'result', 'The failsafe must release a buzzer replay that never resolves.');
+  assert.equal(watchdogGame.pendingQuarterEnd, false);
+}
+
+console.log('Buzzer replay checks passed: replay timing, score preservation, stale-shot cleanup, Q1 break, final result and watchdog recovery.');
