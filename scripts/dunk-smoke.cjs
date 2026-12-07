@@ -37,18 +37,22 @@ assert.equal(roster.length, 601, 'Expected all 596 roster players and five start
 assert.equal(dunking.DUNK_SPRITE_FRAMES, 12, 'Dunk finish should use twelve animation frames');
 assert.equal(sprites.POSE_FRAMES.dunk, dunking.DUNK_SPRITE_FRAMES, 'Sprite and dunk timing frame counts must agree');
 
-assert.equal(dunking.chooseDunkStyle(4.99, () => 0), null, 'Ratings below the dunk eligibility threshold must not select a dunk');
-for (const rating of [5, 6, 7, 7.5, 8]) {
-  assert.ok(dunking.chooseDunkStyle(rating, () => 0), 'Every player who can dunk must receive an animation variant');
+for (const rating of [4.99, 5, 6, 6.99]) {
+  assert.equal(dunking.chooseDunkStyle(rating, () => 0), null, 'Ratings below 7 must keep the standard dunk');
+}
+for (const rating of [7, 7.01, 7.5, 8, 9, 10]) {
+  for (const randomValue of [0, 0.01, 0.25, 0.5, 0.75, 0.99, 1]) {
+    assert.ok(dunking.chooseDunkStyle(rating, () => randomValue), 'Every dunk with a raw rating of 7 or higher must select a signature animation');
+  }
 }
 
 const selectable = new Set();
 for (let i = 0; i < 10000; i += 1) {
-  selectable.add(dunking.chooseDunkStyle(5, () => (i + 0.5) / 10000));
+  selectable.add(dunking.chooseDunkStyle(7, () => (i + 0.5) / 10000));
 }
 assert.deepEqual([...selectable].sort(), [...styles].sort(), 'All seven dunk styles must be selectable');
 
-for (const rating of [5, 6.5, 7.5, 8, 9, 10]) {
+for (const rating of [7, 7.5, 8, 9, 10]) {
   for (const style of styles) {
     const next = dunking.chooseDunkStyle(rating, () => 0.5, style);
     assert.ok(next && next !== style, 'Consecutive dunks should not repeat the previous style');
@@ -66,7 +70,7 @@ for (let sample = 0; sample <= 100; sample += 1) {
   previousFrame = frame;
 }
 
-const eligible = roster.filter((player) => player.stats.dunk >= 5);
+const eligible = roster.filter((player) => player.stats.dunk >= 7);
 assert.ok(eligible.length > 0, 'The current roster should contain eligible dunkers');
 
 let coordinateCount = 0;
@@ -116,8 +120,8 @@ const gameSource = fs.readFileSync(path.join(process.cwd(), 'src/game.ts'), 'utf
 const physicsSource = fs.readFileSync(path.join(process.cwd(), 'src/physics.ts'), 'utf8');
 const rendererSource = fs.readFileSync(path.join(process.cwd(), 'src/renderer.ts'), 'utf8');
 const spriteSource = fs.readFileSync(path.join(process.cwd(), 'src/pixel-sprite.ts'), 'utf8');
-assert.match(gameSource, /chooseDunkStyle\(dunkRating, gameRandom, actor\.lastDunkStyle\)/,
-  "Variant selection must use the effective dunk rating and seeded game RNG");
+assert.match(gameSource, /kind === 'dunk' && actor\.profile\.stats\.dunk >= 7[\s\S]*?chooseDunkStyle\(actor\.profile\.stats\.dunk, gameRandom, actor\.lastDunkStyle\)/,
+  'Every dunk by a player with a raw dunk rating of 7 or higher must select a signature animation; temporary boosts cannot substitute for the threshold');
 assert.match(gameSource, /actor\.lastDunkStyle = plan\.dunkStyle/,
   'The previous style should be retained to avoid consecutive repeats');
 assert.match(physicsSource, /getDunkBallHandOffset\(owner\.profile, owner\.view, frame, owner\.shot\.dunkStyle\)/,
@@ -127,4 +131,4 @@ assert.match(rendererSource, /getDunkAnimationFrame\(actor\.shot\.elapsed, actor
 assert.match(spriteSource, /pose === 'dunk' \? \(dunkStyle \?\? 'classic'\)/,
   'Each dunk style must be isolated in the sprite cache');
 
-console.log('Dunk animation checks passed: all dunk-eligible ratings supported, all seven styles selectable, no immediate repeats, 12-frame timing, and ' + coordinateCount + ' valid hand positions across eligible players.');
+console.log('Dunk animation checks passed: strict raw-rating-7 threshold, all seven styles selectable, no immediate repeats, 12-frame timing, and ' + coordinateCount + ' valid hand positions across eligible players.');
