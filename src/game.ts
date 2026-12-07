@@ -142,6 +142,8 @@ export class GameEngine {
   private deadTimer = 0;
   private deadNext: { team: TeamId; hoopX: number | null } | null = null;
   private inboundTimer = 0;
+  /** Brief no-steal window after an inbound throw, including the first catch. */
+  private inboundProtectionTimer = 0;
   /** Extra time spent waiting for the inbound receiver to get open. */
   private inboundWait = 0;
   private inboundPlan: { receiverId: string; x: number; y: number } | null = null;
@@ -194,6 +196,7 @@ export class GameEngine {
     this.deadNext = null;
     this.inboundPlan = null;
     this.inboundWait = 0;
+    this.inboundProtectionTimer = 0;
     this.autoSwitchCooldown = 0;
     this.remoteAutoSwitchCooldown = 0;
 
@@ -240,6 +243,7 @@ export class GameEngine {
     this.inboundTimer = 0;
     this.inboundWait = 0;
     this.inboundPlan = null;
+    this.inboundProtectionTimer = 0;
     this.autoSwitchCooldown = 0;
     this.lastShotTeam = null;
     this.lastScoreTeam = null;
@@ -320,6 +324,7 @@ export class GameEngine {
     if (this.state !== 'playing' || !this.ball || this.quarterBreak) return;
     const dt = Math.min(delta, 0.05);
     this.gameTime += dt;
+    this.inboundProtectionTimer = Math.max(0, this.inboundProtectionTimer - dt);
     this.announcementTimer = Math.max(0, this.announcementTimer - dt);
     this.scoreFlash = Math.max(0, this.scoreFlash - dt);
     this.cameraShake = Math.max(0, this.cameraShake - dt);
@@ -535,6 +540,11 @@ export class GameEngine {
       } else if (previousMode !== 'dead') {
         if (this.buzzerReplay?.phase === 'flight' && previousMode === 'shot' && ball.mode !== 'shot') {
           this.resolveBuzzerReplay('missed');
+        }
+        // A short inbound grace window prevents a restart from being picked off
+        // instantly while the inbound pass is still reaching its receiver.
+        if (events.caught && previousMode === 'pass' && this.inboundProtectionTimer > 0 && events.caught.team !== this.possession) {
+          events.caught = null;
         }
         if (events.caught) this.handleCatch(events.caught, previousMode);
         else if (events.out) {
@@ -1160,7 +1170,7 @@ export class GameEngine {
     if (actor.cooldown > 0 || actor.shot) return;
     // An inbounder must be allowed to complete the restart; do not let either
     // human or AI defenders reach in while the ball is still out of play.
-    if (ball.mode === 'inbound') return;
+    if (ball.mode === 'inbound' || this.inboundProtectionTimer > 0) return;
     if (actor.hasBall && ball.mode === 'held') {
       const teammates = this.aiTeamActors[actor.team];
       const opponents = this.aiTeamActors[1 - actor.team];
@@ -1251,6 +1261,7 @@ export class GameEngine {
     const lob = dist > 260 || !passIsSafe(inbounder, target, opponents);
     ball.mode = 'held';
     passBall(ball, inbounder, target, false, 0, lob, 9);
+    this.inboundProtectionTimer = 0.65;
     inbounder.cooldown = 0.3;
     this.inboundPlan = null;
     this.inboundWait = 0;
@@ -1479,6 +1490,7 @@ export class GameEngine {
     const helper = teamActors.filter((a) => a.id !== inbounder.id)
       .sort((a, b) => distance2D(a.x, a.y, inbounder.x, inbounder.y) - distance2D(b.x, b.y, inbounder.x, inbounder.y))[0];
     this.inboundWait = 0;
+    this.inboundProtectionTimer = 0;
     this.inboundPlan = helper ? {
       receiverId: helper.id,
       x: clamp(inbounder.x + baseHoop.facing * 150, 60, WORLD_WIDTH - 60),

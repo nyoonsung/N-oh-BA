@@ -76,7 +76,8 @@ assert.ok(advanceBuzzerReplay(missed, 0.32).impactTimer >= 0, 'Impact timer must
 const game = fs.readFileSync(path.resolve('src/game.ts'), 'utf8');
 const renderer = fs.readFileSync(path.resolve('src/renderer.ts'), 'utf8');
 assert.match(game, /advanceBuzzerReplay\(this\.buzzerReplay, dt\)/);
-assert.match(game, /if \(ball\.mode === 'inbound'\) return;/);
+assert.match(game, /if \(ball\.mode === 'inbound' \|\| this\.inboundProtectionTimer > 0\) return;/);
+assert.match(game, /events\.caught && previousMode === 'pass' && this\.inboundProtectionTimer > 0/);
 assert.match(game, /QUARTER_END_FAILSAFE_SECONDS = 5\.5/);
 assert.match(game, /this\.quarterEndElapsed >= QUARTER_END_FAILSAFE_SECONDS/);
 assert.match(game, /private forceFinishPendingQuarter\(\): void/);
@@ -175,10 +176,24 @@ if (compiledDir) {
   assert.equal(defender.box.steals, stealsBefore, 'Neither human nor AI reach-ins may steal the inbound ball.');
   assert.equal(defender.cooldown, 0, 'A blocked inbound steal must not consume the defender action.');
 
-  // Ordinary live-ball steals must remain available once play resumes.
-  inboundBall.mode = 'held';
+  // The restart pass also gets a brief grace window: opponents cannot pick
+  // it off immediately, and the receiver cannot be stripped on the first touch.
+  inboundGame.throwInbound(inbounder);
+  assert.equal(inboundBall.mode, 'pass');
+  assert.equal(inboundGame.inboundProtectionTimer, 0.65);
+  const inboundReceiver = inboundGame.actors.find((actor) => actor.id === inboundBall.targetId);
+  assert.ok(inboundReceiver, 'The inbound pass must have a valid teammate target.');
+  inboundGame.handleCatch(inboundReceiver, 'pass');
+  defender.x = inboundReceiver.x + 2;
+  defender.y = inboundReceiver.y;
+  defender.cooldown = 0;
   inboundGame.handlePassOrSteal(defender);
-  assert.ok(defender.cooldown > 0, 'Steals must remain available against a live ball carrier.');
+  assert.equal(defender.cooldown, 0, 'The first receiver touch must be protected from an immediate reach-in.');
+
+  // Ordinary live-ball steals must remain available once the grace window ends.
+  inboundGame.inboundProtectionTimer = 0;
+  inboundGame.handlePassOrSteal(defender);
+  assert.ok(defender.cooldown > 0, 'Steals must remain available against a live ball carrier after the grace window.');
 }
 
 console.log('Buzzer replay and inbound-steal checks passed: replay timing, score preservation, stale-shot cleanup, Q1 break, watchdog recovery, protected inbound and live-ball steal availability.');
