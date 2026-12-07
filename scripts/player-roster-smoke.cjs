@@ -664,6 +664,18 @@ assert.equal(tierFor('K. Abdul-Jabbar'), 'legend', 'Kareem Abdul-Jabbar must be 
 assert.equal(tierFor('B. Russell'), 'legend', 'Bill Russell must be promoted to Legend.');
 assert.equal(tierFor('D. Rodman'), 'epic', 'Dennis Rodman must be promoted to Epic without inflating his game ratings.');
 assert.equal(tierFor('T. Haliburton'), 'epic', 'Tyrese Haliburton keeps his previous Epic tier without a rating boost.');
+
+assert.deepEqual(playerByName('M. Johnson').stats, { speed: 9.3, threePoint: 7.4, dunk: 7.5, defense: 8.5 });
+assert.equal(playerOverallRating(playerByName('M. Johnson')), 8.1);
+assert.deepEqual(playerByName('L. Bird').stats, { speed: 7.4, threePoint: 9.8, dunk: 7.0, defense: 8.8 });
+assert.equal(playerOverallRating(playerByName('L. Bird')), 8.29);
+assert.deepEqual(playerByName('K. Abdul-Jabbar').stats, { speed: 7.3, threePoint: 4.0, dunk: 9.3, defense: 9.9 });
+assert.equal(playerOverallRating(playerByName('K. Abdul-Jabbar')), 8.77);
+assert.deepEqual(playerByName('B. Russell').stats, { speed: 8.8, threePoint: 3.2, dunk: 8.8, defense: 10.0 });
+assert.equal(playerOverallRating(playerByName('B. Russell')), 8.72);
+assert.deepEqual(playerByName('D. Rodman').stats, { speed: 8.5, threePoint: 3.0, dunk: 7.3, defense: 10.0 });
+assert.equal(playerOverallRating(playerByName('D. Rodman')), 7.86);
+
 const jamesHarden = playerByName('J. Harden');
 assert.deepEqual(jamesHarden.stats, { speed: 8.4, threePoint: 9.5, dunk: 6.0, defense: 6.6 }, 'James Harden must retain his signature ratings without generic roster nerfs.');
 assert.equal(playerOverallRating(jamesHarden), 8.47, 'James Harden must have the expected position-weighted ability score.');
