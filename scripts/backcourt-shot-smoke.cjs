@@ -1,23 +1,52 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const ts = require('typescript');
+const moduleCache = new Map();
+function loadTypeScript(relativePath) {
+  const filename = path.resolve(process.cwd(), relativePath);
+  if (moduleCache.has(filename)) return moduleCache.get(filename).exports;
+  const source = fs.readFileSync(filename, 'utf8');
+  const javascript = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, strict: true } }).outputText;
+  const module = { exports: {} };
+  moduleCache.set(filename, module);
+  const localRequire = (request) => request.startsWith('.') ? loadTypeScript(path.relative(process.cwd(), path.resolve(path.dirname(filename), request + '.ts'))) : require(request);
+  new Function('module', 'exports', 'require', javascript)(module, module.exports, localRequire);
+  return module.exports;
+}
 const {
   BACKCOURT_SHOT_CHANCE_MULTIPLIER,
+  BACKCOURT_THREE_POINT_CHANCE_CAP,
+  SHOT_CHANCE_MULTIPLIER,
   applyBackcourtShotPenalty,
+  applyShotChanceBalance,
   isBackcourtShot,
   getShotDistanceMultiplier
 } = require(process.argv[2]);
 
 assert.equal(BACKCOURT_SHOT_CHANCE_MULTIPLIER, 0.00001, 'Backcourt heaves should retain only 0.001 percent of adjusted chance.');
+assert.equal(SHOT_CHANCE_MULTIPLIER, 0.9, 'All user and AI shot outcomes should receive the same 10-percent reduction.');
+assert.equal(BACKCOURT_THREE_POINT_CHANCE_CAP, 0.002, 'Backcourt threes must be capped at 0.2 percent.');
 
 // Team attacks the right basket: its own half is left of midcourt.
 assert.equal(isBackcourtShot(300, 1130), true);
 assert.equal(isBackcourtShot(900, 1130), false);
 assert.ok(Math.abs(applyBackcourtShotPenalty(0.8, 300, 1130) - 0.000008) < 1e-15);
+assert.ok(applyShotChanceBalance(0.8, 300, 1130, 3) <= BACKCOURT_THREE_POINT_CHANCE_CAP,
+  'A three from the shooter\'s own half must remain below the hard cap.');
+assert.ok(applyShotChanceBalance(0.8, 300, 1130, 3) < 0.001,
+  'A backcourt three must have a virtually zero make chance.');
+assert.ok(Math.abs(applyShotChanceBalance(0.8, 900, 1130, 3) - 0.72) < 1e-12,
+  'Open-frontcourt shots must receive only the shared 10-percent reduction.');
 assert.equal(applyBackcourtShotPenalty(0.8, 900, 1130), 0.8);
 
 // Team attacks the left basket: its own half is right of midcourt.
 assert.equal(isBackcourtShot(900, 70), true);
 assert.equal(isBackcourtShot(300, 70), false);
 assert.ok(Math.abs(applyBackcourtShotPenalty(0.8, 900, 70) - 0.000008) < 1e-15);
+assert.ok(applyShotChanceBalance(0.8, 900, 70, 3) <= BACKCOURT_THREE_POINT_CHANCE_CAP,
+  'The opposite attacking direction must apply the same backcourt-three cap.');
+assert.ok(Math.abs(applyShotChanceBalance(0.8, 300, 70, 3) - 0.72) < 1e-12);
 assert.equal(applyBackcourtShotPenalty(0.8, 300, 70), 0.8);
 
 // The halfway line itself is neutral regardless of attack direction.
@@ -26,4 +55,13 @@ assert.equal(isBackcourtShot(600, 1130), false);
 
 assert.ok(getShotDistanceMultiplier(70) > getShotDistanceMultiplier(300));
 assert.ok(getShotDistanceMultiplier(300) > getShotDistanceMultiplier(650));
-console.log('Backcourt shot tests passed: both court directions, midcourt boundary, 0.001-percent own-half multiplier, and decreasing accuracy with distance.');
+
+const shooting = loadTypeScript('src/shooting.ts');
+for (const shooter of [{ x: 0, y: 300 }, { x: 1200, y: 300 }, { x: 600, y: 50 }]) {
+  for (const sign of [1, -1]) for (const lateral of [-0.4, 0, 0.4]) {
+    const aim = shooting.getMissShotAim(shooter.x, shooter.y, 600, 300, 21, sign, lateral);
+    assert.ok(Math.hypot(aim.x - 600, aim.y - 300) >= 21 - 1e-9,
+      'A miss target must remain outside the requested minimum rim offset.');
+  }
+}
+console.log('Backcourt shot tests passed: both court directions, strict backcourt-three cap, shared user/AI reduction, and miss targets outside the scoring cylinder.');
