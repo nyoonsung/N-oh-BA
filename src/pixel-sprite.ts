@@ -464,7 +464,7 @@ const dk = (
   frontB: FrontLeg = { lift: 2, spread: 1 }
 ): DunkPoseKey => ({ ball, off, legA, legB, frontA, frontB, torsoDrop, lean });
 
-/** Four motion keys are eased across eight frames for each signature finish. */
+/** Four motion keys are eased across twelve frames for each signature finish. */
 const DUNK_FORMS: Record<DunkStyle, DunkForm> = {
   'one-hand': [
     dk({ upper: 18, fore: 35 }, { upper: 24, fore: 62 }, { thigh: 34, calf: -12 }, { thigh: -24, calf: -44 }, 2, 0),

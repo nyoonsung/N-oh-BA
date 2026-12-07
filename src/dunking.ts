@@ -7,7 +7,7 @@ export type DunkStyle =
   | 'reverse'
   | 'double-clutch';
 
-export const DUNK_SPRITE_FRAMES = 8;
+export const DUNK_SPRITE_FRAMES = 12;
 
 interface WeightedDunk {
   style: DunkStyle;
@@ -45,8 +45,8 @@ const DUNK_VARIANTS: Record<'skilled' | 'elite' | 'legend', WeightedDunk[]> = {
 };
 
 /**
- * Only players whose actual dunk attribute is above 7.5 receive signature
- * finish variations. The raw attribute is used, not temporary fire bonuses.
+ * Every player who currently qualifies for a dunk receives a varied finish.
+ * The effective rating preserves higher-tier signature move weighting during fire.
  * Consecutive dunks avoid repeating the same move where possible.
  */
 export function chooseDunkStyle(
@@ -54,7 +54,7 @@ export function chooseDunkStyle(
   random: () => number = Math.random,
   previous: DunkStyle | null = null
 ): DunkStyle | null {
-  if (!(dunkRating > 7.5)) return null;
+  if (!(dunkRating >= 5)) return null;
 
   const tier = dunkRating >= 9.5 ? 'legend' : dunkRating >= 8.5 ? 'elite' : 'skilled';
   const available = DUNK_VARIANTS[tier].filter((entry) => entry.style !== previous);
