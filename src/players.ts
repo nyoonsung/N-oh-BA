@@ -924,6 +924,9 @@ const SIGNATURE_STAT_OVERRIDES: Record<string, Partial<PlayerProfile['stats']>> 
   // Preserve Westbrook's below-elite deep shooting while reflecting his MVP-era burst,
   // finishing pressure, rebounding range and disruptive athletic defense.
   'R. Westbrook': { speed: 10.0, threePoint: 6.8, dunk: 10.0, defense: 9.0 },
+  // Harden's prime combines elite change-of-pace ball handling and step-back shooting
+  // with strong finishing and adequate positional defense; preserve these signature ratings.
+  'J. Harden': { speed: 8.4, threePoint: 9.5, dunk: 6.0, defense: 6.6 },
   // Dirk's elite floor-spacing and touch are signature traits; the remaining ratings
   // reflect his size, functional mobility, interior finishing and sound positioning.
   'D. Nowitzki': { speed: 7.5, threePoint: 10.0, dunk: 8.0, defense: 8.5 },
