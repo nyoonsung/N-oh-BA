@@ -57,6 +57,13 @@ export function isBackcourtShot(shooterX: number, targetHoopX: number): boolean 
   return targetHoopX < midcourt ? shooterX > midcourt : shooterX < midcourt;
 }
 
+/** Applies the same backcourt penalty to live shot odds and AI shot selection. */
+export function applyBackcourtShotPenalty(chance: number, shooterX: number, targetHoopX: number): number {
+  return isBackcourtShot(shooterX, targetHoopX)
+    ? chance * BACKCOURT_SHOT_CHANCE_MULTIPLIER
+    : chance;
+}
+
 /** Applies shared user/AI accuracy tuning and the strict own-half three-point limit. */
 export function applyShotChanceBalance(
   chance: number,
