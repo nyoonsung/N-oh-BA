@@ -40,6 +40,12 @@ export function goalXForTeam(team: 0 | 1, quarter: number): number {
   return goalFor(team, quarter);
 }
 
+function distanceSquared2D(ax: number, ay: number, bx: number, by: number): number {
+  const dx = ax - bx;
+  const dy = ay - by;
+  return dx * dx + dy * dy;
+}
+
 function setIntentToward(actor: Actor, intent: AIIntent, x: number, y: number, deadZone = 10): number {
   const dx = x - actor.x;
   const dy = y - actor.y;
@@ -57,7 +63,7 @@ function setIntentToward(actor: Actor, intent: AIIntent, x: number, y: number, d
 }
 
 /** Rough shot probability used by AI decisions (mirrors the engine's formula). */
-export function estimateShotChance(shooter: Actor, opponents: Actor[], hoopX: number, onFire: boolean, applyBackcourtPenalty = true): { chance: number; value: 2 | 3; distance: number } {
+export function estimateShotChance(shooter: Actor, opponents: Actor[], hoopX: number, onFire: boolean, applyBackcourtPenalty = true): { chance: number; value: 2 | 3; distance: number; nearestDefender: number } {
   const distance = distance2D(shooter.x, shooter.y, hoopX, 300);
   const value: 2 | 3 = isThreePointSpot(shooter.x, shooter.y, hoopX) ? 3 : 2;
   const stats = shooter.profile.stats;
@@ -70,7 +76,12 @@ export function estimateShotChance(shooter: Actor, opponents: Actor[], hoopX: nu
     const skillImpact = value === 3 ? 0.04 : 0.025;
     chance = 0.62 - distance * 0.0011 + (skill - 5) * skillImpact;
   }
-  const contest = opponents.reduce((m, o) => Math.min(m, distance2D(shooter.x, shooter.y, o.x, o.y)), 999);
+  let nearestDefenderSquared = 999 * 999;
+  for (const opponent of opponents) {
+    const distanceSquared = distanceSquared2D(shooter.x, shooter.y, opponent.x, opponent.y);
+    if (distanceSquared < nearestDefenderSquared) nearestDefenderSquared = distanceSquared;
+  }
+  const contest = Math.sqrt(nearestDefenderSquared);
   if (contest < 80) chance -= (80 - contest) * 0.004;
   const inBackcourt = isBackcourtShot(shooter.x, hoopX);
   if (applyBackcourtPenalty) {
@@ -78,7 +89,7 @@ export function estimateShotChance(shooter: Actor, opponents: Actor[], hoopX: nu
     if (value === 3) chance = chance * 0.65 + getThreePointSkillBonus(threePointSkill);
     chance = applyBackcourtShotPenalty(chance, shooter.x, hoopX);
   }
-  return { chance: clamp(chance, applyBackcourtPenalty && inBackcourt ? 0.000001 : 0.04, 0.95), value, distance };
+  return { chance: clamp(chance, applyBackcourtPenalty && inBackcourt ? 0.000001 : 0.04, 0.95), value, distance, nearestDefender: contest };
 }
 
 export function choosePassTarget(actor: Actor, teammates: Actor[], opponents: Actor[], goalX: number, preferX = 0, preferY = 0): Actor | null {
@@ -86,17 +97,25 @@ export function choosePassTarget(actor: Actor, teammates: Actor[], opponents: Ac
   let bestScore = -Infinity;
   for (const mate of teammates) {
     if (mate.id === actor.id) continue;
-    const distance = distance2D(actor.x, actor.y, mate.x, mate.y);
-    if (distance > 720 || distance < 30) continue;
-    const openness = opponents.reduce((nearest, foe) => Math.min(nearest, distance2D(mate.x, mate.y, foe.x, foe.y)), 9999);
+    const mateDistanceSquared = distanceSquared2D(actor.x, actor.y, mate.x, mate.y);
+    if (mateDistanceSquared > 720 * 720 || mateDistanceSquared < 30 * 30) continue;
+    const distance = Math.sqrt(mateDistanceSquared);
+    let opennessSquared = 9999 * 9999;
+    for (const foe of opponents) {
+      const foeDistanceSquared = distanceSquared2D(mate.x, mate.y, foe.x, foe.y);
+      if (foeDistanceSquared < opennessSquared) opennessSquared = foeDistanceSquared;
+    }
+    const openness = Math.sqrt(opennessSquared);
     // Penalize passes whose lane runs right past a defender.
     let laneRisk = 0;
     for (const foe of opponents) {
       const t = clamp(((foe.x - actor.x) * (mate.x - actor.x) + (foe.y - actor.y) * (mate.y - actor.y)) / Math.max(1, distance * distance), 0, 1);
       const px = actor.x + (mate.x - actor.x) * t;
       const py = actor.y + (mate.y - actor.y) * t;
-      const gap = distance2D(foe.x, foe.y, px, py);
-      if (t > 0.05 && t < 0.95 && gap < 42) laneRisk += (42 - gap) * 3.2;
+      const gapSquared = distanceSquared2D(foe.x, foe.y, px, py);
+      if (t > 0.05 && t < 0.95 && gapSquared < 42 * 42) {
+        laneRisk += (42 - Math.sqrt(gapSquared)) * 3.2;
+      }
     }
     const progress = Math.abs(actor.x - goalX) - Math.abs(mate.x - goalX);
     let score = Math.min(openness, 160) * 0.7 + progress * 0.2 - distance * 0.08 - laneRisk;
@@ -111,12 +130,14 @@ export function choosePassTarget(actor: Actor, teammates: Actor[], opponents: Ac
 }
 
 export function passIsSafe(from: Actor, to: Actor, opponents: Actor[]): boolean {
-  const len = Math.max(1, distance2D(from.x, from.y, to.x, to.y));
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const lengthSquared = Math.max(1, dx * dx + dy * dy);
   for (const foe of opponents) {
-    const t = ((foe.x - from.x) * (to.x - from.x) + (foe.y - from.y) * (to.y - from.y)) / (len * len);
+    const t = ((foe.x - from.x) * dx + (foe.y - from.y) * dy) / lengthSquared;
     if (t < 0.05 || t > 1) continue;
-    const px = from.x + (to.x - from.x) * t, py = from.y + (to.y - from.y) * t;
-    if (distance2D(foe.x, foe.y, px, py) < 30) return false;
+    const px = from.x + dx * t, py = from.y + dy * t;
+    if (distanceSquared2D(foe.x, foe.y, px, py) < 30 * 30) return false;
   }
   return true;
 }
@@ -164,8 +185,10 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number, output?:
     }
     if (ball.mode === 'pass') {
       // Jump the passing lane if it's close.
-      const d = distance2D(actor.x, actor.y, ball.x, ball.y);
-      if (actor.team !== ball.lastTouchTeam && d < 70 + ctx.skill * 65) {
+      const dx = actor.x - ball.x;
+      const dy = actor.y - ball.y;
+      const interceptReach = 70 + ctx.skill * 65;
+      if (actor.team !== ball.lastTouchTeam && dx * dx + dy * dy < interceptReach * interceptReach) {
         setIntentToward(actor, intent, ball.x + ball.vx * 0.12, ball.y + ball.vy * 0.12, 2);
         intent.turbo = true;
         return intent;
@@ -177,15 +200,15 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number, output?:
       const fallT = ball.vz > 0 ? (ball.vz / 980) * 1.6 : 0.25;
       const px = clamp(ball.mode === 'shot' ? hoopX + (WORLD_WIDTH / 2 - hoopX) * 0.12 : ball.x + ball.vx * fallT, 20, WORLD_WIDTH - 20);
       const py = clamp(ball.mode === 'shot' ? 300 + (actor.index - 1) * 50 : ball.y + ball.vy * fallT, 30, WORLD_HEIGHT - 30);
-      const ownDistance = distance2D(actor.x, actor.y, px, py);
+      const ownDistanceSquared = distanceSquared2D(actor.x, actor.y, px, py);
       const actorOrder = actors.indexOf(actor);
       let rank = 0;
       // Count actors ahead of this one in the distance order without allocating and sorting a new array.
       for (let i = 0; i < actors.length; i += 1) {
         if (i === actorOrder) continue;
         const candidate = actors[i];
-        const candidateDistance = distance2D(candidate.x, candidate.y, px, py);
-        if (candidateDistance < ownDistance || (candidateDistance === ownDistance && i < actorOrder)) rank += 1;
+        const candidateDistanceSquared = distanceSquared2D(candidate.x, candidate.y, px, py);
+        if (candidateDistanceSquared < ownDistanceSquared || (candidateDistanceSquared === ownDistanceSquared && i < actorOrder)) rank += 1;
       }
       const big = actor.profile.position === 'C' || actor.profile.position === 'PF';
       if (rank <= 2 || big) {
@@ -223,7 +246,7 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number, output?:
   if (actor.hasBall) {
     const est = estimateShotChance(actor, opponents, goalX, ctx.onFire);
     const ev = est.chance * est.value;
-    const nearestDefender = opponents.reduce((near, foe) => Math.min(near, distance2D(actor.x, actor.y, foe.x, foe.y)), 999);
+    const nearestDefender = est.nearestDefender;
     const shooterSkill = est.value === 3 ? actor.profile.stats.threePoint : actor.profile.stats.dunk;
     if (est.distance < 75 && actor.cooldown <= 0) { intent.action = 'shoot'; return intent; }
     if (ctx.shotClock < 2.6) { intent.action = 'shoot'; return intent; }
@@ -284,8 +307,11 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number, output?:
   let mark = opponents[actor.index] ?? opponents[0];
   // Switch onto the ball if our man is far and the carrier is unguarded.
   if (carrier && carrier.team !== actor.team) {
-    const onBall = teammates.some((t) => t.id !== actor.id && distance2D(t.x, t.y, carrier.x, carrier.y) < 70);
-    if (!onBall && distance2D(actor.x, actor.y, carrier.x, carrier.y) < distance2D(actor.x, actor.y, mark.x, mark.y) * 0.7) mark = carrier;
+    const onBall = teammates.some((t) => t.id !== actor.id &&
+      distanceSquared2D(t.x, t.y, carrier.x, carrier.y) < 70 * 70);
+    const carrierDistanceSquared = distanceSquared2D(actor.x, actor.y, carrier.x, carrier.y);
+    const markDistanceSquared = distanceSquared2D(actor.x, actor.y, mark.x, mark.y);
+    if (!onBall && carrierDistanceSquared < markDistanceSquared * 0.49) mark = carrier;
   }
   if (!mark) return intent;
   const guardingBall = mark.hasBall;
@@ -307,14 +333,15 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number, output?:
   const needsTurbo = d > 150 || (guardingBall && d > 40 && actor.stamina > 25);
   intent.turbo = needsTurbo && gameRandom() < 0.28 + ctx.skill * 0.65;
   if (carrier && carrier.shot && carrier.team !== actor.team) {
-    const dc = distance2D(actor.x, actor.y, carrier.x, carrier.y);
+    const dcSquared = distanceSquared2D(actor.x, actor.y, carrier.x, carrier.y);
+    const blockReach = aiBlockTriggerReach(ctx.skill);
     const reaction = aiBlockReactionDelay(ctx.skill);
-    if (dc < aiBlockTriggerReach(ctx.skill) && carrier.shot.elapsed > reaction &&
+    if (dcSquared < blockReach * blockReach && carrier.shot.elapsed > reaction &&
         actor.cooldown <= 0 && actor.z <= 0 && gameRandom() < aiBlockTriggerChance(ctx.skill)) {
       intent.action = 'block';
     }
   } else if (guardingBall &&
-      distance2D(actor.x, actor.y, mark.x, mark.y) < aiStealTriggerReach(ctx.skill) &&
+      distanceSquared2D(actor.x, actor.y, mark.x, mark.y) < aiStealTriggerReach(ctx.skill) ** 2 &&
       actor.cooldown <= 0) {
     // More active ball pressure at every difficulty, with stronger timing and reach at higher levels.
     if (gameRandom() < aiStealTriggerChance(ctx.skill, actor.profile.stats.defense)) intent.action = 'steal';

@@ -53,6 +53,17 @@ assert.match(game, /this\.homeAiContext \?\? \(this\.homeAiContext =/, 'home AI 
 assert.match(game, /this\.awayAiContext \?\? \(this\.awayAiContext =/, 'away AI context should only allocate once per match');
 assert.match(game, /this\.aiIntentBuffers\[actorIndex\]/, 'the AI loop should pass its reusable result slot');
 
+assert.match(physics, /const PHYSICS_HOOPS = \[HOOPS.left, HOOPS.right\] as const/, 'ball substeps should reuse a static hoop list');
+assert.doesNotMatch(physics, /for \(const hoop of \[HOOPS\.left, HOOPS\.right\]\)/, 'ball substeps should not allocate a hoop array');
+assert.match(physics, /reusableEvents\?: BallEvents/, 'the match should reuse its ball event output');
+assert.match(physics, /actorIndex\?: ReadonlyMap<string, Actor>/, 'ball target lookups should accept the stable match actor index');
+assert.match(game, /private readonly ballEvents: BallEvents/, 'the match should own one reusable ball event record');
+assert.match(game, /stepBall\(ball, this\.actors, dt, this\.actorById, this\.ballEvents\)/, 'PVP ticks should reuse the actor index and ball event record');
+assert.match(game, /get ballCarrier\(\): Actor \| null/, 'rendering should access the shared indexed ball carrier');
+assert.match(renderer, /const ballCarrier = game\.ballCarrier/, 'the renderer should not rescan actors to find the ball carrier');
+assert.match(ai, /function distanceSquared2D\(/, 'AI distance thresholds should use squared-distance comparisons');
+assert.match(ai, /nearestDefender: contest/, 'AI should reuse the defender distance already calculated for shot quality');
+assert.doesNotMatch(ai, /const nearestDefender = opponents\.reduce/, 'AI should not repeat the nearest-defender scan');
 assert.match(physics, /const movementProfileCache = new WeakMap<PlayerProfile, MovementProfileCache>/, 'immutable player movement coefficients should be cached');
 assert.match(physics, /profile\.accelRate/, 'movement should reuse cached acceleration coefficients');
 assert.match(physics, /collisionMass: clamp\(profile\.appearance\.heightScale \* profile\.appearance\.bodyWidth \*\* 2/, 'actor contact mass should preserve the previous exact collision formula');

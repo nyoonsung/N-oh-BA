@@ -6,7 +6,7 @@ import type { PlayerProfile } from './players';
 import { choosePassTarget, estimateShotChance, getAIIntent, goalXForTeam, passIsSafe, type AIContext, type AIIntent } from './ai';
 import {
   attachBall, createActor, createBall, getShotStaminaCost, launchShot, makeLooseBall, moveActor, passBall, releaseOwner, solveArc,
-  separateActors, stepBall, updateHeldBall, type Actor, type Ball, type BoxScore
+  separateActors, stepBall, updateHeldBall, type Actor, type Ball, type BallEvents, type BoxScore
 } from './physics';
 import { playSfx } from './audio';
 import { gameRandom } from './random';
@@ -84,6 +84,10 @@ export class GameEngine {
   actors: Actor[] = [];
   /** Stable match roster index: avoids repeated linear ID searches in frame updates. */
   private readonly actorById = new Map<string, Actor>();
+  /** One reusable event record for the fixed-step ball simulation. */
+  private readonly ballEvents: BallEvents = {
+    scored: false, rim: false, board: false, caught: null, ground: false, out: false
+  };
   /** Reused team partitions; the roster remains fixed during a match. */
   private readonly aiTeamActors: [Actor[], Actor[]] = [[], []];
   private homeAiContext: AIContext | null = null;
@@ -269,6 +273,11 @@ export class GameEngine {
     return (ownerId ? this.actorById.get(ownerId) : undefined)
       ?? this.actors.find((actor) => actor.hasBall)
       ?? null;
+  }
+
+  /** Renderer-facing indexed lookup; avoids rescanning six actors per display frame. */
+  get ballCarrier(): Actor | null {
+    return this.findBallCarrier();
   }
 
   enableNetworkControls(localTeam: TeamId = 0): void {
@@ -458,7 +467,7 @@ export class GameEngine {
     this.checkBlocks();
 
     // ---------------- ball ----------------
-    const owner = ball.ownerId ? this.actors.find((actor) => actor.id === ball.ownerId) : undefined;
+    const owner = ball.ownerId ? this.actorById.get(ball.ownerId) : undefined;
     if ((ball.mode === 'held' || ball.mode === 'inbound') && owner) {
       updateHeldBall(ball, owner);
       if (!owner.shot && ball.mode === 'held') {
@@ -475,7 +484,7 @@ export class GameEngine {
         // Wait (briefly) for the receiver to come back so the pass is short and clean.
         this.inboundWait += dt;
         const plan = this.inboundPlan;
-        const receiver = plan ? this.actors.find((a) => a.id === plan.receiverId) : undefined;
+        const receiver = plan ? this.actorById.get(plan.receiverId) : undefined;
         const ready = !plan || !receiver || distance2D(receiver.x, receiver.y, plan.x, plan.y) < 45;
         if (ready || this.inboundWait > 1.1) this.throwInbound(owner);
       }
@@ -483,7 +492,7 @@ export class GameEngine {
 
     if (ball.mode === 'pass' || ball.mode === 'shot' || ball.mode === 'loose' || ball.mode === 'dead') {
       const previousMode = ball.mode;
-      const events = stepBall(ball, this.actors, dt);
+      const events = stepBall(ball, this.actors, dt, this.actorById, this.ballEvents);
       if (events.rim) {
         playSfx('rim', 0.72);
         if (this.buzzerReplay?.phase === 'flight') {
@@ -545,8 +554,8 @@ export class GameEngine {
     if (this.quarterBreak) return;
 
     if (this.onFireTeam !== null && Math.floor(this.gameTime / 0.08) !== Math.floor((this.gameTime - dt) / 0.08)) {
-      const carrier = this.actors.find((actor) => actor.hasBall && actor.team === this.onFireTeam);
-      if (carrier) {
+      const carrier = this.findBallCarrier();
+      if (carrier?.team === this.onFireTeam) {
         for (let i = 0; i < 2; i += 1) this.emit(ball.x + (gameRandom() - 0.5) * 10, ball.y, ball.z + gameRandom() * 8, i ? '#ffb437' : '#ff6d45', 0.4, 60);
       }
     }

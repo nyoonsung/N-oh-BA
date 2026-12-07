@@ -9,6 +9,9 @@ import { getDunkAnimationFrame } from './dunking';
 import { getDunkBallHandOffset, getShotBallHandOffset, type SpriteView } from './pixel-sprite';
 import { getShotMechanics, getShotProgress, getShotSpriteFrame } from './shooting';
 
+// Static court geometry: do not allocate a hoop array inside the ball substep loop.
+const PHYSICS_HOOPS = [HOOPS.left, HOOPS.right] as const;
+
 // Sprint lasts substantially longer; ordinary movement is intentionally light.
 export const STAMINA_TURBO_DRAIN_PER_SECOND = 12;
 export const STAMINA_NORMAL_MOVE_DRAIN_PER_SECOND = 1;
@@ -359,8 +362,20 @@ function collideBackboard(ball: Ball, hoop: { x: number; y: number; facing: numb
   }
 }
 
-export function stepBall(ball: Ball, actors: Actor[], dt: number): BallEvents {
-  const events: BallEvents = { scored: false, rim: false, board: false, caught: null, ground: false, out: false };
+export function stepBall(
+  ball: Ball,
+  actors: Actor[],
+  dt: number,
+  actorIndex?: ReadonlyMap<string, Actor>,
+  reusableEvents?: BallEvents
+): BallEvents {
+  const events = reusableEvents ?? { scored: false, rim: false, board: false, caught: null, ground: false, out: false };
+  events.scored = false;
+  events.rim = false;
+  events.board = false;
+  events.caught = null;
+  events.ground = false;
+  events.out = false;
   if (ball.mode === 'held' || ball.mode === 'inbound') return events;
 
   ball.age += dt;
@@ -375,7 +390,7 @@ export function stepBall(ball: Ball, actors: Actor[], dt: number): BallEvents {
     ball.z += ball.vz * h - 0.5 * GRAVITY * h * h;
     ball.vz -= GRAVITY * h;
 
-    for (const hoop of [HOOPS.left, HOOPS.right]) {
+    for (const hoop of PHYSICS_HOOPS) {
       if (Math.abs(ball.x - hoop.x) > 80) continue;
       collideBackboard(ball, hoop, previousX, events);
       collideRim(ball, hoop, events);
@@ -412,8 +427,13 @@ export function stepBall(ball: Ball, actors: Actor[], dt: number): BallEvents {
   }
   if (ball.mode === 'shot' && ball.z < 60 && ball.vz < 0 && !events.scored) ball.mode = 'loose';
 
+  const passTargetId = ball.targetId;
+  const passTarget = ball.mode === 'pass' && passTargetId
+    ? actorIndex?.get(passTargetId) ?? actors.find((actor) => actor.id === passTargetId)
+    : undefined;
+
   if (ball.mode === 'pass' && ball.homing > 0) {
-    const target = actors.find((actor) => actor.id === ball.targetId);
+    const target = passTarget;
     if (target) {
       // Steer the flight toward the receiver's current spot so it arrives on time.
       const remain = Math.max(0.12, ball.passTime - ball.age);
@@ -427,7 +447,9 @@ export function stepBall(ball: Ball, actors: Actor[], dt: number): BallEvents {
       ball.targetX = target.x;
       ball.targetY = target.y;
       // Keep the ball catchable instead of letting it hit the floor short of the receiver.
-      if (ball.z < 26 && distance2D(ball.x, ball.y, target.x, target.y) > 24 && ball.age < ball.passTime + 0.5) {
+      const targetDx = ball.x - target.x;
+      const targetDy = ball.y - target.y;
+      if (ball.z < 26 && targetDx * targetDx + targetDy * targetDy > 24 * 24 && ball.age < ball.passTime + 0.5) {
         ball.z = 26;
         ball.vz = Math.max(0, ball.vz);
       }
@@ -435,21 +457,26 @@ export function stepBall(ball: Ball, actors: Actor[], dt: number): BallEvents {
   }
 
   if (ball.mode === 'pass') {
-    const target = actors.find((actor) => actor.id === ball.targetId);
+    const target = passTarget;
     const catchRadius = ball.homing > 0 ? 36 : 28;
     const timeout = Math.max(1.6, ball.passTime + (ball.homing > 0 ? 0.7 : 0.25));
     let interceptor: Actor | null = null;
-    let best = Infinity;
+    let bestDistanceSquared = Infinity;
     for (const actor of actors) {
       if (actor.team === ball.lastTouchTeam || actor.stunned > 0) continue;
       const reachZ = actor.z + 60 + actor.profile.appearance.heightScale * 6;
       const radius = 8 + actor.profile.stats.defense * 0.55;
-      const d = distance2D(ball.x, ball.y, actor.x, actor.y);
-      if (d < radius && d < best && ball.z < reachZ && ball.age > 0.1) { best = d; interceptor = actor; }
+      const dx = ball.x - actor.x;
+      const dy = ball.y - actor.y;
+      const distanceSquared = dx * dx + dy * dy;
+      if (distanceSquared < radius * radius && distanceSquared < bestDistanceSquared && ball.z < reachZ && ball.age > 0.1) {
+        bestDistanceSquared = distanceSquared;
+        interceptor = actor;
+      }
     }
     if (interceptor) {
       events.caught = interceptor;
-    } else if (target && distance2D(ball.x, ball.y, target.x, target.y) < catchRadius && ball.z < target.z + 84 && ball.age > 0.06) {
+    } else if (target && (ball.x - target.x) ** 2 + (ball.y - target.y) ** 2 < catchRadius * catchRadius && ball.z < target.z + 84 && ball.age > 0.06) {
       events.caught = target;
     } else if (ball.age > timeout || (ball.z <= BALL_RADIUS + 1 && ball.age > 0.3)) {
       ball.mode = 'loose';
@@ -462,10 +489,13 @@ export function stepBall(ball: Ball, actors: Actor[], dt: number): BallEvents {
     let bestScore = Infinity;
     for (const actor of actors) {
       if (actor.stunned > 0 || actor.shot) continue;
-      const d = distance2D(ball.x, ball.y, actor.x, actor.y);
+      const dx = ball.x - actor.x;
+      const dy = ball.y - actor.y;
+      const distanceSquared = dx * dx + dy * dy;
       const reachZ = actor.z + 58 + actor.profile.appearance.heightScale * 8;
       const reach = 18 + actor.profile.appearance.heightScale * 5;
-      if (d < reach && ball.z < reachZ && ball.age > 0.12) {
+      if (distanceSquared < reach * reach && ball.z < reachZ && ball.age > 0.12) {
+        const d = Math.sqrt(distanceSquared);
         const score = d - actor.profile.stats.defense * 0.6 - actor.z * 0.08;
         if (score < bestScore) { bestScore = score; nearest = actor; }
       }

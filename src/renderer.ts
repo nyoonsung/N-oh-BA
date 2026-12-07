@@ -1037,7 +1037,7 @@ function updateCamera(game: GameEngine): number {
     const me = game.controlledActor;
     focusX = worldX(ball.x, ball.y);
     // Lean the camera toward the basket being attacked.
-    const carrier = game.actors.find((a) => a.hasBall);
+    const carrier = game.ballCarrier;
     if (carrier) {
       const hoop = game.hoopFor(carrier.team);
       focusX += (worldX(hoop.x, 300) - focusX) * 0.25;
@@ -1172,7 +1172,7 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
     addSceneDrawable('ball', by);
   }
   sceneDrawableOrder.sort(compareSceneDrawables);
-  const ballCarrier = game.actors.find((actor) => actor.hasBall) ?? null;
+  const ballCarrier = game.ballCarrier;
   for (let i = 0; i < sceneDrawableOrder.length; i += 1) {
     const drawable = sceneDrawableOrder[i];
     if (drawable.kind === 'actor' && drawable.actor) drawActor(ctx, drawable.actor, game, ballCarrier);
