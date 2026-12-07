@@ -10,6 +10,8 @@ export interface BuzzerReplay {
 
 export const BUZZER_RESULT_SECONDS = 0.9;
 export const BUZZER_RETURN_SECONDS = 0.68;
+/** A buzzer shot cannot stay airborne indefinitely; force a miss after its physical flight window. */
+export const BUZZER_MAX_FLIGHT_SECONDS = 3.2;
 export const BUZZER_ZOOM = 1.42;
 export const BUZZER_FLIGHT_ZOOM_SECONDS = 0.46;
 
@@ -32,8 +34,18 @@ export function advanceBuzzerReplay(replay: BuzzerReplay | null, delta: number):
 
   while (remaining > 0) {
     if (next.phase === 'flight') {
-      next.elapsed += remaining;
-      break;
+      const flightRemaining = Math.max(0, BUZZER_MAX_FLIGHT_SECONDS - next.elapsed);
+      if (remaining < flightRemaining) {
+        next.elapsed += remaining;
+        break;
+      }
+      // A stale/missing shot event must not trap the match in an endless buzzer replay.
+      remaining -= flightRemaining;
+      next.phase = 'result';
+      next.outcome = 'missed';
+      next.elapsed = 0;
+      next.impactTimer = Math.max(next.impactTimer, 0.32);
+      continue;
     }
 
     const duration = next.phase === 'result' ? BUZZER_RESULT_SECONDS : BUZZER_RETURN_SECONDS;
