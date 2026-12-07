@@ -78,6 +78,8 @@ const EMPTY_INPUT: GameInput = {
 
 const CPU_SKILL = 0.38;
 const TEAMMATE_SKILL = 0.7;
+/** Hard safety release for a quarter-end state that stops receiving a ball/shot event. */
+const QUARTER_END_FAILSAFE_SECONDS = 5.5;
 const HOOP_X_COORDINATES = [HOOPS.left.x, HOOPS.right.x] as const;
 
 export class GameEngine {
@@ -149,6 +151,7 @@ export class GameEngine {
   private lastShotTeam: TeamId | null = null;
   private assistLinks: Record<string, { passerId: string; time: number }> = {};
   private pendingQuarterEnd = false;
+  private quarterEndElapsed = 0;
   private dribbleSoundPhase = 0;
   private lastShotKind: 'jumper' | 'three' | 'layup' | 'dunk' = 'jumper';
 
@@ -183,6 +186,7 @@ export class GameEngine {
     this.announcement = '경기 시작!';
     this.announcementTimer = 1.8;
     this.pendingQuarterEnd = false;
+    this.quarterEndElapsed = 0;
     this.quarterBreak = false;
     this.assistLinks = {};
     this.result = null;
@@ -227,6 +231,7 @@ export class GameEngine {
     this.hitStop = 0;
     this.gameTime = 0;
     this.pendingQuarterEnd = false;
+    this.quarterEndElapsed = 0;
     this.quarterBreak = false;
     this.assistLinks = {};
     this.result = null;
@@ -320,6 +325,10 @@ export class GameEngine {
     this.cameraShake = Math.max(0, this.cameraShake - dt);
     this.cameraZoomPulse = Math.max(0, this.cameraZoomPulse - dt * 0.7);
     this.tickBuzzerReplay(dt);
+    if (this.pendingQuarterEnd) {
+      this.quarterEndElapsed += dt;
+      if (this.quarterEndElapsed >= QUARTER_END_FAILSAFE_SECONDS) this.forceFinishPendingQuarter();
+    }
     for (const hoopX of HOOP_X_COORDINATES) {
       this.netSway[hoopX] = Math.max(0, this.netSway[hoopX] - dt * 1.6);
       this.rimShake[hoopX] = Math.max(0, this.rimShake[hoopX] - dt * 3);
@@ -1485,9 +1494,40 @@ export class GameEngine {
     this.startInbound(1, null, true);
   }
 
+  /**
+   * Last-resort recovery if a buzzer shot, rebound, or inbound event never settles.
+   * Clears any orphaned ball/shot state before applying the normal quarter transition.
+   */
+  private forceFinishPendingQuarter(): void {
+    if (!this.pendingQuarterEnd) return;
+    this.buzzerReplay = null;
+    this.shotMeter = null;
+    for (const actor of this.actors) {
+      actor.shot = null;
+      if (actor.action === 'shoot' || actor.action === 'dunk') {
+        actor.action = 'idle';
+        actor.actionTimer = 0;
+      }
+    }
+    if (this.ball) {
+      releaseOwner(this.ball, this.actors);
+      this.ball.mode = 'dead';
+      this.ball.vx = 0; this.ball.vy = 0; this.ball.vz = 0;
+      this.ball.shooterId = null; this.ball.shotTeam = null; this.ball.passerId = null;
+      this.ball.targetId = null; this.ball.targetX = null; this.ball.targetY = null;
+      this.ball.isDunk = false; this.ball.isAlleyOop = false;
+    }
+    this.deadTimer = 0;
+    this.deadNext = null;
+    this.inboundTimer = 0;
+    this.inboundPlan = null;
+    this.finishQuarter();
+  }
+
   private finishQuarter(): void {
     if (!this.pendingQuarterEnd) return;
     this.pendingQuarterEnd = false;
+    this.quarterEndElapsed = 0;
     this.deadNext = null;
     this.deadTimer = 0;
     if (this.quarter === 1) {
