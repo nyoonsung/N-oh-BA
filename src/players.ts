@@ -932,7 +932,7 @@ const SIGNATURE_STAT_OVERRIDES: Record<string, Partial<PlayerProfile['stats']>> 
   'M. Johnson': { speed: 9.3, threePoint: 7.4, dunk: 7.5, defense: 8.5 },
   // Bird's elite shooting and high-level team defense outweigh his relatively modest speed;
   // his passing and rebounding are not represented by the four available attributes.
-  'L. Bird': { speed: 7.4, threePoint: 9.8, dunk: 7.0, defense: 8.8 },
+  'L. Bird': { speed: 8.1, threePoint: 9.8, dunk: 7.0, defense: 8.8 },
   // Kareem's scoring is modeled through dominant interior finishing, not invented 3-point range.
   'K. Abdul-Jabbar': { speed: 7.3, threePoint: 4.0, dunk: 9.3, defense: 9.9 },
   // Russell's mobility, rim protection and defensive presence are elite; his outside shot is low.
