@@ -326,6 +326,12 @@ export function getActiveTeamSynergies(players: readonly PlayerProfile[], prefer
   return [...stackable, ...(selected ? [selected] : [])];
 }
 
+/** Only multiple competing non-stackable synergies require a manual choice. */
+export function requiresTeamSynergyChoice(players: readonly PlayerProfile[], preferredId?: string | null): boolean {
+  const selectable = getEligibleTeamSynergies(players).filter((synergy) => !synergy.stackable);
+  return selectable.length > 1 && !selectable.some((synergy) => synergy.id === preferredId);
+}
+
 /** Add all active synergy bonuses to temporary match profiles, capped at 10. */
 export function applyTeamSynergies(players: readonly PlayerProfile[], synergies: readonly TeamSynergy[]): PlayerProfile[] {
   const total = synergies.reduce((sum, synergy) => ({
