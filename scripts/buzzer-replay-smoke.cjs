@@ -25,6 +25,7 @@ const {
   getBuzzerZoom,
   BUZZER_RESULT_SECONDS,
   BUZZER_RETURN_SECONDS,
+  BUZZER_MAX_FLIGHT_SECONDS,
   BUZZER_ZOOM
 } = buzzer;
 
@@ -63,11 +64,21 @@ const missed = resolveBuzzerReplayState(flight, 'missed');
 assert.equal(missed.outcome, 'missed');
 assert.equal(missed.phase, 'result');
 assert.equal(advanceBuzzerReplay(missed, BUZZER_RESULT_SECONDS).phase, 'return');
+
+// Orphaned flight state must recover automatically, rather than keeping the
+// quarter-end transition blocked forever when a shot callback is lost.
+const orphanedFlight = advanceBuzzerReplay(flight, BUZZER_MAX_FLIGHT_SECONDS + 0.01);
+assert.equal(orphanedFlight.phase, 'result');
+assert.equal(orphanedFlight.outcome, 'missed');
+assert.equal(advanceBuzzerReplay(orphanedFlight, BUZZER_RESULT_SECONDS + BUZZER_RETURN_SECONDS), null);
 assert.ok(advanceBuzzerReplay(missed, 0.32).impactTimer >= 0, 'Impact timer must stay non-negative');
 
 const game = fs.readFileSync(path.resolve('src/game.ts'), 'utf8');
 const renderer = fs.readFileSync(path.resolve('src/renderer.ts'), 'utf8');
 assert.match(game, /advanceBuzzerReplay\(this\.buzzerReplay, dt\)/);
+assert.match(game, /QUARTER_END_FAILSAFE_SECONDS = 5\.5/);
+assert.match(game, /this\.quarterEndElapsed >= QUARTER_END_FAILSAFE_SECONDS/);
+assert.match(game, /private forceFinishPendingQuarter\(\): void/);
 assert.match(game, /resolveBuzzerReplayState\(this\.buzzerReplay, outcome\)/);
 assert.match(game, /this\.buzzerReplay = \{ phase: 'flight'/);
 assert.match(game, /this\.resolveBuzzerReplay\('made'\)/);
