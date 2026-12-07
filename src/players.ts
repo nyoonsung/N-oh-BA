@@ -1763,7 +1763,7 @@ export const STARTER_PLAYERS: PlayerProfile[] = [
       heightScale: heightScaleFromCm(174), bodyWidth: 1.15, hairStyle: 'fade', beardStyle: 'none',
       accessories: { armSleeve: true }
     },
-    stats: { speed: 9, threePoint: 6, dunk: 1, defense: 9 }
+    stats: { speed: 5.5, threePoint: 6, dunk: 1, defense: 5.5 }
   },
   {
     id: 'MY-02', name: '김대현', position: 'SG', number: 2,
