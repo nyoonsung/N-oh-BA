@@ -757,13 +757,15 @@ let pvpSendAccumulator = 0;
 let pvpSimulationAccumulator = 0;
 let pvpOutgoingBatch: Array<{ frame: number; input: GameInput; sentAt: number }> = [];
 let lastPvpRenderTimestamp = 0;
-const PVP_INPUT_BATCH_SIZE = 1;
+// Two fixed-step inputs per packet halve WebSocket message churn while keeping
+// ordinary control latency below one extra 60 Hz simulation frame.
+const PVP_INPUT_BATCH_SIZE = 2;
 const PVP_RENDER_INTERVAL = 1000 / 60;
 const GAME_RENDER_INTERVAL = 1000 / 60;
 let lastGameRenderTimestamp = 0;
 const PVP_SOCKET_BUFFER_LIMIT = 8 * 1024;
-const PVP_MIN_BUFFERED_FRAMES = 2;
-const PVP_MAX_BUFFERED_FRAMES = 7;
+const PVP_MIN_BUFFERED_FRAMES = 1;
+const PVP_MAX_BUFFERED_FRAMES = 5;
 let pvpTargetBufferFrames = PVP_MIN_BUFFERED_FRAMES;
 let pvpRttEstimateMs = 0;
 let pvpJitterEstimateMs = 0;
@@ -911,7 +913,8 @@ const focusStats = document.querySelector<HTMLDivElement>('#focus-stats')!;
 const focusPickButton = document.querySelector<HTMLButtonElement>('#focus-pick-btn')!;
 const focusHint = document.querySelector<HTMLParagraphElement>('#focus-hint')!;
 const canvas = document.querySelector<HTMLCanvasElement>('#game-canvas')!;
-const context = canvas.getContext('2d', { alpha: false });
+// Desynchronized Canvas2D can reduce input-to-photon latency in supporting browsers.
+const context = canvas.getContext('2d', { alpha: false, desynchronized: true });
 if (!context) throw new Error('이 브라우저에서는 Canvas 2D를 지원하지 않습니다.');
 context.imageSmoothingEnabled = false;
 
@@ -2944,14 +2947,16 @@ function pvpSend(message: Record<string, unknown>): void {
 }
 
 /** Keep the browser's WebSocket send queue short instead of stacking stale input packets. */
-function flushPvpInputBatch(): void {
+function flushPvpInputBatch(flushImmediately = false): void {
   const socket = pvpSocket;
   if (!socket || socket.readyState !== WebSocket.OPEN || socket.bufferedAmount > PVP_SOCKET_BUFFER_LIMIT) return;
-  while (pvpOutgoingBatch.length >= PVP_INPUT_BATCH_SIZE && socket.bufferedAmount <= PVP_SOCKET_BUFFER_LIMIT) {
-    const frames = pvpOutgoingBatch.slice(0, PVP_INPUT_BATCH_SIZE);
+  const minimumBatch = flushImmediately ? 1 : PVP_INPUT_BATCH_SIZE;
+  while (pvpOutgoingBatch.length >= minimumBatch && socket.bufferedAmount <= PVP_SOCKET_BUFFER_LIMIT) {
+    const batchSize = Math.min(PVP_INPUT_BATCH_SIZE, pvpOutgoingBatch.length);
+    const frames = pvpOutgoingBatch.slice(0, batchSize);
     try {
       socket.send(JSON.stringify({ type: 'input-batch', frames }));
-      pvpOutgoingBatch.splice(0, PVP_INPUT_BATCH_SIZE);
+      pvpOutgoingBatch.splice(0, batchSize);
     } catch {
       break;
     }
@@ -3295,12 +3300,18 @@ function frame(timestamp: number): void {
         const input = sent === 0 ? rawInput : {
           ...rawInput, passPressed: false, shootPressed: false, shootReleased: false, switchPressed: false
         };
+        // Pass, shot and player-switch edges bypass batching so they never wait
+        // for the next ordinary movement packet.
+        const flushImmediately = rawInput.passPressed || rawInput.shootPressed ||
+          rawInput.shootReleased || rawInput.switchPressed;
         pvpOutgoingBatch.push({ frame: pvpNextOutgoingFrame, input, sentAt: performance.now() });
         pvpNextOutgoingFrame += 1;
         pvpSendAccumulator -= FIXED_DT;
         sent += 1;
       }
-      if (pvpOutgoingBatch.length >= PVP_INPUT_BATCH_SIZE) flushPvpInputBatch();
+      if (pvpOutgoingBatch.length >= PVP_INPUT_BATCH_SIZE || flushImmediately) {
+        flushPvpInputBatch(flushImmediately);
+      }
       if (sent > 0) {
         pressed.clear();
         released.clear();
