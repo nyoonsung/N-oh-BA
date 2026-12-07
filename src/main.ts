@@ -1604,7 +1604,7 @@ function renderLineup(): void {
   const boostedLineup = activeSynergies.length > 0
     ? applyTeamSynergies(selectedPlayers, activeSynergies)
     : selectedPlayers;
-  const boostedById = new Map(boostedLineup.map((player) => [player.id, player]));
+  const boostedById = new Map<string, PlayerProfile>(boostedLineup.map((player) => [player.id, player] as const));
   releaseCanvases(lineupList);
   lineupList.innerHTML = [0, 1, 2].map((index) => {
     const player = selectedPlayers[index];
