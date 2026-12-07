@@ -83,6 +83,31 @@ for (const player of roster) {
 }
 
 assert.equal(styles.size, 7, 'Expected all seven signature shot families to be used');
+const twoPointProximityBonuses = [300, 250, 200, 150, 100].map((distance) => shooting.getTwoPointCloseRangeBonus(distance));
+for (let index = 1; index < twoPointProximityBonuses.length; index += 1) {
+  assert.ok(twoPointProximityBonuses[index] > twoPointProximityBonuses[index - 1],
+    'Two-point jumper accuracy must rise as distance to the hoop falls.');
+}
+assert.equal(twoPointProximityBonuses[0], 0, 'The three-point line edge must not get a close-range bonus.');
+assert.ok(Math.abs(twoPointProximityBonuses[4] - 0.05) < 1e-9,
+  'A close two-point jumper must receive the full five-point proximity bonus.');
+
+const layupChances = [100, 75, 50, 25, 0].map((distance) => shooting.getLayupChanceBase(distance, 7));
+for (let index = 1; index < layupChances.length; index += 1) {
+  assert.ok(layupChances[index] > layupChances[index - 1],
+    'Layup base chance must rise smoothly and monotonically closer to the rim.');
+}
+assert.ok(layupChances[4] - layupChances[0] >= 0.09,
+  'Finishing within a step of the rim must be meaningfully better than a long layup.');
+
+const dunkProximityBonuses = [100, 75, 50, 25, 0].map((distance) => shooting.getDunkCloseRangeBonus(distance));
+for (let index = 1; index < dunkProximityBonuses.length; index += 1) {
+  assert.ok(dunkProximityBonuses[index] > dunkProximityBonuses[index - 1],
+    'Dunk base chance must rise as the attacker gets closer to the hoop.');
+}
+assert.ok(Math.abs(dunkProximityBonuses[4] - 0.04) < 1e-9,
+  'A dunk at the rim must receive the full four-point proximity bonus.');
+
 const threePointBonuses = Array.from({ length: 10 }, (_, index) => shooting.getThreePointSkillBonus(index + 1));
 for (let index = 1; index < threePointBonuses.length; index += 1) {
   assert.ok(threePointBonuses[index] > threePointBonuses[index - 1], 'Three-point probability bonus must rise at every rating');
@@ -124,6 +149,11 @@ assert.match(physicsSource, /getShotBallHandOffset\(owner\.profile, owner\.view,
 const gameSource = fs.readFileSync(path.join(process.cwd(), 'src/game.ts'), 'utf8');
 const aiSource = fs.readFileSync(path.join(process.cwd(), 'src/ai.ts'), 'utf8');
 assert.match(gameSource, /chance \+= getThreePointSkillBonus\(threePointSkill\)/, "Live 3PT results must apply the player's stat bonus");
+assert.match(gameSource, /getLayupChanceBase\(dist, dunkRating\)/, 'Live layups must use a smooth proximity-based finishing curve.');
+assert.match(gameSource, /getDunkCloseRangeBonus\(dist\)/, 'Live dunks must gain accuracy closer to the rim.');
+assert.match(gameSource, /getTwoPointCloseRangeBonus\(shotDistance\)/, 'Live two-point jumpers must improve as the shooter moves inside the arc.');
+assert.match(aiSource, /getLayupChanceBase\(distance, Math\.min\(10, stats\.dunk \+ fire\)\)/, 'AI layup estimates must use the same smooth distance curve.');
+assert.match(aiSource, /getTwoPointCloseRangeBonus\(distance\)/, 'AI two-point estimates must include the same close-range reward.');
 assert.match(gameSource, /chance = applyShotChanceBalance\(chance, plan\.startX, plan\.hoopX, plan\.value\)/,
   'Live user and AI shots must use the shared accuracy and backcourt rules.');
 assert.match(gameSource, /getMissShotAim\(actor\.x, actor\.y, hoop\.x, hoop\.y, missDistance, along, lateral\)/,

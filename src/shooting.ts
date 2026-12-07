@@ -24,6 +24,28 @@ export function getThreePointSkillBonus(skill: number): number {
   return lowerBonus + (upperBonus - lowerBonus) * progress;
 }
 
+/** Additional accuracy for two-point jumpers as they move inside the arc. */
+export function getTwoPointCloseRangeBonus(distance: number): number {
+  const safeDistance = Number.isFinite(distance) ? Math.max(0, distance) : 1000;
+  const proximity = Math.max(0, Math.min(1, (300 - safeDistance) / 200));
+  return proximity * 0.05;
+}
+
+/** A smooth layup base chance: getting closer and having better finishing both help. */
+export function getLayupChanceBase(distance: number, dunkSkill: number): number {
+  const safeDistance = Number.isFinite(distance) ? Math.max(0, distance) : 1000;
+  const safeDunkSkill = Number.isFinite(dunkSkill) ? Math.max(1, Math.min(10, dunkSkill)) : 1;
+  const proximity = Math.max(0, Math.min(1, (100 - safeDistance) / 100));
+  return Math.max(0.3, Math.min(0.9, 0.62 + proximity * 0.10 + safeDunkSkill * 0.008));
+}
+
+/** Small, monotonic close-rim advantage for dunks, separate from defender pressure. */
+export function getDunkCloseRangeBonus(distance: number): number {
+  const safeDistance = Number.isFinite(distance) ? Math.max(0, distance) : 1000;
+  const proximity = Math.max(0, Math.min(1, (100 - safeDistance) / 100));
+  return proximity * 0.04;
+}
+
 export interface ShotMechanics {
   style: ShotStyle;
   /** Seconds from gather to the intended green-window center. */

@@ -1,5 +1,7 @@
 import { gameRandom } from './random';
-import { getThreePointSkillBonus } from './shooting';
+import {
+  getLayupChanceBase, getThreePointSkillBonus, getTwoPointCloseRangeBonus
+} from './shooting';
 import {
   aiBlockReactionDelay, aiBlockTriggerChance, aiBlockTriggerReach,
   aiStealTriggerChance, aiStealTriggerReach
@@ -70,8 +72,9 @@ export function estimateShotChance(shooter: Actor, opponents: Actor[], hoopX: nu
   const fire = onFire ? 2 : 0;
   const threePointSkill = Math.min(10, stats.threePoint + fire);
   let chance: number;
-  if (distance < 70) chance = 0.62 + Math.min(10, stats.dunk + fire) * 0.025;
-  else {
+  if (distance < 100) {
+    chance = getLayupChanceBase(distance, Math.min(10, stats.dunk + fire));
+  } else {
     const skill = value === 3 ? threePointSkill : Math.min(10, (stats.threePoint + stats.dunk) / 2 + 1 + fire);
     const skillImpact = value === 3 ? 0.04 : 0.025;
     chance = 0.62 - distance * 0.0011 + (skill - 5) * skillImpact;
@@ -87,6 +90,7 @@ export function estimateShotChance(shooter: Actor, opponents: Actor[], hoopX: nu
   if (applyBackcourtPenalty) {
     chance *= getShotDistanceMultiplier(distance);
     if (value === 3) chance = chance * 0.65 + getThreePointSkillBonus(threePointSkill);
+    else if (distance >= 100) chance += getTwoPointCloseRangeBonus(distance);
     chance = applyShotChanceBalance(chance, shooter.x, hoopX, value);
   }
   return { chance: clamp(chance, applyBackcourtPenalty && inBackcourt ? 0.000001 : 0.04, 0.95), value, distance, nearestDefender: contest };

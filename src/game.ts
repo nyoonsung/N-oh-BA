@@ -16,7 +16,11 @@ import {
   boostAiDifficulty, stealAttemptChance, stealAttemptCooldown, stealAttemptReach, stealFailureStun
 } from './defense';
 import { getShotMeterPosition, getShotTiming, timingBonus, type ShotTiming } from './shot-meter';
-import { getMissShotAim, getShotAutoReleaseTime, getShotMechanics, getThreePointSkillBonus } from './shooting';
+import {
+  getDunkCloseRangeBonus, getLayupChanceBase, getMissShotAim,
+  getShotAutoReleaseTime, getShotMechanics, getThreePointSkillBonus,
+  getTwoPointCloseRangeBonus
+} from './shooting';
 import { chooseDunkStyle } from './dunking';
 import { advanceBuzzerReplay, resolveBuzzerReplayState, type BuzzerReplay } from './buzzer-replay';
 
@@ -875,8 +879,14 @@ export class GameEngine {
       : null;
     let chanceBase = est.chance;
     const nearestFoe = opponents.reduce((m, o) => Math.min(m, distance2D(actor.x, actor.y, o.x, o.y) + Math.max(0, (o.x - hoop.x) * hoop.facing - (actor.x - hoop.x) * hoop.facing) * 0), 999);
-    if (kind === 'dunk') chanceBase = clamp(0.88 + dunkRating * 0.01 - Math.max(0, 45 - nearestFoe) * 0.0035, 0.7, 0.97);
-    if (kind === 'layup') chanceBase = clamp(est.chance + 0.06, 0.3, 0.9);
+    if (kind === 'dunk') {
+      chanceBase = clamp(
+        0.88 + dunkRating * 0.01 + getDunkCloseRangeBonus(dist) - Math.max(0, 45 - nearestFoe) * 0.0035,
+        0.7,
+        0.97
+      );
+    }
+    if (kind === 'layup') chanceBase = getLayupChanceBase(dist, dunkRating);
     // A shot itself costs energy; calculate its quality using the stamina left after that effort.
     actor.stamina = Math.max(0, actor.stamina - getShotStaminaCost(kind));
     chanceBase += (actor.stamina - 60) * 0.0017 + (fire ? 0.08 : 0);
@@ -1040,6 +1050,9 @@ export class GameEngine {
     if (plan.value === 3) {
       chance *= 0.65;
       chance += getThreePointSkillBonus(threePointSkill);
+    } else if (plan.kind === 'jumper') {
+      // Mid-range two-pointers become progressively more reliable nearer the rim.
+      chance += getTwoPointCloseRangeBonus(shotDistance);
     }
     // A shot from the team's own half is an extremely low-percentage desperation attempt.
     const inBackcourt = isBackcourtShot(plan.startX, plan.hoopX);
