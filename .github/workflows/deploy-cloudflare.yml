@@ -43,9 +43,11 @@ jobs:
         run: |
           npx tsc src/progress.ts --module commonjs --moduleResolution node --target ES2022 --outDir /tmp/n-oh-ba-draw-smoke --strict --skipLibCheck
           npm run test:draw-batch -- /tmp/n-oh-ba-draw-smoke/progress.js worker/index.ts src/progress.ts src/main.ts
-      - name: Verify buzzer replay timing and camera
+      - name: Verify buzzer replay and quarter-end recovery
         if: env.HAS_TOKEN == 'true'
-        run: npm run test:buzzer
+        run: |
+          npx tsc src/game.ts src/players.ts --module commonjs --moduleResolution node --target ES2022 --outDir /tmp/n-oh-ba-buzzer-smoke --strict --skipLibCheck
+          npm run test:buzzer -- /tmp/n-oh-ba-buzzer-smoke
       - name: Verify completed match result and reward flow
         if: env.HAS_TOKEN == 'true'
         run: npm run test:match-end
