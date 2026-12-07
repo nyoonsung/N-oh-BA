@@ -3291,6 +3291,7 @@ function frame(timestamp: number): void {
       // must not create a burst of stale inputs or a simulation spiral.
       pvpSendAccumulator = Math.min(pvpSendAccumulator + elapsed, FIXED_DT * 6);
       let sent = 0;
+      let flushImmediately = false;
       while (pvpSendAccumulator >= FIXED_DT && sent < 6 &&
              pvpOutgoingBatch.length < PVP_MAX_PENDING_INPUT_FRAMES) {
         const rawInput: GameInput = game.quarterBreak ? {
@@ -3302,7 +3303,7 @@ function frame(timestamp: number): void {
         };
         // Pass, shot and player-switch edges bypass batching so they never wait
         // for the next ordinary movement packet.
-        const flushImmediately = rawInput.passPressed || rawInput.shootPressed ||
+        flushImmediately = flushImmediately || rawInput.passPressed || rawInput.shootPressed ||
           rawInput.shootReleased || rawInput.switchPressed;
         pvpOutgoingBatch.push({ frame: pvpNextOutgoingFrame, input, sentAt: performance.now() });
         pvpNextOutgoingFrame += 1;
