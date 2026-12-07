@@ -33,6 +33,11 @@ async function run() {
   assert.equal(economy.DRAW_COST, 100);
   assert.equal(economy.DRAW_TEN_COST, 1000);
   assert.equal(economy.DRAW_TEN_COST, economy.DRAW_COST * 10);
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(economy.SELL_PRICE).map(([tier, price]) => [tier, economy.getDuplicateRefund(tier)])),
+    economy.SELL_PRICE,
+    'Duplicate refunds must exactly match each rarity sale price.'
+  );
   assert.equal(progress.getOwnedPlayers().length, 5, 'New saves should start with five protected players.');
 
   // 900G must not partially execute or charge a ten-draw request.
@@ -57,12 +62,12 @@ async function run() {
     assert.ok(['common', 'rare', 'epic', 'legend'].includes(result.rarity), 'Every result must have a valid draw tier.');
     const expectedNew = !seen.has(result.player.id);
     assert.equal(result.isNew, expectedNew, 'New/duplicate status must account for earlier results in the same batch.');
-    assert.equal(result.refund, expectedNew ? 0 : economy.DUPLICATE_REFUND);
+    assert.equal(result.refund, expectedNew ? 0 : economy.getDuplicateRefund(result.rarity));
     if (expectedNew) { newCount += 1; seen.add(result.player.id); }
     else duplicateCount += 1;
   }
 
-  assert.equal(progress.getGold(), duplicateCount * economy.DUPLICATE_REFUND,
+  assert.equal(progress.getGold(), results.reduce((sum, result) => sum + result.refund, 0),
     'The full batch price must be charged and only duplicate refunds returned.');
   assert.equal(progress.getOwnedPlayers().length, 5 + newCount);
   const savedAfterBatch = storedSave();
@@ -89,7 +94,7 @@ async function run() {
 
   console.log(
     'Ten-draw checks passed: insufficient-funds safety, exactly ten results, in-batch duplicate handling, ' +
-    '30G duplicate refunds, saved draw count, and backward-compatible single draws.'
+    'rarity-based duplicate refunds, saved draw count, and backward-compatible single draws.'
   );
 }
 
