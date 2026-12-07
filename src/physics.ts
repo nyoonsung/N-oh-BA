@@ -566,9 +566,11 @@ export function separateActors(actors: Actor[]): void {
       if (a.z > 30 || b.z > 30) continue;
       const dx = b.x - a.x;
       const dy = (b.y - a.y) * 1.25;
-      const d = Math.hypot(dx, dy);
+      const distanceSquared = dx * dx + dy * dy;
       const min = PLAYER_RADIUS * 2 * (0.5 * (a.profile.appearance.bodyWidth + b.profile.appearance.bodyWidth)) * 0.92;
-      if (d >= min || d < 0.0001) continue;
+      // Most player pairs are far apart; reject them without calculating a square root.
+      if (distanceSquared >= min * min || distanceSquared < 1e-8) continue;
+      const d = Math.sqrt(distanceSquared);
       const overlap = (min - d) / 2;
       const ux = dx / d, uy = dy / d;
       // Use the same height/width mass estimate as movement inertia for body contact.

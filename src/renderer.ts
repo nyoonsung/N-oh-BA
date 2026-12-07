@@ -783,7 +783,20 @@ function drawActorOverlay(ctx: CanvasRenderingContext2D, actor: Actor, game: Gam
 // ---------------------------------------------------------------------------
 // Ball
 
-const ballTrail: Array<{ x: number; y: number; t: number }> = [];
+const BALL_TRAIL_CAPACITY = 8;
+const BALL_TRAIL_DURATION = 0.12;
+const ballTrailX = new Float32Array(BALL_TRAIL_CAPACITY);
+const ballTrailY = new Float32Array(BALL_TRAIL_CAPACITY);
+const ballTrailTime = new Float64Array(BALL_TRAIL_CAPACITY);
+let ballTrailStart = 0;
+let ballTrailCount = 0;
+let ballTrailLastGameTime = 0;
+
+function resetBallTrail(): void {
+  ballTrailStart = 0;
+  ballTrailCount = 0;
+  ballTrailLastGameTime = 0;
+}
 
 function drawBallShadow(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   const ball = game.ball;
@@ -798,25 +811,40 @@ function drawBallShadow(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   ctx.fill();
 }
 
-function drawBall(ctx: CanvasRenderingContext2D, game: GameEngine): void {
+function drawBall(ctx: CanvasRenderingContext2D, game: GameEngine, ballCarrier: Actor | null): void {
   const ball = game.ball;
   if (!ball) return;
   const x = Math.round(worldX(ball.x, ball.y));
   const y = Math.round(worldY(ball.y, ball.z));
+
+  if (game.gameTime < ballTrailLastGameTime) resetBallTrail();
+  ballTrailLastGameTime = game.gameTime;
   if (ball.mode === 'shot' || ball.mode === 'pass') {
-    ballTrail.push({ x, y, t: game.gameTime });
+    if (ballTrailCount === BALL_TRAIL_CAPACITY) {
+      ballTrailStart = (ballTrailStart + 1) % BALL_TRAIL_CAPACITY;
+      ballTrailCount -= 1;
+    }
+    const write = (ballTrailStart + ballTrailCount) % BALL_TRAIL_CAPACITY;
+    ballTrailX[write] = x;
+    ballTrailY[write] = y;
+    ballTrailTime[write] = game.gameTime;
+    ballTrailCount += 1;
   }
-  while (ballTrail.length && (game.gameTime - ballTrail[0].t > 0.12 || ballTrail.length > 8)) ballTrail.shift();
-  for (const p of ballTrail) {
-    const a = 1 - (game.gameTime - p.t) / 0.12;
-    ctx.fillStyle = `rgba(255,190,110,${0.35 * a})`;
-    ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
+  while (ballTrailCount > 0 && game.gameTime - ballTrailTime[ballTrailStart] > BALL_TRAIL_DURATION) {
+    ballTrailStart = (ballTrailStart + 1) % BALL_TRAIL_CAPACITY;
+    ballTrailCount -= 1;
+  }
+  for (let i = 0; i < ballTrailCount; i += 1) {
+    const index = (ballTrailStart + i) % BALL_TRAIL_CAPACITY;
+    const alpha = 1 - (game.gameTime - ballTrailTime[index]) / BALL_TRAIL_DURATION;
+    ctx.fillStyle = `rgba(255,190,110,${0.35 * alpha})`;
+    ctx.fillRect(ballTrailX[index] - 3, ballTrailY[index] - 3, 6, 6);
   }
   const spinFrame = ball.mode === 'held'
     ? Math.floor(game.gameTime * 10)
     : Math.floor(game.gameTime * Math.max(4, Math.abs(ball.spin) * 2 + Math.hypot(ball.vx, ball.vy) / 40));
   ctx.drawImage(getBallSprite(spinFrame), x - BALL_ANCHOR, y - BALL_ANCHOR);
-  if (game.onFireTeam !== null && ball.ownerId && game.actors.find((a) => a.id === ball.ownerId)?.team === game.onFireTeam) {
+  if (game.onFireTeam !== null && ball.ownerId && ballCarrier?.id === ball.ownerId && ballCarrier.team === game.onFireTeam) {
     const f = Math.floor(game.gameTime * 14) % 3;
     rect(ctx, x - 3 + f, y - 10 - f, 2, 3, '#ffb437');
     rect(ctx, x + 2 - f, y - 9, 2, 2, '#ff6d45');
@@ -1150,7 +1178,7 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
     if (drawable.kind === 'actor' && drawable.actor) drawActor(ctx, drawable.actor, game, ballCarrier);
     else if (drawable.kind === 'backboard' && drawable.hoop) drawBackboardAndBackRim(ctx, drawable.hoop, game);
     else if (drawable.kind === 'rim' && drawable.hoop) drawNetAndFrontRim(ctx, drawable.hoop, game);
-    else if (drawable.kind === 'ball') drawBall(ctx, game);
+    else if (drawable.kind === 'ball') drawBall(ctx, game, ballCarrier);
   }
   for (const actor of game.actors) drawActorOverlay(ctx, actor, game);
 
