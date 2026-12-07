@@ -107,6 +107,30 @@ assert.equal(intermissionGame.quarterBreak, false);
 assert.equal(intermissionGame.quarter, 2);
 assert.equal(intermissionGame.timeLeft, 120, 'Q2 must receive a fresh two-minute clock.');
 
+// Simulate a lost shot-completion callback near the final buzzer. The match
+// must recover to a result instead of waiting forever for the orphaned shot.
+const stalledFinalGame = new GameEngine();
+stalledFinalGame.start(players.STARTER_PLAYERS.slice(0, 3), players.PLAYERS.slice(0, 3), 0.4);
+stalledFinalGame.quarter = 2;
+stalledFinalGame.score = [12, 8];
+stalledFinalGame.timeLeft = 0;
+stalledFinalGame.pendingQuarterEnd = true;
+stalledFinalGame.ball.mode = 'dead';
+const orphanedShooter = stalledFinalGame.actors.find((actor) => actor.hasBall);
+assert.ok(orphanedShooter, 'The test match must have a ball owner before simulating the stalled shot.');
+orphanedShooter.action = 'dunk';
+orphanedShooter.shot = {
+  kind: 'dunk', elapsed: 0, dunkStyle: null, manual: false, releaseAt: 1000,
+  chanceBase: 0.5, value: 2, hoopX: 1130, startX: 800, startY: 300,
+  targetX: 1145, targetY: 300
+};
+for (let frame = 0; frame < 360 && stalledFinalGame.state === 'playing'; frame += 1) {
+  stalledFinalGame.update(1 / 60);
+}
+assert.equal(stalledFinalGame.state, 'result', 'A stuck final buzzer shot must be cleared by the quarter-end failsafe.');
+assert.deepEqual(stalledFinalGame.result.score, [12, 8]);
+assert.equal(stalledFinalGame.buzzerReplay, null);
+
 // Upgrade in-progress old Finals saves and verify the new two-win clinch.
 const legacyFinals = {
   version: 1, favoriteTeamId: 'BOS', championships: 0, aiLevel: 1, seasonsPlayed: 1,
