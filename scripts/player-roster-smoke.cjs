@@ -16,7 +16,13 @@ assert.equal(STARTER_PLAYERS.length, 5, 'The game must have five starter players
 assert.equal(ALL_PLAYERS.length, 601, 'All players must include 596 draw players and 5 starters.');
 const hanYumin = STARTER_PLAYERS.find((player) => player.name === '한유민');
 const kimTaewan = STARTER_PLAYERS.find((player) => player.name === '김태완');
+const nohYoonSung = STARTER_PLAYERS.find((player) => player.name === '노윤성');
+const kimDaeHyun = STARTER_PLAYERS.find((player) => player.name === '김대현');
 assert.ok(hanYumin && kimTaewan, 'Both newly added starter players must exist.');
+assert.ok(nohYoonSung && kimDaeHyun, 'Both custom MY starters must exist.');
+assert.equal(kimDaeHyun.stats.defense, 6, '김대현 defense must be increased by one.');
+assert.equal(kimDaeHyun.appearance.heightScale, nohYoonSung.appearance.heightScale * 171 / 174,
+  'Custom player height scaling must continue to use the requested centimeter values.');
 assert.deepEqual(hanYumin.stats, { speed: 6, threePoint: 3, dunk: 1, defense: 5 });
 assert.equal(hanYumin.position, 'PG');
 assert.equal(hanYumin.number, 17);
