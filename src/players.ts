@@ -1760,16 +1760,16 @@ export const STARTER_PLAYERS: PlayerProfile[] = [
     id: 'MY-01', name: '노윤성', position: 'SF', number: 1,
     appearance: {
       skinTone: 'brown', ...BLACK_HAIR, headbandColor: '#f6f0e5', headShape: 'round', browStyle: 'normal',
-      heightScale: heightScaleFromCm(175), bodyWidth: 1.15, hairStyle: 'fade', beardStyle: 'none',
+      heightScale: heightScaleFromCm(174), bodyWidth: 1.15, hairStyle: 'fade', beardStyle: 'none',
       accessories: { armSleeve: true }
     },
-    stats: { speed: 7, threePoint: 6, dunk: 1, defense: 7 }
+    stats: { speed: 9, threePoint: 6, dunk: 1, defense: 9 }
   },
   {
     id: 'MY-02', name: '김대현', position: 'SG', number: 2,
     appearance: {
       skinTone: 'brown', ...BLACK_HAIR, headbandColor: '#f6f0e5', headShape: 'round', browStyle: 'unibrow',
-      heightScale: heightScaleFromCm(170), bodyWidth: 1.0, hairStyle: 'buzz', beardStyle: 'stubble',
+      heightScale: heightScaleFromCm(171), bodyWidth: 1.0, hairStyle: 'buzz', beardStyle: 'stubble',
       accessories: { goggles: true }
     },
     stats: { speed: 6, threePoint: 5, dunk: 1, defense: 5 }
