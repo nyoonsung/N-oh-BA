@@ -124,7 +124,15 @@ assert.match(physicsSource, /getShotBallHandOffset\(owner\.profile, owner\.view,
 const gameSource = fs.readFileSync(path.join(process.cwd(), 'src/game.ts'), 'utf8');
 const aiSource = fs.readFileSync(path.join(process.cwd(), 'src/ai.ts'), 'utf8');
 assert.match(gameSource, /chance \+= getThreePointSkillBonus\(threePointSkill\)/, "Live 3PT results must apply the player's stat bonus");
+assert.match(gameSource, /chance = applyShotChanceBalance\(chance, plan\.startX, plan\.hoopX, plan\.value\)/,
+  'Live user and AI shots must use the shared accuracy and backcourt rules.');
+assert.match(gameSource, /getMissShotAim\(actor\.x, actor\.y, hoop\.x, hoop\.y, missDistance, along, lateral\)/,
+  'Misses must be aimed outside the scoring cylinder rather than inside the rim.');
+assert.match(gameSource, /plan\.chanceBase \* SHOT_CHANCE_MULTIPLIER/,
+  'Dunks must receive the same modest success-rate reduction.');
 assert.match(aiSource, /getThreePointSkillBonus\(threePointSkill\)/, 'AI shot evaluation must use the same 3PT stat curve');
+assert.match(aiSource, /applyShotChanceBalance\(chance, shooter\.x, hoopX, value\)/,
+  'AI shot evaluation must use the same shared accuracy/backcourt balance.');
 assert.match(gameSource, /clamp\(chance, inBackcourt \? 0\.000001 : 0\.03, 0\.97\)/, 'Live backcourt attempts must not receive a generous probability floor');
 assert.match(aiSource, /applyBackcourtPenalty && inBackcourt \? 0\.000001 : 0\.04/, 'AI must not inflate backcourt shot odds with a probability floor');
 assert.match(gameSource, /updateHeldBall\(ball, actor\);\s*actor\.shot = null;/, 'Ball must be snapped to the live hand pose immediately before release');
