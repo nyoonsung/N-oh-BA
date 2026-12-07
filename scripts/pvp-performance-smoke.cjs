@@ -86,7 +86,8 @@ assert.match(game, /const particleLimit = this\.networkMode \? 120 : 320/, 'PVP 
 assert.match(game, /const drag = Math\.pow\(0\.91, dt \* 60\)/, 'particle drag should be computed once per tick');
 assert.match(game, /this\.particles\.length = particleWrite/, 'particle expiry should compact in place');
 assert.match(game, /this\.texts\.length = textWrite/, 'floating-text expiry should compact in place');
-assert.match(game, /const ballCarrier = this\.actors\.find/, 'ball carrier should be found once per simulation tick');
+assert.match(game, /let ballCarrier = this\.findBallCarrier\(\)/, 'ball carrier should be resolved once per simulation tick through the roster index.');
+assert.match(game, /this\.updateView\(actor, dt, ballCarrier \?\? undefined\)/, 'the shared carrier should be reused for each actor view update.');
 assert.match(game, /private readonly aiTeamActors: \[Actor\[\], Actor\[\]\]/, 'team actor partitions should be reused');
 assert.match(game, /private readonly actorById = new Map<string, Actor>/, 'match actors should have a stable ID lookup for hot-path access.');
 assert.match(game, /this\.actorById\.get\(this\.controlledId\)/, 'local actor lookup should use the stable actor index.');
