@@ -1011,7 +1011,7 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
   'R. LaFrentz': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#98724d', hairAccentColor: '#c9a575', facialHairColor: '#80654c', headShape: 'long' },
   'T. Thompson C': { hairStyle: 'short', beardStyle: 'goatee', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'round' },
   'J. Thompson C': { hairStyle: 'short', beardStyle: 'stubble', hairColor: '#49352d', hairAccentColor: '#98704d', facialHairColor: '#59402f', headShape: 'square' },
-  'K. Perkins C': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },,
+  'K. Perkins C': { hairStyle: 'short', beardStyle: 'full_beard', hairColor: '#17151a', hairAccentColor: '#51413a', facialHairColor: '#211a1b', headShape: 'square', armTattoos: true },
   "J. Teague": { hairStyle: "short", beardStyle: "goatee", hairColor: "#49352d", hairAccentColor: "#98704d", facialHairColor: "#59402f", headShape: "round", wristbands: true },
   "D. Collison": { hairStyle: "short", beardStyle: "stubble", hairColor: "#49352d", hairAccentColor: "#98704d", facialHairColor: "#59402f", headShape: "round", wristbands: true },
   "E. Bledsoe": { hairStyle: "fade", beardStyle: "goatee", hairColor: "#17151a", hairAccentColor: "#514039", facialHairColor: "#211a1b", headShape: "round", armTattoos: true },
@@ -1134,7 +1134,7 @@ const SIGNATURE_STAT_OVERRIDES: Record<string, Partial<PlayerProfile['stats']>> 
   'D. Rodman': { speed: 8.5, threePoint: 3.0, dunk: 7.3, defense: 10.0 },
   // Dirk's elite floor-spacing and touch are signature traits; the remaining ratings
   // reflect his size, functional mobility, interior finishing and sound positioning.
-  'D. Nowitzki': { speed: 7.5, threePoint: 10.0, dunk: 8.0, defense: 8.5 },,
+  'D. Nowitzki': { speed: 7.5, threePoint: 10.0, dunk: 8.0, defense: 8.5 },
   "J. Teague": { speed: 7.8, threePoint: 7.3, dunk: 6.5, defense: 6.5 },
   "D. Collison": { speed: 8.2, threePoint: 6.8, dunk: 5.5, defense: 6.5 },
   "E. Bledsoe": { speed: 8.6, threePoint: 6.0, dunk: 8.4, defense: 7.2 },
