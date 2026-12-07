@@ -4,7 +4,7 @@ import {
   aiBlockReactionDelay, aiBlockTriggerChance, aiBlockTriggerReach,
   aiStealTriggerChance, aiStealTriggerReach
 } from './defense';
-import { HOOPS, PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH, applyBackcourtShotPenalty, clamp, distance2D, getShotDistanceMultiplier, isBackcourtShot, isThreePointSpot } from './constants';
+import { HOOPS, PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH, applyShotChanceBalance, clamp, distance2D, getShotDistanceMultiplier, isBackcourtShot, isThreePointSpot } from './constants';
 import type { Actor, Ball } from './physics';
 
 export interface AIIntent {
@@ -87,7 +87,7 @@ export function estimateShotChance(shooter: Actor, opponents: Actor[], hoopX: nu
   if (applyBackcourtPenalty) {
     chance *= getShotDistanceMultiplier(distance);
     if (value === 3) chance = chance * 0.65 + getThreePointSkillBonus(threePointSkill);
-    chance = applyBackcourtShotPenalty(chance, shooter.x, hoopX);
+    chance = applyShotChanceBalance(chance, shooter.x, hoopX, value);
   }
   return { chance: clamp(chance, applyBackcourtPenalty && inBackcourt ? 0.000001 : 0.04, 0.95), value, distance, nearestDefender: contest };
 }
