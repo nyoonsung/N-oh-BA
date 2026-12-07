@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, STARTER_IDS, addPlayersToCollection, normalizePlayerCollection, calculatePlayerSale, calculatePlayerSales, rollDraw, type MatchOutcome } from '../src/economy';
+import { DRAW_COST, DRAW_TEN_COST, MATCH_REWARD, STARTER_IDS, addPlayersToCollection, normalizePlayerCollection, calculatePlayerSale, calculatePlayerSales, getDuplicateRefund, rollDraw, type MatchOutcome } from '../src/economy';
 import { getTeam, normalizeLeagueCareer, settleSeasonAwardRewards, type LeagueCareer } from '../src/league';
 import { findPlayer } from '../src/players';
 import { getActiveTeamSynergy } from '../src/synergy';
@@ -863,7 +863,7 @@ export class Directory extends DurableObject<Env> {
     for (let i = 0; i < count; i += 1) {
       const { player, rarity } = rollDraw();
       const isNew = !save.owned.includes(player.id);
-      const refund = isNew ? 0 : DUPLICATE_REFUND;
+      const refund = isNew ? 0 : getDuplicateRefund(rarity);
       if (isNew) save.owned.push(player.id);
       else refundTotal += refund;
       save.collection = addPlayersToCollection(save.collection, [player.id]);
