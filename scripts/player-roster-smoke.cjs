@@ -659,6 +659,11 @@ const tierFor = (name) => {
 assert.equal(tierFor('S. Curry'), 'legend', 'Stephen Curry must remain legend through elite game ratings plus career recognition.');
 assert.equal(tierFor('R. Westbrook'), 'legend', 'Russell Westbrook must receive the explicit Legend career classification.');
 assert.equal(tierFor('T. Haliburton'), 'epic', 'Tyrese Haliburton keeps his previous Epic tier without a rating boost.');
+const jamesHarden = playerByName('J. Harden');
+assert.deepEqual(jamesHarden.stats, { speed: 8.4, threePoint: 9.5, dunk: 6.0, defense: 6.6 }, 'James Harden must retain his signature ratings without generic roster nerfs.');
+assert.equal(playerOverallRating(jamesHarden), 8.47, 'James Harden must have the expected position-weighted ability score.');
+assert.equal(rarityScore(jamesHarden), 8.72, 'James Harden must receive the 0.25 all-time career bonus.');
+assert.equal(tierFor('J. Harden'), 'legend', 'James Harden must be classified as a Legend.');
 assert.ok(playerOverallRating(PLAYERS.find((player) => player.name === 'S. Curry')) >= 8.4, 'Stephen Curry must retain a top game-ability rating.');
 assert.ok(rarityScore(PLAYERS.find((player) => player.name === 'S. Curry')) > playerOverallRating(PLAYERS.find((player) => player.name === 'S. Curry')), 'Career recognition must be a small additive correction, not a replacement rating.');
 assert.equal(tierFor('D. Curry'), 'rare', 'Dell Curry must be rare.');
