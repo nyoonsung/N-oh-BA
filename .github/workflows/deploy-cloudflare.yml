@@ -41,6 +41,9 @@ jobs:
       - name: Verify buzzer replay timing and camera
         if: env.HAS_TOKEN == 'true'
         run: npm run test:buzzer
+      - name: Verify completed match result and reward flow
+        if: env.HAS_TOKEN == 'true'
+        run: npm run test:match-end
       - name: Verify stamina, quarter intermission and Finals format
         if: env.HAS_TOKEN == 'true'
         run: |
