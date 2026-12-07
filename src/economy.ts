@@ -203,11 +203,19 @@ const CAREER_ELITE_IDS = new Set<string>([
   ...ids('C', [1,11,12,13,14,15,16,17,18,19,24,25,37,38])
 ]);
 
-// Explicit all-time Legend exceptions are reserved for transcendent, signature-impact careers.
-// Their rarity is a named historical classification rather than an inflated shooting rating.
+// Explicit all-time Legend exceptions recognize historically transcendent careers
+// that the game's four available attributes cannot fully represent.
 const CAREER_LEGEND_IDS = new Set<string>([
-  ...ids('PG', [5]),
-  ...ids('PF', [14])
+  ...ids('PG', [5,13]),       // Russell Westbrook, Magic Johnson
+  ...ids('SF', [10]),         // Larry Bird
+  ...ids('PF', [14]),         // Dirk Nowitzki
+  ...ids('C', [11,13])        // Kareem Abdul-Jabbar, Bill Russell
+]);
+
+// Rodman's elite defense and rebounding are underrepresented by the four-stat model.
+// Keep his game ratings intact while guaranteeing an Epic floor.
+const CAREER_EPIC_IDS = new Set<string>([
+  ...ids('PF', [16])          // Dennis Rodman
 ]);
 
 // Previous star-career group: a +0.05 score adjustment only.
@@ -220,13 +228,21 @@ const CAREER_STAR_IDS = new Set<string>([
 ]);
 
 const rosterIds = new Set(PLAYERS.map((player) => player.id));
-for (const [label, group] of [['커리어 엘리트', CAREER_ELITE_IDS], ['커리어 스타', CAREER_STAR_IDS], ['전설 등급 예외', CAREER_LEGEND_IDS]] as const) {
+for (const [label, group] of [
+  ['커리어 엘리트', CAREER_ELITE_IDS],
+  ['커리어 스타', CAREER_STAR_IDS],
+  ['전설 등급 예외', CAREER_LEGEND_IDS],
+  ['에픽 등급 예외', CAREER_EPIC_IDS]
+] as const) {
   for (const id of group) {
     if (!rosterIds.has(id)) throw new Error('커리어 보정표에 존재하지 않는 선수가 있습니다: ' + label + ' / ' + id);
   }
 }
 for (const id of CAREER_ELITE_IDS) {
   if (CAREER_STAR_IDS.has(id)) throw new Error('커리어 보정 등급 중복: ' + id);
+}
+for (const id of CAREER_EPIC_IDS) {
+  if (CAREER_LEGEND_IDS.has(id)) throw new Error('커리어 등급 예외 중복: ' + id);
 }
 
 /** Position-weighted game ability score, before any career adjustment. */
@@ -253,7 +269,7 @@ export function rarityOf(player: PlayerProfile): Rarity {
   if (CAREER_LEGEND_IDS.has(player.id)) return 'legend';
   const score = rarityScore(player);
   if (score >= 8.65) return 'legend';
-  if (score >= 8.05) return 'epic';
+  if (score >= 8.05 || CAREER_EPIC_IDS.has(player.id)) return 'epic';
   if (score >= 7.40 || CAREER_ELITE_IDS.has(player.id)) return 'rare';
   return 'common';
 }
