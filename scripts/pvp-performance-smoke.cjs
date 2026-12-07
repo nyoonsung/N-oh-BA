@@ -25,6 +25,14 @@ assert.match(main, /message\.type === 'frames'/, 'client should accept batched a
 assert.match(main, /PVP_RENDER_INTERVAL = 1000 \/ 60/, 'PVP rendering should be capped at 60 FPS');
 assert.match(main, /PVP_REDUCED_RENDER_INTERVAL = 1000 \/ 30/, 'PVP should reduce draw submissions during sustained device overload');
 assert.match(main, /function observePvpRenderLoad\(elapsed: number\)/, 'PVP draw rate should adapt to sustained frame pressure');
+
+assert.match(main, /function startFrameLoop\\(\\): void/, 'the game loop should start only when gameplay becomes active.');
+assert.match(main, /function stopFrameLoop\\(\\): void/, 'the game loop should be stoppable when gameplay is idle.');
+assert.match(main, /if \\(!frameLoopRunning\\) return;/, 'a queued animation callback must not restart a stopped game loop.');
+assert.match(main, /document\\.visibilityState === 'visible'[\\s\\S]*?startFrameLoop\\(\\)/, 'foreground resume should restart gameplay without hidden-tab catch-up.');
+assert.match(main, /document\\.visibilityState === 'hidden'[\\s\\S]*?stopFrameLoop\\(\\)/, 'background tabs should stop the animation and input loop.');
+assert.match(main, /function requestQuarterContinue[\\s\\S]*?game\\.continueQuarter\\(\\);[\\s\\S]*?startFrameLoop\\(\\)/, 'normal matches should restart after the user resumes from quarter break.');
+assert.match(main, /if \\(game\\.quarterBreak\\) \\{[\\s\\S]*?stopFrameLoop\\(\\);[\\s\\S]*?return;/, 'non-network matches should stop rendering while waiting at the quarter break.');
 assert.match(main, /pvpStableFrameSeconds >= 3/, 'full draw rate should recover only after sustained stable frames');
 assert.match(main, /observePvpRenderLoad\(elapsed\)/, 'PVP frame pressure should be sampled in the main loop');
 assert.match(main, /GAME_RENDER_INTERVAL = 1000 \/ 60/, 'all other game modes should render at no more than 60 FPS');
