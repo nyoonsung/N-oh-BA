@@ -6,7 +6,7 @@ import {
   getGold, getOwnedPlayers, getCollectedPlayers, isOwned, collectionCount, getSavedLineup, ownedCount, poolSize, rarityOf, sortPlayersByRarity, saveLineup, sellOwnedPlayer, sellOwnedPlayers, totalPlayerCount, type DrawResult
 } from './progress';
 import { localizePlayerName } from './localization';
-import { applyTeamSynergy, getActiveTeamSynergy, getEligibleTeamSynergies, getTeamSynergyProgress, getTeamSynergiesForPlayer, TEAM_SYNERGIES, ALL_SYNERGIES } from './synergy';
+import { applyTeamSynergies, getActiveTeamSynergies, getEligibleTeamSynergies, getTeamSynergyProgress, getTeamSynergiesForPlayer, TEAM_SYNERGIES, ALL_SYNERGIES } from './synergy';
 import { drawPlayerPortrait } from './player-sprite';
 import { prewarmPlayerSprites, trimPlayerSpriteCache } from './pixel-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
@@ -1538,7 +1538,7 @@ function renderLineup(): void {
     selectedTeamSynergyId = eligibleSynergies.length === 1 ? eligibleSynergies[0].id : null;
   }
   if (eligibleSynergies.length === 1) selectedTeamSynergyId = eligibleSynergies[0].id;
-  const activeSynergy = getActiveTeamSynergy(selectedPlayers, selectedTeamSynergyId);
+  const activeSynergies = getActiveTeamSynergies(selectedPlayers, selectedTeamSynergyId);
   const progress = getTeamSynergyProgress(selectedPlayers)
     .filter((entry) => entry.matchedCount >= (entry.kind === 'family' ? 1 : 2) && !entry.eligible)
     .sort((a, b) => b.matchedCount - a.matchedCount)
@@ -1552,10 +1552,14 @@ function renderLineup(): void {
     }).join('') + '</div></details>';
 
   if (eligibleSynergies.length > 0) {
-    const prompt = eligibleSynergies.length > 1 && !activeSynergy
-      ? '<p class="lineup-synergy-note">여러 시즌 조건이 겹쳤어. 적용할 팀 시너지를 골라 줘.</p>'
-      : eligibleSynergies.length > 1
-        ? '<p class="lineup-synergy-note">선택한 시즌 시너지만 경기 중 적용돼.</p>'
+    const hasStackable = eligibleSynergies.some((synergy) => synergy.stackable);
+    const selectableCount = eligibleSynergies.filter((synergy) => !synergy.stackable).length;
+    const prompt = hasStackable
+      ? '<p class="lineup-synergy-note">특별 시너지는 조건을 만족하면 함께 발동해. 겹치는 시즌 시너지는 별도로 선택할 수 있어.</p>'
+      : selectableCount > 1 && activeSynergies.length === 0
+        ? '<p class="lineup-synergy-note">여러 시즌 조건이 겹쳤어. 적용할 팀 시너지를 골라 줘.</p>'
+        : selectableCount > 1
+          ? '<p class="lineup-synergy-note">선택한 시즌 시너지만 경기 중 적용돼.</p>'
         : eligibleSynergies[0].kind === 'family'
         ? '<p class="lineup-synergy-note">가족 구성원 조합 완성! 가족 시너지가 경기 중 적용돼.</p>'
         : eligibleSynergies[0].kind === 'national'
@@ -1565,12 +1569,12 @@ function renderLineup(): void {
       '<div class="lineup-synergy-heading"><strong>LINEUP SYNERGY</strong><span>조합 완성 · ' + eligibleSynergies.length + '개 가능</span></div>' +
       prompt +
       '<div class="lineup-synergy-options">' + eligibleSynergies.map((synergy) => {
-        const selected = activeSynergy?.id === synergy.id;
+        const selected = activeSynergies.some((active) => active.id === synergy.id);
         return '<button type="button" class="lineup-synergy-choice ' + (selected ? 'is-selected' : '') +
           '" data-synergy-choice="' + synergy.id + '" aria-pressed="' + selected + '">' +
           '<span class="lineup-synergy-choice-name">' + synergy.name + '</span>' +
           '<span class="lineup-synergy-choice-bonus">' + synergy.bonusLabel + '</span>' +
-          '<span class="lineup-synergy-choice-action">' + (selected ? '적용 중' : '이 시너지 선택') + '</span></button>';
+          '<span class="lineup-synergy-choice-action">' + (selected ? '적용 중' : synergy.stackable ? '조건 달성 시 자동 발동' : '이 시너지 선택') + '</span></button>';
       }).join('') + '</div>' + synergyCatalog;
   } else {
     lineupSynergyPanel.innerHTML =
@@ -1606,6 +1610,8 @@ lineupSynergyPanel.addEventListener('click', (event) => {
   if (!button) return;
   const chosenId = button.dataset.synergyChoice;
   if (!chosenId || !getEligibleTeamSynergies(selectedPlayers).some((synergy) => synergy.id === chosenId)) return;
+  const chosenSynergy = getEligibleTeamSynergies(selectedPlayers).find((synergy) => synergy.id === chosenId);
+  if (chosenSynergy?.stackable) return;
   selectedTeamSynergyId = chosenId;
   renderLobby();
 });
@@ -1764,16 +1770,16 @@ function launchMatch(
         : getPracticeAwayTeamId(homeTeamId);
   matchHomeTeamId = homeTeamId;
   matchAwayTeamId = awayTeamId;
-  const homeSynergy = mode === 'league' ? null : getActiveTeamSynergy(
+  const homeSynergies = mode === 'league' ? [] : getActiveTeamSynergies(
     userRoster,
     mode === 'pvp' ? homeSynergyId : selectedTeamSynergyId
   );
-  const awaySynergy = mode === 'league' ? null : getActiveTeamSynergy(
+  const awaySynergies = mode === 'league' ? [] : getActiveTeamSynergies(
     opponentRoster,
     mode === 'pvp' ? awaySynergyId : null
   );
-  const boostedHomeRoster = applyTeamSynergy(userRoster, homeSynergy);
-  const boostedAwayRoster = applyTeamSynergy(opponentRoster, awaySynergy);
+  const boostedHomeRoster = applyTeamSynergies(userRoster, homeSynergies);
+  const boostedAwayRoster = applyTeamSynergies(opponentRoster, awaySynergies);
   const activeHomeRoster = mode === 'league' ? boostedHomeRoster : dressRosterForTeam(boostedHomeRoster, homeTeamId, 'association');
   const activeAwayRoster = mode === 'league' ? boostedAwayRoster : dressRosterForTeam(boostedAwayRoster, awayTeamId, 'icon');
   setScoreboardTeams(
