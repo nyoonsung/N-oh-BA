@@ -109,7 +109,7 @@ assert.match(game, /teammates: awayActors, opponents: homeActors/, 'away AI shou
 assert.match(ai, /ctx\.teammates \?\? actors\.filter/, 'AI should reuse supplied teammate lists');
 assert.match(ai, /ctx\.opponents \?\? actors\.filter/, 'AI should reuse supplied opponent lists');
 assert.match(ai, /ctx\.ballCarrier !== undefined \? ctx\.ballCarrier/, 'AI actors should share a single per-step ball-carrier lookup.');
-assert.match(ai, /const ownDistance = distance2D\(actor\.x, actor\.y, px, py\)/, 'rebound ranking should avoid a sorting allocation');
+assert.match(ai, /const ownDistanceSquared = distanceSquared2D\(actor\.x, actor\.y, px, py\)/, 'rebound ranking should use squared distances without a sorting allocation');
 assert.doesNotMatch(ai, /const chasers = \[\.\.\.actors\]\.sort/, 'AI should not sort a new chaser array each frame');
 assert.doesNotMatch(ai, /opponents\.slice\(\)\.sort/, 'AI defensive matching should reuse sorted roster order');
 assert.match(renderer, /playerOverlayLabelCache/, 'player name measurements should be cached for rendering');
