@@ -772,7 +772,15 @@ let pvpJitterEstimateMs = 0;
 const PVP_MAX_PENDING_INPUT_FRAMES = 180;
 const PVP_MAX_SIMULATION_STEPS_PER_FRAME = 4;
 const PVP_FRAME_QUEUE_CAPACITY = 600;
-const pvpFrameQueue: Array<PvpFramePair | undefined> = new Array(PVP_FRAME_QUEUE_CAPACITY);
+const EMPTY_PVP_INPUT: GameInput = {
+  moveX: 0, moveY: 0, turbo: false, passPressed: false,
+  shootPressed: false, shootHeld: false, shootReleased: false, switchPressed: false
+};
+// Allocate the fixed-step ring once; incoming frames only overwrite these slots.
+const pvpFrameQueue: PvpFramePair[] = Array.from({ length: PVP_FRAME_QUEUE_CAPACITY }, () => ({
+  frame: -1, home: EMPTY_PVP_INPUT, away: EMPTY_PVP_INPUT,
+  homeSentAt: undefined, awaySentAt: undefined
+}));
 
 function queuePvpFrame(
   frame: number,
@@ -785,13 +793,23 @@ function queuePvpFrame(
       frame >= pvpNextIncomingFrame + PVP_FRAME_QUEUE_CAPACITY) return;
   const index = frame % PVP_FRAME_QUEUE_CAPACITY;
   const queued = pvpFrameQueue[index];
-  if (queued && queued.frame !== frame && queued.frame >= pvpNextIncomingFrame) return;
-  pvpFrameQueue[index] = { frame, home, away, homeSentAt, awaySentAt };
+  if (queued.frame !== -1 && queued.frame !== frame && queued.frame >= pvpNextIncomingFrame) return;
+  queued.frame = frame;
+  queued.home = home;
+  queued.away = away;
+  queued.homeSentAt = homeSentAt;
+  queued.awaySentAt = awaySentAt;
   observePvpRoundTrip(pvpRole === 'guest' ? awaySentAt : homeSentAt);
 }
 
 function clearPvpFrameQueue(): void {
-  pvpFrameQueue.fill(undefined);
+  for (const pair of pvpFrameQueue) {
+    pair.frame = -1;
+    pair.home = EMPTY_PVP_INPUT;
+    pair.away = EMPTY_PVP_INPUT;
+    pair.homeSentAt = undefined;
+    pair.awaySentAt = undefined;
+  }
 }
 
 /** Check only the small contiguous prefix needed by the lockstep playout buffer. */
@@ -799,7 +817,7 @@ function hasPvpBufferedFrames(required: number): boolean {
   for (let offset = 0; offset < required; offset += 1) {
     const frame = pvpNextIncomingFrame + offset;
     const queued = pvpFrameQueue[frame % PVP_FRAME_QUEUE_CAPACITY];
-    if (!queued || queued.frame !== frame) return false;
+    if (queued.frame !== frame) return false;
   }
   return true;
 }
@@ -3354,7 +3372,7 @@ function frame(timestamp: number): void {
         }
         const queueIndex = pvpNextIncomingFrame % PVP_FRAME_QUEUE_CAPACITY;
         const pair = pvpFrameQueue[queueIndex];
-        if (!hasPvpBufferedFrames(pvpTargetBufferFrames + 1) || !pair || pair.frame !== pvpNextIncomingFrame) break;
+        if (!hasPvpBufferedFrames(pvpTargetBufferFrames + 1) || pair.frame !== pvpNextIncomingFrame) break;
         if (pvpRandomState) {
           const previousRandomState = swapGameRandomState(pvpRandomState);
           try {
@@ -3363,7 +3381,11 @@ function frame(timestamp: number): void {
             swapGameRandomState(previousRandomState);
           }
         }
-        pvpFrameQueue[queueIndex] = undefined;
+        pair.frame = -1;
+        pair.home = EMPTY_PVP_INPUT;
+        pair.away = EMPTY_PVP_INPUT;
+        pair.homeSentAt = undefined;
+        pair.awaySentAt = undefined;
         pvpNextIncomingFrame += 1;
         pvpSimulationAccumulator -= FIXED_DT;
         steps += 1;

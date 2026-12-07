@@ -34,7 +34,10 @@ assert.match(main, /hasPvpBufferedFrames\(pvpTargetBufferFrames \+ 1\)/, 'PVP si
 assert.match(main, /sentAt: performance\.now\(\)/, 'PVP inputs should carry a local monotonic send timestamp');
 assert.match(main, /observePvpRoundTrip\(/, 'PVP should adapt its buffer from measured round-trip delay variation');
 assert.match(main, /PVP_FRAME_QUEUE_CAPACITY = 600/, 'incoming PVP frames should use a bounded queue');
-assert.match(main, /pvpFrameQueue: Array<PvpFramePair \| undefined>/, 'incoming PVP frames should use a ring buffer');
+assert.match(main, /pvpFrameQueue: PvpFramePair\[\]/, 'incoming PVP frames should use a preallocated ring buffer');
+assert.match(main, /Array\.from\(\{ length: PVP_FRAME_QUEUE_CAPACITY \}/, 'PVP frame slots should be allocated once per page');
+assert.match(main, /queued\.frame = frame/, 'incoming frame data should overwrite a reusable ring slot');
+assert.doesNotMatch(main, /pvpFrameQueue\.fill\(undefined\)/, 'PVP frame cleanup should retain reusable slot objects');
 assert.match(main, /pvpFrameQueue\[queueIndex\]/, 'PVP simulation should consume frames by ring-buffer index');
 assert.match(main, /function queuePvpFrame\(/, 'incoming frames should be range-checked before queueing');
 assert.match(main, /PVP_MAX_PENDING_INPUT_FRAMES = 180/, 'outgoing pending inputs should have a hard upper bound');
