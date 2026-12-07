@@ -58,7 +58,7 @@ for (const rating of [5, 6.5, 7.5, 8, 9, 10]) {
 assert.equal(dunking.getDunkAnimationFrame(0, 0.5), 0, 'Dunk animation should start on frame zero');
 assert.equal(dunking.getDunkAnimationFrame(0.5, 0.5), 11, 'Dunk animation should end on frame eleven');
 assert.equal(dunking.getDunkAnimationFrame(-1, 0.5), 0, 'Dunk frames must clamp before the start');
-assert.equal(dunking.getDunkAnimationFrame(2, 0.5), 7, 'Dunk frames must clamp after the end');
+assert.equal(dunking.getDunkAnimationFrame(2, 0.5), 11, 'Dunk frames must clamp after the end');
 let previousFrame = -1;
 for (let sample = 0; sample <= 100; sample += 1) {
   const frame = dunking.getDunkAnimationFrame(sample / 100 * 0.5, 0.5);
