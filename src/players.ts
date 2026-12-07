@@ -927,6 +927,19 @@ const SIGNATURE_STAT_OVERRIDES: Record<string, Partial<PlayerProfile['stats']>> 
   // Harden's prime combines elite change-of-pace ball handling and step-back shooting
   // with strong finishing and adequate positional defense; preserve these signature ratings.
   'J. Harden': { speed: 8.4, threePoint: 9.5, dunk: 6.0, defense: 6.6 },
+  // Magic's open-court pace and all-around athleticism stand out; passing is not a
+  // separate attribute in this game, so avoid falsely turning him into a 3-point specialist.
+  'M. Johnson': { speed: 9.3, threePoint: 7.4, dunk: 7.5, defense: 8.5 },
+  // Bird's elite shooting and high-level team defense outweigh his relatively modest speed;
+  // his passing and rebounding are not represented by the four available attributes.
+  'L. Bird': { speed: 7.4, threePoint: 9.8, dunk: 7.0, defense: 8.8 },
+  // Kareem's scoring is modeled through dominant interior finishing, not invented 3-point range.
+  'K. Abdul-Jabbar': { speed: 7.3, threePoint: 4.0, dunk: 9.3, defense: 9.9 },
+  // Russell's mobility, rim protection and defensive presence are elite; his outside shot is low.
+  'B. Russell': { speed: 8.8, threePoint: 3.2, dunk: 8.8, defense: 10.0 },
+  // Rodman's greatest value is defense and rebounding, not perimeter scoring.
+  // Rebounding has no dedicated stat yet, so keep that strength distinct from shooting.
+  'D. Rodman': { speed: 8.5, threePoint: 3.0, dunk: 7.3, defense: 10.0 },
   // Dirk's elite floor-spacing and touch are signature traits; the remaining ratings
   // reflect his size, functional mobility, interior finishing and sound positioning.
   'D. Nowitzki': { speed: 7.5, threePoint: 10.0, dunk: 8.0, defense: 8.5 },
