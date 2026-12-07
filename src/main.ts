@@ -2557,10 +2557,16 @@ function setPaused(value: boolean): void {
   syncQuarterBreakOverlay();
 }
 
+let lastQuarterBreakUiState = '';
 function syncQuarterBreakOverlay(): void {
   const active = !!game?.quarterBreak && !showResult;
+  const connected = matchMode === 'pvp' && pvpStarted && pvpSocket?.readyState === WebSocket.OPEN;
+  const overlayOpen = paused || active || !resultOverlay.hidden;
+  const uiState = [active, overlayOpen, matchMode, connected, pvpQuarterWaiting, pvpResumeAtFrame !== null].join('|');
+  if (uiState === lastQuarterBreakUiState) return;
+  lastQuarterBreakUiState = uiState;
   quarterBreakOverlay.hidden = !active;
-  gameScreen.classList.toggle('overlay-open', paused || active || !resultOverlay.hidden);
+  gameScreen.classList.toggle('overlay-open', overlayOpen);
   if (!active) {
     quarterContinueButton.disabled = false;
     quarterContinueButton.textContent = '계속 진행';
@@ -2568,7 +2574,6 @@ function syncQuarterBreakOverlay(): void {
   }
 
   if (matchMode === 'pvp') {
-    const connected = pvpStarted && pvpSocket?.readyState === WebSocket.OPEN;
     quarterContinueButton.disabled = !connected || pvpQuarterWaiting;
     quarterContinueButton.textContent = pvpQuarterWaiting ? '상대방 대기 중...' : '계속 진행';
     quarterBreakNote.textContent = !connected
@@ -2617,11 +2622,22 @@ document.querySelector<HTMLButtonElement>('#quit-btn')!.addEventListener('click'
 );
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') void sendPresenceHeartbeat();
+  if (document.visibilityState === 'visible') {
+    // Restart the clock from the first foreground frame; never simulate a hidden-tab backlog.
+    lastFrame = 0;
+    accumulator = 0;
+    pvpSendAccumulator = 0;
+    pvpSimulationAccumulator = 0;
+    void sendPresenceHeartbeat();
+  }
   if (document.visibilityState === 'hidden') {
     // Switching apps, opening the iPad app switcher or locking the screen.
     if (canPause()) setPaused(true);
     else clearInputs();
+    lastFrame = 0;
+    accumulator = 0;
+    pvpSendAccumulator = 0;
+    pvpSimulationAccumulator = 0;
   }
 });
 
@@ -2766,8 +2782,17 @@ function releaseTouchInputs(): void {
 
 // Context-sensitive labels: shoot / pass on offense, block / steal on defense.
 let lastLabelMode = '';
-function syncTouchLabels(): void {
-  if (!touchMode || !game) return;
+let lastTouchLabelCheckAt = 0;
+function syncTouchLabels(force = false): void {
+  if (!touchMode || !game) {
+    lastLabelMode = '';
+    lastTouchLabelCheckAt = 0;
+    return;
+  }
+  const now = performance.now();
+  // The touch action label only needs possession-level refreshes, not 60 DOM reads per second.
+  if (!force && now - lastTouchLabelCheckAt < 100) return;
+  lastTouchLabelCheckAt = now;
   const mode = game.controlledActor?.hasBall ? 'offense' : 'defense';
   if (mode === lastLabelMode) return;
   lastLabelMode = mode;
