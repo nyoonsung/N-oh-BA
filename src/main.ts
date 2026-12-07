@@ -6,7 +6,7 @@ import {
   getGold, getOwnedPlayers, getCollectedPlayers, isOwned, collectionCount, getSavedLineup, ownedCount, poolSize, rarityOf, sortPlayersByRarity, saveLineup, sellOwnedPlayer, sellOwnedPlayers, totalPlayerCount, type DrawResult
 } from './progress';
 import { localizePlayerName } from './localization';
-import { applyTeamSynergies, getActiveTeamSynergies, getEligibleTeamSynergies, getTeamSynergyProgress, getTeamSynergiesForPlayer, TEAM_SYNERGIES, ALL_SYNERGIES } from './synergy';
+import { applyTeamSynergies, getActiveTeamSynergies, getEligibleTeamSynergies, getTeamSynergyProgress, getTeamSynergiesForPlayer, requiresTeamSynergyChoice, TEAM_SYNERGIES, ALL_SYNERGIES } from './synergy';
 import { drawPlayerPortrait } from './player-sprite';
 import { prewarmPlayerSprites, trimPlayerSpriteCache } from './pixel-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
@@ -1673,10 +1673,8 @@ function renderLobby(): void {
   renderLineup();
   // Resolve the active synergy first so the focused player's comparison uses the current lineup.
   renderFocusedPlayer();
-  // Stackable special synergies activate together; only competing non-stackable choices need manual selection.
-  const selectableSynergies = getEligibleTeamSynergies(selectedPlayers).filter((synergy) => !synergy.stackable);
-  const synergyChoiceRequired = selectableSynergies.length > 1 &&
-    !selectableSynergies.some((synergy) => synergy.id === selectedTeamSynergyId);
+  // Stackable school synergies can both activate without blocking match start.
+  const synergyChoiceRequired = requiresTeamSynergyChoice(selectedPlayers, selectedTeamSynergyId);
   const lineupReady = selectedPlayers.length === 3 && !synergyChoiceRequired;
   startButton.disabled = !lineupReady;
   startButton.hidden = lobbyMode === 'pvp';
