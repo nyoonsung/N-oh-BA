@@ -767,11 +767,14 @@ export class GameEngine {
     if (!defending) return;
     const px = ball.mode === 'pass' && ball.targetX !== null ? ball.targetX : ball.x;
     const py = ball.mode === 'pass' && ball.targetY !== null ? ball.targetY : ball.y;
-    const mine = this.actors.filter((actor) => actor.team === teamId && !actor.shot);
+    // Team actor partitions are already populated for this simulation step.
+    // Reuse them rather than allocating a filtered array for each auto-switch check.
+    const mine = this.aiTeamActors[teamId];
     let best = me;
     let bestD = distance2D(me.x, me.y, px, py);
     const myD = bestD;
     for (const actor of mine) {
+      if (actor.shot) continue;
       const distance = distance2D(actor.x, actor.y, px, py);
       if (distance < bestD) { best = actor; bestD = distance; }
     }

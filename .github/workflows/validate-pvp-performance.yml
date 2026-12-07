@@ -1,0 +1,44 @@
+name: Validate N-OH-BA PVP performance
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'worker/**'
+      - 'scripts/pvp-performance-smoke.cjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+      - '.github/workflows/validate-pvp-performance.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'worker/**'
+      - 'scripts/pvp-performance-smoke.cjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+      - '.github/workflows/validate-pvp-performance.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  pvp-performance:
+    name: pvp-performance
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: TypeScript and Cloudflare build
+        run: npm run build:cf
+      - name: Verify PVP packet, renderer and simulation performance guards
+        run: node scripts/pvp-performance-smoke.cjs

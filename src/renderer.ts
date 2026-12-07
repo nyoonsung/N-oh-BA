@@ -544,6 +544,21 @@ function drawStanchion(ctx: CanvasRenderingContext2D, hoop: typeof HOOPS.left | 
   ctx.beginPath(); ctx.moveTo(base.x - 2, base.y - 12); ctx.lineTo(poleTop.x - 2, poleTop.y + 1); ctx.lineTo(armEnd.x, armEnd.y - 1); ctx.stroke();
 }
 
+let stanchionLayer: HTMLCanvasElement | null = null;
+
+/** Static support structures are rasterized once instead of rebuilding paths every frame. */
+function getStanchionLayer(): HTMLCanvasElement {
+  if (stanchionLayer) return stanchionLayer;
+  const layer = document.createElement('canvas');
+  layer.width = SCENE_WIDTH;
+  layer.height = VIEW_HEIGHT;
+  const layerContext = layer.getContext('2d')!;
+  drawStanchion(layerContext, HOOPS.left);
+  drawStanchion(layerContext, HOOPS.right);
+  stanchionLayer = layer;
+  return layer;
+}
+
 function drawBackboardAndBackRim(ctx: CanvasRenderingContext2D, hoop: typeof HOOPS.left | typeof HOOPS.right, game: GameEngine): void {
   const f = hoop.facing;
   const boardX = hoop.x - f * BACKBOARD_OFFSET;
@@ -599,6 +614,13 @@ function drawBackboardAndBackRim(ctx: CanvasRenderingContext2D, hoop: typeof HOO
   ctx.beginPath(); ctx.ellipse(rim.x, rim.y + shake, rx, ry, 0, Math.PI, Math.PI * 2); ctx.stroke();
 }
 
+const NET_DIVISIONS = 10;
+// Reused scratch geometry avoids allocating 22 point objects for each rim per frame.
+const netTopX = new Float32Array(NET_DIVISIONS + 1);
+const netTopY = new Float32Array(NET_DIVISIONS + 1);
+const netBottomX = new Float32Array(NET_DIVISIONS + 1);
+const netBottomY = new Float32Array(NET_DIVISIONS + 1);
+
 function drawNetAndFrontRim(ctx: CanvasRenderingContext2D, hoop: typeof HOOPS.left | typeof HOOPS.right, game: GameEngine): void {
   const rim = pt(hoop.x, 300, RIM_Z);
   const shake = Math.sin(game.gameTime * 60) * (game.rimShake[hoop.x] ?? 0) * 1.5;
@@ -606,29 +628,33 @@ function drawNetAndFrontRim(ctx: CanvasRenderingContext2D, hoop: typeof HOOPS.le
   const rx = RIM_RADIUS * 0.69;
   const ry = RIM_RADIUS * COURT_SCREEN_SPAN / WORLD_HEIGHT;
   const cy = rim.y + shake;
-  // Net: tapered mesh that swishes after a make.
   const depth = 19 + sway * 6;
   const bottomR = rx * 0.55;
+  for (let i = 0; i <= NET_DIVISIONS; i += 1) {
+    const angle = Math.PI * i / NET_DIVISIONS;
+    const wobble = Math.sin(game.gameTime * 22 + i) * sway * 2;
+    netTopX[i] = rim.x + Math.cos(angle) * rx;
+    netTopY[i] = cy + Math.sin(angle) * ry;
+    netBottomX[i] = rim.x + Math.cos(angle) * bottomR + wobble;
+    netBottomY[i] = cy + depth + Math.sin(angle) * ry * 0.5;
+  }
+
+  // Submit the whole mesh as one path and one stroke instead of 23 tiny strokes.
   ctx.strokeStyle = 'rgba(250,250,244,0.92)';
   ctx.lineWidth = 1;
-  const N = 10;
-  const topPts: Array<{ x: number; y: number }> = [];
-  const botPts: Array<{ x: number; y: number }> = [];
-  for (let i = 0; i <= N; i += 1) {
-    const a = Math.PI * i / N; // front half
-    const wob = Math.sin(game.gameTime * 22 + i) * sway * 2;
-    topPts.push({ x: rim.x + Math.cos(a) * rx, y: cy + Math.sin(a) * ry });
-    botPts.push({ x: rim.x + Math.cos(a) * bottomR + wob, y: cy + depth + Math.sin(a) * ry * 0.5 });
-  }
-  for (let i = 0; i <= N; i += 1) {
-    const t = topPts[i], b = botPts[Math.min(N, i + 1)] ?? botPts[i];
-    ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-    const b2 = botPts[Math.max(0, i - 1)];
-    ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(b2.x, b2.y); ctx.stroke();
-  }
   ctx.beginPath();
-  botPts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+  for (let i = 0; i <= NET_DIVISIONS; i += 1) {
+    const next = Math.min(NET_DIVISIONS, i + 1);
+    const previous = Math.max(0, i - 1);
+    ctx.moveTo(netTopX[i], netTopY[i]);
+    ctx.lineTo(netBottomX[next], netBottomY[next]);
+    ctx.moveTo(netTopX[i], netTopY[i]);
+    ctx.lineTo(netBottomX[previous], netBottomY[previous]);
+  }
+  ctx.moveTo(netBottomX[0], netBottomY[0]);
+  for (let i = 1; i <= NET_DIVISIONS; i += 1) ctx.lineTo(netBottomX[i], netBottomY[i]);
   ctx.stroke();
+
   // Front half of the rim.
   ctx.strokeStyle = '#7a2216';
   ctx.lineWidth = 4;
@@ -642,7 +668,7 @@ function drawNetAndFrontRim(ctx: CanvasRenderingContext2D, hoop: typeof HOOPS.le
 // ---------------------------------------------------------------------------
 // Actors
 
-function choosePose(actor: Actor, game: GameEngine): { pose: SpritePose; frame: number } {
+function choosePose(actor: Actor, game: GameEngine, ballCarrier: Actor | null): { pose: SpritePose; frame: number } {
   const speed = Math.hypot(actor.vx, actor.vy);
   const t = actor.animTime;
   if (actor.shot) {
@@ -665,8 +691,8 @@ function choosePose(actor: Actor, game: GameEngine): { pose: SpritePose; frame: 
     if (speed > 40) return { pose: 'dribble', frame: Math.floor(t * 9) };
     return { pose: 'dribbleIdle', frame: Math.floor(actor.dribblePhase / Math.PI) };
   }
-  const carrier = game.actors.find((a) => a.hasBall);
-  const defending = carrier && carrier.team !== actor.team && Math.hypot(carrier.x - actor.x, carrier.y - actor.y) < 120;
+  const defending = ballCarrier && ballCarrier.team !== actor.team &&
+    Math.hypot(ballCarrier.x - actor.x, ballCarrier.y - actor.y) < 120;
   if (defending && speed < 150) return { pose: 'defend', frame: Math.floor(t * 4) };
   if (speed > 40) return { pose: 'run', frame: Math.floor(t * 9) };
   return { pose: 'idle', frame: Math.floor(t * 1.6) };
@@ -690,10 +716,10 @@ function drawActorShadow(ctx: CanvasRenderingContext2D, actor: Actor, game: Game
   ctx.stroke();
 }
 
-function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine): void {
+function drawActor(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine, ballCarrier: Actor | null): void {
   const sx = Math.round(worldX(actor.x, actor.y));
   const sy = Math.round(worldY(actor.y, actor.z));
-  const { pose, frame } = choosePose(actor, game);
+  const { pose, frame } = choosePose(actor, game, ballCarrier);
   const shotStyle = pose === 'shoot' || pose === 'shootRelease' ? getShotMechanics(actor.profile).style : undefined;
   const dunkStyle = pose === 'dunk' ? (actor.shot?.kind === 'dunk' ? actor.shot.dunkStyle : actor.dunkStyle) : null;
   const sprite = getPlayerSprite(actor.profile, actor.team, actor.view, pose, frame, shotStyle, dunkStyle);
@@ -1101,8 +1127,7 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
   drawCrowd(ctx, game.gameTime, Math.min(1, excitement), camX, game.networkMode, activeCourtTheme);
   ctx.translate(-camX, 0);
   ctx.drawImage(getCourtLayer(), 0, 0);
-  drawStanchion(ctx, HOOPS.left);
-  drawStanchion(ctx, HOOPS.right);
+  ctx.drawImage(getStanchionLayer(), 0, 0);
   for (const actor of game.actors) drawActorShadow(ctx, actor, game);
   drawBallShadow(ctx, game);
 
@@ -1119,9 +1144,10 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
     addSceneDrawable('ball', by);
   }
   sceneDrawableOrder.sort(compareSceneDrawables);
+  const ballCarrier = game.actors.find((actor) => actor.hasBall) ?? null;
   for (let i = 0; i < sceneDrawableOrder.length; i += 1) {
     const drawable = sceneDrawableOrder[i];
-    if (drawable.kind === 'actor' && drawable.actor) drawActor(ctx, drawable.actor, game);
+    if (drawable.kind === 'actor' && drawable.actor) drawActor(ctx, drawable.actor, game, ballCarrier);
     else if (drawable.kind === 'backboard' && drawable.hoop) drawBackboardAndBackRim(ctx, drawable.hoop, game);
     else if (drawable.kind === 'rim' && drawable.hoop) drawNetAndFrontRim(ctx, drawable.hoop, game);
     else if (drawable.kind === 'ball') drawBall(ctx, game);
