@@ -84,6 +84,7 @@ async function run() {
   assert.match(worker, /countRaw === undefined \? 1 : Number\(countRaw\)/);
   assert.match(worker, /count !== 1 && count !== 10/);
   assert.match(worker, /const cost = count === 10 \? DRAW_TEN_COST : DRAW_COST/);
+  assert.match(worker, /getDuplicateRefund/, 'The account-server draw path must use the same rarity-specific duplicate refund.');
   assert.match(worker, /save\.draws \+= count/);
   assert.match(worker, /return \{ results, save \}/);
   assert.ok(progressSource.includes("apiRequest<{") && progressSource.includes("('/api/draw', { count })"), 'Logged-in ten-draw requests must send the count to the server.');
