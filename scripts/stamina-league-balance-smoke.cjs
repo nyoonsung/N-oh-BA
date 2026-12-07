@@ -165,8 +165,8 @@ assert.match(aiModuleSource, /applyBackcourtPenalty && inBackcourt \? 0\.000001 
   'AI backcourt shot estimates must use the same near-zero probability floor.');
 assert.match(gameSource, /actor\.team === 1 \? this\.cpuSkill : TEAMMATE_SKILL/);
 assert.match(gameSource, /0\.88 \+ this\.cpuSkill \* 0\.12/);
-assert.match(mainSource, /const boostedHomeRoster = applyTeamSynergy\(userRoster, homeSynergy\)/, 'home synergy must be applied to temporary match profiles');
-assert.match(mainSource, /const boostedAwayRoster = applyTeamSynergy\(opponentRoster, awaySynergy\)/, 'away synergy must be applied to temporary match profiles');
+assert.match(mainSource, /const boostedHomeRoster = applyTeamSynergies\(userRoster, homeSynergies\)/, 'all active home synergies must be applied to temporary match profiles');
+assert.match(mainSource, /const boostedAwayRoster = applyTeamSynergies\(opponentRoster, awaySynergies\)/, 'all active away synergies must be applied to temporary match profiles');
 assert.match(mainSource, /const activeHomeRoster = mode === 'league' \? boostedHomeRoster : dressRosterForTeam\(boostedHomeRoster, homeTeamId, 'association'\)/, 'non-league modes must keep the selected player roster, apply synergy and use the favorite club kit');
 assert.match(mainSource, /const activeAwayRoster = mode === 'league' \? boostedAwayRoster : dressRosterForTeam\(boostedAwayRoster, awayTeamId, 'icon'\)/, 'the opponent roster must keep its kit after synergy is applied');
 assert.match(mainSource, /game\.start\(activeHomeRoster, activeAwayRoster, cpuSkill\)/, 'the selected player lineup with its franchise uniform and synergy must enter the match');
