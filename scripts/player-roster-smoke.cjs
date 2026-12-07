@@ -21,8 +21,8 @@ const kimDaeHyun = STARTER_PLAYERS.find((player) => player.name === '김대현')
 assert.ok(hanYumin && kimTaewan, 'Both newly added starter players must exist.');
 assert.ok(nohYoonSung && kimDaeHyun, 'Both custom MY starters must exist.');
 assert.equal(kimDaeHyun.stats.defense, 6, '김대현 defense must be increased by one.');
-assert.equal(kimDaeHyun.appearance.heightScale, nohYoonSung.appearance.heightScale * 171 / 174,
-  'Custom player height scaling must continue to use the requested centimeter values.');
+assert.equal(kimDaeHyun.appearance.heightScale, (171 / 175) * 0.92 + 0.08,
+  '김대현 must retain the 171cm height value.');
 assert.deepEqual(hanYumin.stats, { speed: 6, threePoint: 3, dunk: 1, defense: 5 });
 assert.equal(hanYumin.position, 'PG');
 assert.equal(hanYumin.number, 17);
