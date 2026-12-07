@@ -27,6 +27,8 @@ export interface AIContext {
   /** Reused team partitions supplied by the match loop to avoid filtering every actor on every AI call. */
   teammates?: Actor[];
   opponents?: Actor[];
+  /** Shared owner reference computed once by the match simulation step. */
+  ballCarrier?: Actor | null;
 }
 
 function goalFor(team: number, quarter: number): number {
@@ -215,7 +217,7 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number, output?:
     return intent;
   }
 
-  const carrier = actors.find((a) => a.hasBall) ?? null;
+  const carrier = ctx.ballCarrier !== undefined ? ctx.ballCarrier : actors.find((a) => a.hasBall) ?? null;
 
   // ---------------- ball handler ----------------
   if (actor.hasBall) {
