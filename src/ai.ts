@@ -201,7 +201,8 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number, output?:
       const px = clamp(ball.mode === 'shot' ? hoopX + (WORLD_WIDTH / 2 - hoopX) * 0.12 : ball.x + ball.vx * fallT, 20, WORLD_WIDTH - 20);
       const py = clamp(ball.mode === 'shot' ? 300 + (actor.index - 1) * 50 : ball.y + ball.vy * fallT, 30, WORLD_HEIGHT - 30);
       const ownDistanceSquared = distanceSquared2D(actor.x, actor.y, px, py);
-      const actorOrder = actors.indexOf(actor);
+      // Team rosters stay in home-then-away order; actor.index is stable within a team.
+      const actorOrder = actor.team === 0 ? actor.index : actors.length - teammates.length + actor.index;
       let rank = 0;
       // Count actors ahead of this one in the distance order without allocating and sorting a new array.
       for (let i = 0; i < actors.length; i += 1) {
