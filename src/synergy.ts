@@ -3,6 +3,8 @@ import { PLAYERS, STARTER_PLAYERS, type PlayerProfile } from './players';
 export interface TeamSynergy {
   /** Team = any three from a historical roster; family = every listed relative must be selected. */
   kind?: 'team' | 'family' | 'national';
+  /** Eligible special synergies activate together. */
+  stackable?: boolean;
   id: string;
   name: string;
   bonusLabel: string;
@@ -155,7 +157,38 @@ export const TEAM_SYNERGIES: readonly TeamSynergy[] = [
   { id:'rockets-06-07', name:'06–07 휴스턴 로키츠', bonusLabel:'3점슛 +0.2 · 수비 +0.1',
     playerIds:['SG-17','C-21','SF-60'], speedBonus:0, threePointBonus:0.2, dunkBonus:0, defenseBonus:0.1 },
   { id:'warriors-18-19', name:'18–19 골든스테이트 워리어스', bonusLabel:'3점슛 +0.2 · 덩크 +0.1',
-    playerIds:['PG-01','SG-08','PF-37','SF-02','SF-24','C-40'], speedBonus:0, threePointBonus:0.2, dunkBonus:0.1, defenseBonus:0 }
+    playerIds:['PG-01','SG-08','PF-37','SF-02','SF-24','C-40'], speedBonus:0, threePointBonus:0.2, dunkBonus:0.1, defenseBonus:0 },
+  { id: 'raptors-99-00', kind: 'team', name: '99–00 토론토 랩터스', bonusLabel: '민첩 +0.2 · 3점슛 +0.2 · 덩크 +0.2 · 수비 +0', playerIds: ['SG-18', 'SG-17', 'PF-110'], speedBonus: 0.2, threePointBonus: 0.2, dunkBonus: 0.2, defenseBonus: 0 },
+  { id: 'wolves-00-01', kind: 'team', name: '00–01 미네소타 팀버울브스', bonusLabel: '민첩 +0.2 · 3점슛 +0 · 덩크 +0.2 · 수비 +0.2', playerIds: ['PF-15', 'PG-68', 'SG-25'], speedBonus: 0.2, threePointBonus: 0, dunkBonus: 0.2, defenseBonus: 0.2 },
+  { id: 'mavericks-00-01', kind: 'team', name: '00–01 댈러스 매버릭스', bonusLabel: '민첩 +0.2 · 3점슛 +0.3 · 덩크 +0 · 수비 +0', playerIds: ['PF-14', 'PG-15', 'SG-31'], speedBonus: 0.2, threePointBonus: 0.3, dunkBonus: 0, defenseBonus: 0 },
+  { id: 'pacers-00-01', kind: 'team', name: '00–01 인디애나 페이서스', bonusLabel: '민첩 +0 · 3점슛 +0.2 · 덩크 +0.2 · 수비 +0.1', playerIds: ['SG-14', 'PG-47', 'PF-35'], speedBonus: 0, threePointBonus: 0.2, dunkBonus: 0.2, defenseBonus: 0.1 },
+  { id: 'heat-04-05', kind: 'team', name: '04–05 마이애미 히트', bonusLabel: '민첩 +0.2 · 3점슛 +0 · 덩크 +0.2 · 수비 +0.2', playerIds: ['SG-13', 'C-14', 'C-26'], speedBonus: 0.2, threePointBonus: 0, dunkBonus: 0.2, defenseBonus: 0.2 },
+  { id: 'warriors-06-07', kind: 'team', name: '06–07 골든스테이트 워리어스 · 위 빌리브', bonusLabel: '민첩 +0.3 · 3점슛 +0.1 · 덩크 +0.2 · 수비 +0', playerIds: ['PG-63', 'SF-91', 'SG-39'], speedBonus: 0.3, threePointBonus: 0.1, dunkBonus: 0.2, defenseBonus: 0 },
+  { id: 'thunder-09-10', kind: 'team', name: '09–10 오클라호마시티 썬더', bonusLabel: '민첩 +0.3 · 3점슛 +0.1 · 덩크 +0.2 · 수비 +0', playerIds: ['SF-02', 'PG-05', 'PF-49'], speedBonus: 0.3, threePointBonus: 0.1, dunkBonus: 0.2, defenseBonus: 0 },
+  { id: 'knicks-10-11', kind: 'team', name: '10–11 뉴욕 닉스', bonusLabel: '민첩 +0.2 · 3점슛 +0.2 · 덩크 +0.2 · 수비 +0', playerIds: ['SF-16', 'PF-22', 'PG-49'], speedBonus: 0.2, threePointBonus: 0.2, dunkBonus: 0.2, defenseBonus: 0 },
+  { id: 'lakers-12-13', kind: 'team', name: '12–13 LA 레이커스', bonusLabel: '민첩 +0.1 · 3점슛 +0.2 · 덩크 +0.2 · 수비 +0.1', playerIds: ['SG-12', 'C-24', 'PG-15'], speedBonus: 0.1, threePointBonus: 0.2, dunkBonus: 0.2, defenseBonus: 0.1 },
+  { id: 'hawks-14-15', kind: 'team', name: '14–15 애틀랜타 호크스', bonusLabel: '민첩 +0.2 · 3점슛 +0.3 · 덩크 +0 · 수비 +0.1', playerIds: ['PG-101', 'SF-20', 'PF-39'], speedBonus: 0.2, threePointBonus: 0.3, dunkBonus: 0, defenseBonus: 0.1 },
+  { id: 'raptors-15-16', kind: 'team', name: '15–16 토론토 랩터스', bonusLabel: '민첩 +0.2 · 3점슛 +0.2 · 덩크 +0 · 수비 +0.2', playerIds: ['PG-25', 'SG-09', 'C-28'], speedBonus: 0.2, threePointBonus: 0.2, dunkBonus: 0, defenseBonus: 0.2 },
+  { id: 'jazz-16-17', kind: 'team', name: '16–17 유타 재즈', bonusLabel: '민첩 +0.2 · 3점슛 +0.1 · 덩크 +0.1 · 수비 +0.2', playerIds: ['PG-16', 'SF-88', 'C-04'], speedBonus: 0.2, threePointBonus: 0.1, dunkBonus: 0.1, defenseBonus: 0.2 },
+  { id: 'sixers-18-19', kind: 'team', name: '18–19 필라델피아 세븐티식서스', bonusLabel: '민첩 +0.1 · 3점슛 +0.2 · 덩크 +0.2 · 수비 +0.2', playerIds: ['C-02', 'PG-28', 'SF-05'], speedBonus: 0.1, threePointBonus: 0.2, dunkBonus: 0.2, defenseBonus: 0.2 },
+  { id: 'heat-19-20', kind: 'team', name: '19–20 마이애미 히트', bonusLabel: '민첩 +0.2 · 3점슛 +0.2 · 덩크 +0.1 · 수비 +0.2', playerIds: ['SF-05', 'C-03', 'SG-51'], speedBonus: 0.2, threePointBonus: 0.2, dunkBonus: 0.1, defenseBonus: 0.2 },
+  { id: 'nets-20-21', kind: 'team', name: '20–21 브루클린 네츠 빅 3', bonusLabel: '민첩 +0.2 · 3점슛 +0.3 · 덩크 +0.2 · 수비 +0', playerIds: ['SF-02', 'PG-12', 'PG-07'], speedBonus: 0.2, threePointBonus: 0.3, dunkBonus: 0.2, defenseBonus: 0 },
+  { id: 'suns-20-21', kind: 'team', name: '20–21 피닉스 선즈', bonusLabel: '민첩 +0.2 · 3점슛 +0.2 · 덩크 +0.1 · 수비 +0.2', playerIds: ['PG-03', 'SG-01', 'C-08'], speedBonus: 0.2, threePointBonus: 0.2, dunkBonus: 0.1, defenseBonus: 0.2 },
+  { id: 'grizzlies-21-22', kind: 'team', name: '21–22 멤피스 그리즐리스', bonusLabel: '민첩 +0.3 · 3점슛 +0.1 · 덩크 +0.3 · 수비 +0.1', playerIds: ['PG-04', 'PF-09', 'SG-81'], speedBonus: 0.3, threePointBonus: 0.1, dunkBonus: 0.3, defenseBonus: 0.1 },
+  { id: 'kings-22-23', kind: 'team', name: '22–23 새크라멘토 킹스', bonusLabel: '민첩 +0.2 · 3점슛 +0.2 · 덩크 +0.2 · 수비 +0', playerIds: ['PG-11', 'PF-06', 'SG-56'], speedBonus: 0.2, threePointBonus: 0.2, dunkBonus: 0.2, defenseBonus: 0 },
+  { id: 'knicks-22-23', kind: 'team', name: '22–23 뉴욕 닉스', bonusLabel: '민첩 +0.2 · 3점슛 +0.1 · 덩크 +0.2 · 수비 +0.2', playerIds: ['PG-30', 'SF-83', 'C-34'], speedBonus: 0.2, threePointBonus: 0.1, dunkBonus: 0.2, defenseBonus: 0.2 },
+  { id: 'thunder-23-24', kind: 'team', name: '23–24 오클라호마시티 썬더', bonusLabel: '민첩 +0.2 · 3점슛 +0.2 · 덩크 +0.1 · 수비 +0.2', playerIds: ['PG-09', 'SF-42', 'C-10'], speedBonus: 0.2, threePointBonus: 0.2, dunkBonus: 0.1, defenseBonus: 0.2 },
+  { id: 'wolves-23-24', kind: 'team', name: '23–24 미네소타 팀버울브스', bonusLabel: '민첩 +0.2 · 3점슛 +0.1 · 덩크 +0.2 · 수비 +0.3', playerIds: ['SG-04', 'C-05', 'C-04'], speedBonus: 0.2, threePointBonus: 0.1, dunkBonus: 0.2, defenseBonus: 0.3 },
+  { id: 'pacers-23-24', kind: 'team', name: '23–24 인디애나 페이서스', bonusLabel: '민첩 +0.2 · 3점슛 +0.3 · 덩크 +0.1 · 수비 +0', playerIds: ['PG-29', 'PF-04', 'C-07'], speedBonus: 0.2, threePointBonus: 0.3, dunkBonus: 0.1, defenseBonus: 0 },
+  { id: 'mavericks-23-24', kind: 'team', name: '23–24 댈러스 매버릭스', bonusLabel: '민첩 +0.2 · 3점슛 +0.2 · 덩크 +0.2 · 수비 +0', playerIds: ['PG-02', 'PG-07', 'C-46'], speedBonus: 0.2, threePointBonus: 0.2, dunkBonus: 0.2, defenseBonus: 0 },
+  { id: 'cavaliers-24-25', kind: 'team', name: '24–25 클리블랜드 캐벌리어스', bonusLabel: '민첩 +0.2 · 3점슛 +0.2 · 덩크 +0.1 · 수비 +0.2', playerIds: ['SG-02', 'PG-31', 'PF-30'], speedBonus: 0.2, threePointBonus: 0.2, dunkBonus: 0.1, defenseBonus: 0.2 },
+  { id: 'knicks-24-25', kind: 'team', name: '24–25 뉴욕 닉스', bonusLabel: '민첩 +0.2 · 3점슛 +0.2 · 덩크 +0.2 · 수비 +0.1', playerIds: ['PG-30', 'SF-06', 'C-05'], speedBonus: 0.2, threePointBonus: 0.2, dunkBonus: 0.2, defenseBonus: 0.1 },
+  { id: 'celtics-64-65', kind: 'team', name: '64–65 보스턴 셀틱스', bonusLabel: '민첩 +0.1 · 3점슛 +0 · 덩크 +0.2 · 수비 +0.3', playerIds: ['C-13', 'PG-92', 'SF-19'], speedBonus: 0.1, threePointBonus: 0, dunkBonus: 0.2, defenseBonus: 0.3 },
+  { id: 'knicks-72-73', kind: 'team', name: '72–73 뉴욕 닉스', bonusLabel: '민첩 +0.2 · 3점슛 +0.1 · 덩크 +0.1 · 수비 +0.3', playerIds: ['C-84', 'PG-39', 'PG-93'], speedBonus: 0.2, threePointBonus: 0.1, dunkBonus: 0.1, defenseBonus: 0.3 },
+  { id: 'rockets-93-94', kind: 'team', name: '93–94 휴스턴 로키츠', bonusLabel: '민첩 +0.2 · 3점슛 +0.2 · 덩크 +0.3 · 수비 +0.1', playerIds: ['C-15', 'SG-19', 'PF-13'], speedBonus: 0.2, threePointBonus: 0.2, dunkBonus: 0.3, defenseBonus: 0.1 },
+  { id: 'lakers-03-04', kind: 'team', name: '03–04 LA 레이커스', bonusLabel: '민첩 +0.2 · 3점슛 +0.1 · 덩크 +0.3 · 수비 +0.1', playerIds: ['C-14', 'SG-12', 'PG-20'], speedBonus: 0.2, threePointBonus: 0.1, dunkBonus: 0.3, defenseBonus: 0.1 },
+  { id: 'school-pungsan', kind: 'team', name: '풍산고등학교', bonusLabel: '모든 능력치 +1.2', playerIds: ['MY-01', 'MY-02', 'MY-03', 'HU-01', 'KT-01'], speedBonus: 1.2, threePointBonus: 1.2, dunkBonus: 1.2, defenseBonus: 1.2, stackable: true },
+  { id: 'crew-kkamang', kind: 'team', name: '까망이들', bonusLabel: '모든 능력치 +1.3', playerIds: ['MY-01', 'MY-02', 'MY-03'], speedBonus: 1.3, threePointBonus: 1.3, dunkBonus: 1.3, defenseBonus: 1.3, stackable: true }
 ];
 
 export const FAMILY_SYNERGIES: readonly TeamSynergy[] = [
@@ -282,18 +315,36 @@ export function getActiveTeamSynergy(players: readonly PlayerProfile[], preferre
   return eligible.length === 1 ? eligible[0] : null;
 }
 
+/** Stackable custom synergies activate together; historical season choices remain exclusive. */
+export function getActiveTeamSynergies(players: readonly PlayerProfile[], preferredId?: string | null): TeamSynergy[] {
+  const eligible = getEligibleTeamSynergies(players);
+  const stackable = eligible.filter((synergy) => synergy.stackable);
+  const selectable = eligible.filter((synergy) => !synergy.stackable);
+  const selected = preferredId
+    ? selectable.find((synergy) => synergy.id === preferredId)
+    : selectable.length === 1 ? selectable[0] : null;
+  return [...stackable, ...(selected ? [selected] : [])];
+}
+
+/** Add all active synergy bonuses to temporary match profiles, capped at 10. */
+export function applyTeamSynergies(players: readonly PlayerProfile[], synergies: readonly TeamSynergy[]): PlayerProfile[] {
+  const total = synergies.reduce((sum, synergy) => ({
+    speed: sum.speed + synergy.speedBonus,
+    threePoint: sum.threePoint + synergy.threePointBonus,
+    dunk: sum.dunk + synergy.dunkBonus,
+    defense: sum.defense + synergy.defenseBonus
+  }), { speed: 0, threePoint: 0, dunk: 0, defense: 0 });
+  const add = (value: number, bonus: number): number => Number(Math.min(10, value + bonus).toFixed(1));
+  return players.map((player) => ({ ...player, stats: {
+    ...player.stats,
+    speed: add(player.stats.speed, total.speed),
+    threePoint: add(player.stats.threePoint, total.threePoint),
+    dunk: add(player.stats.dunk, total.dunk),
+    defense: add(player.stats.defense, total.defense)
+  }}));
+}
+
 /** Bonuses are applied to temporary match profiles only; collection stats stay untouched. */
 export function applyTeamSynergy(players: readonly PlayerProfile[], synergy: TeamSynergy | null): PlayerProfile[] {
-  if (!synergy) return players.map((player) => player);
-  const add = (value: number, bonus: number): number => Number(Math.min(10, value + bonus).toFixed(1));
-  return players.map((player) => ({
-    ...player,
-    stats: {
-      ...player.stats,
-      speed: add(player.stats.speed, synergy.speedBonus),
-      threePoint: add(player.stats.threePoint, synergy.threePointBonus),
-      dunk: add(player.stats.dunk, synergy.dunkBonus),
-      defense: add(player.stats.defense, synergy.defenseBonus)
-    }
-  }));
+  return applyTeamSynergies(players, synergy ? [synergy] : []);
 }
