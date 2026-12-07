@@ -7,6 +7,7 @@ on:
       - 'src/**'
       - 'worker/**'
       - 'scripts/pvp-performance-smoke.cjs'
+      - 'scripts/pvp-runtime-benchmark.cjs'
       - 'package.json'
       - 'package-lock.json'
       - 'tsconfig.json'
@@ -17,6 +18,7 @@ on:
       - 'src/**'
       - 'worker/**'
       - 'scripts/pvp-performance-smoke.cjs'
+      - 'scripts/pvp-runtime-benchmark.cjs'
       - 'package.json'
       - 'package-lock.json'
       - 'tsconfig.json'
@@ -40,5 +42,9 @@ jobs:
         run: npm install
       - name: TypeScript and Cloudflare build
         run: npm run build:cf
+      - name: Compile isolated PVP runtime benchmark
+        run: npx tsc src/game.ts src/players.ts --module commonjs --moduleResolution node --target ES2022 --outDir /tmp/n-oh-ba-pvp-runtime --strict --skipLibCheck
+      - name: Verify PVP 3v3 fixed-step CPU budget
+        run: node --expose-gc scripts/pvp-runtime-benchmark.cjs /tmp/n-oh-ba-pvp-runtime/game.js /tmp/n-oh-ba-pvp-runtime/players.js
       - name: Verify PVP packet, renderer and simulation performance guards
         run: node scripts/pvp-performance-smoke.cjs
