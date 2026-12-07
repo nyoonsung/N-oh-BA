@@ -11,7 +11,10 @@ const ai = fs.readFileSync('src/ai.ts', 'utf8');
 const physics = fs.readFileSync('src/physics.ts', 'utf8');
 const random = fs.readFileSync('src/random.ts', 'utf8');
 
-assert.match(main, /PVP_INPUT_BATCH_SIZE = 1/, 'PVP inputs should be sent immediately in single-frame packets');
+assert.match(main, /PVP_INPUT_BATCH_SIZE = 2/, 'PVP should combine two ordinary fixed-step inputs to reduce WebSocket packet churn.');
+assert.match(main, /function flushPvpInputBatch\(flushImmediately = false\)/, 'PVP action edges should be able to bypass ordinary input batching.');
+assert.match(main, /rawInput\.passPressed \|\| rawInput\.shootPressed \|\|\s*rawInput\.shootReleased \|\| rawInput\.switchPressed/, 'PVP pass, shot and switch inputs should flush immediately.');
+assert.match(main, /flushPvpInputBatch\(flushImmediately\)/, 'PVP should invoke the urgent flush when an action edge is present.');
 assert.match(main, /protocol: 2/, 'new clients should negotiate batched frames');
 assert.match(main, /type: 'input-batch', frames/, 'client should send batched inputs');
 assert.match(main, /message\.type === 'frames'/, 'client should accept batched authoritative frames');
@@ -22,8 +25,8 @@ assert.ok(main.indexOf('while (accumulator >= FIXED_DT)') < main.indexOf('timest
 assert.match(main, /pvpOutgoingBatch = \[\]/, 'outgoing input buffer should reset between matches');
 assert.match(main, /PVP_SOCKET_BUFFER_LIMIT = 8 \* 1024/, 'PVP sends should apply a tighter WebSocket backpressure limit');
 assert.match(main, /socket\.bufferedAmount > PVP_SOCKET_BUFFER_LIMIT/, 'PVP should avoid growing the browser send queue');
-assert.match(main, /PVP_MIN_BUFFERED_FRAMES = 2/, 'PVP should preserve a small paired-frame jitter buffer');
-assert.match(main, /PVP_MAX_BUFFERED_FRAMES = 7/, 'PVP jitter buffering should remain strictly bounded');
+assert.match(main, /PVP_MIN_BUFFERED_FRAMES = 1/, 'PVP should begin with a single-frame cushion to limit baseline input delay.');
+assert.match(main, /PVP_MAX_BUFFERED_FRAMES = 5/, 'PVP jitter buffering should remain strictly bounded.');
 assert.match(main, /hasPvpBufferedFrames\(pvpTargetBufferFrames \+ 1\)/, 'PVP simulation should keep the adaptive input buffer ahead');
 assert.match(main, /sentAt: performance\.now\(\)/, 'PVP inputs should carry a local monotonic send timestamp');
 assert.match(main, /observePvpRoundTrip\(/, 'PVP should adapt its buffer from measured round-trip delay variation');
@@ -69,6 +72,11 @@ assert.match(worker, /typeof turbo !== 'boolean'/, 'server input validation shou
 assert.match(worker, /typeof switchPressed !== 'boolean'/, 'server should validate every control flag directly');
 
 assert.match(renderer, /function getPvpCrowdLayer\(/, 'PVP crowd should use a pre-rendered layer');
+assert.match(renderer, /function getStanchionLayer\(/, 'Static hoop supports should be pre-rendered and reused during PVP.');
+assert.match(renderer, /const netTopX = new Float32Array\(/, 'Hoop net geometry should reuse typed-array scratch buffers.');
+assert.match(renderer, /Submit the whole mesh as one path and one stroke/, 'Hoop net mesh should avoid repeated Canvas stroke submissions.');
+assert.match(renderer, /ballCarrier: Actor \| null/, 'Actor pose selection should share one per-frame ball-carrier lookup.');
+assert.match(main, /desynchronized: true/, 'Canvas should request low-latency desynchronized presentation where supported.');
 assert.match(renderer, /drawCrowd\(ctx, game\.gameTime, Math\.min\(1, excitement\), camX, game\.networkMode, activeCourtTheme\)/, 'network rendering should keep the selected venue');
 assert.match(game, /const particleLimit = this\.networkMode \? 120 : 320/, 'PVP particle count should be capped');
 assert.match(game, /const drag = Math\.pow\(0\.91, dt \* 60\)/, 'particle drag should be computed once per tick');
@@ -76,6 +84,7 @@ assert.match(game, /this\.particles\.length = particleWrite/, 'particle expiry s
 assert.match(game, /this\.texts\.length = textWrite/, 'floating-text expiry should compact in place');
 assert.match(game, /const ballCarrier = this\.actors\.find/, 'ball carrier should be found once per simulation tick');
 assert.match(game, /private readonly aiTeamActors: \[Actor\[\], Actor\[\]\]/, 'team actor partitions should be reused');
+assert.match(game, /const mine = this\.aiTeamActors\[teamId\]/, 'PVP auto-switching should reuse team partitions instead of filtering arrays per tick.');
 assert.match(game, /teammates: homeActors, opponents: awayActors/, 'home AI should receive cached team partitions');
 assert.match(game, /teammates: awayActors, opponents: homeActors/, 'away AI should receive cached team partitions');
 assert.match(ai, /ctx\.teammates \?\? actors\.filter/, 'AI should reuse supplied teammate lists');
