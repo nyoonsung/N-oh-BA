@@ -265,7 +265,14 @@ export class GameEngine {
 
   private rebuildActorIndex(): void {
     this.actorById.clear();
-    for (const actor of this.actors) this.actorById.set(actor.id, actor);
+    const homeActors = this.aiTeamActors[0];
+    const awayActors = this.aiTeamActors[1];
+    homeActors.length = 0;
+    awayActors.length = 0;
+    for (const actor of this.actors) {
+      this.actorById.set(actor.id, actor);
+      (actor.team === 0 ? homeActors : awayActors).push(actor);
+    }
   }
 
   private findBallCarrier(): Actor | null {
@@ -375,12 +382,8 @@ export class GameEngine {
     if (remote) this.applyHumanInput(remote, remoteInput, ball);
 
     // ---------------- movement & AI ----------------
+    // Team partitions are stable for the lifetime of a match.
     const homeActors = this.aiTeamActors[0], awayActors = this.aiTeamActors[1];
-    homeActors.length = 0;
-    awayActors.length = 0;
-    for (const rosterActor of this.actors) {
-      (rosterActor.team === 0 ? homeActors : awayActors).push(rosterActor);
-    }
     const inboundPlan = ball.mode === 'inbound' ? this.inboundPlan : null;
     let ballCarrier = this.findBallCarrier();
     const homeAiContext = this.homeAiContext ?? (this.homeAiContext = {
@@ -1059,13 +1062,16 @@ export class GameEngine {
 
   private checkBlocks(): void {
     const ball = this.ball!;
+    const carrier = this.findBallCarrier();
+    const shooter = carrier?.shot ? carrier : null;
     for (const def of this.actors) {
       if (def.z < 12 || def.action !== 'block') continue;
       // Block a shooter still gathering / rising with the ball.
-      const shooter = this.actors.find((a) => a.team !== def.team && a.hasBall && a.shot);
+      const activeShooter = shooter && shooter.team !== def.team ? shooter : null;
       const userControlled = !this.demoMode && (def.id === this.controlledId || (this.networkMode && def.id === this.remoteControlledId));
       const reachTop = def.z + 88 + def.profile.appearance.heightScale * 10 + blockReachHeightBonus(userControlled);
-      if (shooter && shooter.shot) {
+      if (activeShooter?.shot) {
+        const shooter = activeShooter;
         const d = distance2D(def.x, def.y, shooter.x, shooter.y);
         if (d < blockGatherReach(userControlled) && def.z > 18 && reachTop > ball.z - 4) {
           const heightDifference = def.profile.appearance.heightScale - shooter.profile.appearance.heightScale;
@@ -1128,8 +1134,8 @@ export class GameEngine {
     const ball = this.ball!;
     if (actor.cooldown > 0 || actor.shot) return;
     if (actor.hasBall && ball.mode === 'held') {
-      const teammates = this.actors.filter((c) => c.team === actor.team);
-      const opponents = this.actors.filter((c) => c.team !== actor.team);
+      const teammates = this.aiTeamActors[actor.team];
+      const opponents = this.aiTeamActors[1 - actor.team];
       const goalX = goalXForTeam(actor.team, this.quarter);
       const target = choosePassTarget(actor, teammates, opponents, goalX, dirX, dirY);
       if (!target) return;
@@ -1138,8 +1144,8 @@ export class GameEngine {
     }
     if (actor.hasBall) return;
     // Steal attempt (reach-in). Only spend the action when an opponent actually has the ball.
-    const carrier = this.actors.find((c) => c.hasBall && c.team !== actor.team && !c.shot);
-    if (!carrier) return;
+    const carrier = this.findBallCarrier();
+    if (!carrier || carrier.team === actor.team || carrier.shot) return;
     const userControlled = !this.demoMode && (actor.id === this.controlledId || (this.networkMode && actor.id === this.remoteControlledId));
     if (this.trainingMode === 'steal' && userControlled) this.trainingStats.stealAttempts += 1;
     const d = distance2D(actor.x, actor.y, carrier.x, carrier.y);
@@ -1233,8 +1239,8 @@ export class GameEngine {
       return;
     }
     if (action === 'pass' && actor.hasBall && ball.mode === 'held') {
-      const teammates = this.actors.filter((c) => c.team === actor.team);
-      const opponents = this.actors.filter((c) => c.team !== actor.team);
+      const teammates = this.aiTeamActors[actor.team];
+      const opponents = this.aiTeamActors[1 - actor.team];
       const target = choosePassTarget(actor, teammates, opponents, goalXForTeam(actor.team, this.quarter));
       if (target) this.passTo(actor, target);
       actor.cooldown = 0.45;
