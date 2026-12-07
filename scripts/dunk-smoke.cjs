@@ -116,8 +116,8 @@ const gameSource = fs.readFileSync(path.join(process.cwd(), 'src/game.ts'), 'utf
 const physicsSource = fs.readFileSync(path.join(process.cwd(), 'src/physics.ts'), 'utf8');
 const rendererSource = fs.readFileSync(path.join(process.cwd(), 'src/renderer.ts'), 'utf8');
 const spriteSource = fs.readFileSync(path.join(process.cwd(), 'src/pixel-sprite.ts'), 'utf8');
-assert.match(gameSource, /chooseDunkStyle\(actor\.profile\.stats\.dunk, gameRandom, actor\.lastDunkStyle\)/,
-  "Variant selection must use the player's raw dunk rating and seeded game RNG");
+assert.match(gameSource, /chooseDunkStyle\(dunkRating, gameRandom, actor\.lastDunkStyle\)/,
+  "Variant selection must use the effective dunk rating and seeded game RNG");
 assert.match(gameSource, /actor\.lastDunkStyle = plan\.dunkStyle/,
   'The previous style should be retained to avoid consecutive repeats');
 assert.match(physicsSource, /getDunkBallHandOffset\(owner\.profile, owner\.view, frame, owner\.shot\.dunkStyle\)/,
