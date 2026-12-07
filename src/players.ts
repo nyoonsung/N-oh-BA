@@ -1772,7 +1772,7 @@ export const STARTER_PLAYERS: PlayerProfile[] = [
       heightScale: heightScaleFromCm(171), bodyWidth: 1.0, hairStyle: 'buzz', beardStyle: 'stubble',
       accessories: { goggles: true }
     },
-    stats: { speed: 6, threePoint: 5, dunk: 1, defense: 5 }
+    stats: { speed: 6, threePoint: 5, dunk: 1, defense: 6 }
   },
   {
     id: 'MY-03', name: '권기석', position: 'C', number: 3,
