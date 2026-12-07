@@ -82,6 +82,8 @@ const HOOP_X_COORDINATES = [HOOPS.left.x, HOOPS.right.x] as const;
 
 export class GameEngine {
   actors: Actor[] = [];
+  /** Stable match roster index: avoids repeated linear ID searches in frame updates. */
+  private readonly actorById = new Map<string, Actor>();
   /** Reused team partitions; the roster remains fixed during a match. */
   private readonly aiTeamActors: [Actor[], Actor[]] = [[], []];
   private homeAiContext: AIContext | null = null;
@@ -156,6 +158,7 @@ export class GameEngine {
     this.trainingResetAction = null;
     this.trainingResetTimer = 0;
     this.actors = [];
+    this.actorById.clear();
     this.score = [0, 0];
     this.quarter = 1;
     this.timeLeft = QUARTER_SECONDS;
@@ -188,6 +191,7 @@ export class GameEngine {
 
     userRoster.forEach((profile, i) => this.actors.push(createActor(profile, 0, i, 320, 300)));
     opponentRoster.forEach((profile, i) => this.actors.push(createActor(profile, 1, i, 830, 300)));
+    this.rebuildActorIndex();
     this.controlledId = this.actors[0].id;
     this.ball = createBall(this.actors[0]);
     this.startInbound(0, null, true);
@@ -251,7 +255,20 @@ export class GameEngine {
         : '스틸 연습 시작! 상대에게 접근해 Z로 공을 빼앗으세요.';
       attacker.aiTimer = 0;
     }
+    this.rebuildActorIndex();
     this.announcementTimer = 2.4;
+  }
+
+  private rebuildActorIndex(): void {
+    this.actorById.clear();
+    for (const actor of this.actors) this.actorById.set(actor.id, actor);
+  }
+
+  private findBallCarrier(): Actor | null {
+    const ownerId = this.ball?.ownerId;
+    return (ownerId ? this.actorById.get(ownerId) : undefined)
+      ?? this.actors.find((actor) => actor.hasBall)
+      ?? null;
   }
 
   enableNetworkControls(localTeam: TeamId = 0): void {
@@ -267,7 +284,7 @@ export class GameEngine {
   }
 
   get controlledActor(): Actor | undefined {
-    return this.actors.find((actor) => actor.id === this.localControlledId);
+    return this.actorById.get(this.localControlledId);
   }
 
   get teamActors(): [Actor[], Actor[]] {
@@ -343,8 +360,8 @@ export class GameEngine {
     // ---------------- user input ----------------
     if (!this.pendingQuarterEnd && input.switchPressed && !this.demoMode) this.switchControlledPlayer(0);
     if (!this.pendingQuarterEnd && this.networkMode && remoteInput.switchPressed) this.switchControlledPlayer(1);
-    const me = this.demoMode ? undefined : this.actors.find((actor) => actor.id === this.controlledId);
-    const remote = this.networkMode ? this.actors.find((actor) => actor.id === this.remoteControlledId) : undefined;
+    const me = this.demoMode ? undefined : this.actorById.get(this.controlledId);
+    const remote = this.networkMode ? this.actorById.get(this.remoteControlledId) : undefined;
     if (me) this.applyHumanInput(me, input, ball);
     if (remote) this.applyHumanInput(remote, remoteInput, ball);
 
@@ -356,9 +373,10 @@ export class GameEngine {
       (rosterActor.team === 0 ? homeActors : awayActors).push(rosterActor);
     }
     const inboundPlan = ball.mode === 'inbound' ? this.inboundPlan : null;
+    let ballCarrier = this.findBallCarrier();
     const homeAiContext = this.homeAiContext ?? (this.homeAiContext = {
       actors: this.actors, teammates: homeActors, opponents: awayActors,
-      ball, quarter: this.quarter, shotClock: this.shotClock,
+      ball, ballCarrier, quarter: this.quarter, shotClock: this.shotClock,
       onFire: this.onFireTeam === 0, skill: TEAMMATE_SKILL,
       inbound: inboundPlan
     });
@@ -366,6 +384,7 @@ export class GameEngine {
     homeAiContext.teammates = homeActors;
     homeAiContext.opponents = awayActors;
     homeAiContext.ball = ball;
+    homeAiContext.ballCarrier = ballCarrier;
     homeAiContext.quarter = this.quarter;
     homeAiContext.shotClock = this.shotClock;
     homeAiContext.onFire = this.onFireTeam === 0;
@@ -373,7 +392,7 @@ export class GameEngine {
 
     const awayAiContext = this.awayAiContext ?? (this.awayAiContext = {
       actors: this.actors, teammates: awayActors, opponents: homeActors,
-      ball, quarter: this.quarter, shotClock: this.shotClock,
+      ball, ballCarrier, quarter: this.quarter, shotClock: this.shotClock,
       onFire: this.onFireTeam === 1, skill: this.networkMode ? TEAMMATE_SKILL : this.cpuSkill,
       inbound: inboundPlan
     });
@@ -381,6 +400,7 @@ export class GameEngine {
     awayAiContext.teammates = awayActors;
     awayAiContext.opponents = homeActors;
     awayAiContext.ball = ball;
+    awayAiContext.ballCarrier = ballCarrier;
     awayAiContext.quarter = this.quarter;
     awayAiContext.shotClock = this.shotClock;
     awayAiContext.onFire = this.onFireTeam === 1;
@@ -404,6 +424,9 @@ export class GameEngine {
         moveX = intent.moveX; moveY = intent.moveY; turbo = intent.turbo;
         if (intent.action !== 'none' && actor.cooldown <= 0 && this.inboundTimer <= 0 && this.deadTimer <= 0 && !this.pendingQuarterEnd) {
           this.executeAIAction(actor, intent.action);
+          ballCarrier = this.findBallCarrier();
+          homeAiContext.ballCarrier = ballCarrier;
+          awayAiContext.ballCarrier = ballCarrier;
         }
       }
       if (frozen) { moveX = 0; moveY = 0; turbo = false; }
@@ -415,11 +438,10 @@ export class GameEngine {
       }
     }
     separateActors(this.actors);
-    const ballCarrier = this.actors.find((actor) => actor.hasBall);
     for (const actor of this.actors) this.updateView(actor, dt, ballCarrier);
     if (!this.pendingQuarterEnd) {
-      this.autoSwitchDefender(dt, 0);
-      if (this.networkMode) this.autoSwitchDefender(dt, 1);
+      this.autoSwitchDefender(dt, 0, ballCarrier);
+      if (this.networkMode) this.autoSwitchDefender(dt, 1, ballCarrier);
     }
 
     // ---------------- shots in progress ----------------
@@ -749,7 +771,7 @@ export class GameEngine {
   }
 
   /** Each human-controlled team auto-switches to its nearest defender. */
-  private autoSwitchDefender(dt: number, teamId: TeamId): void {
+  private autoSwitchDefender(dt: number, teamId: TeamId, carrier: Actor | null): void {
     if (teamId === 1 && !this.networkMode) return;
     let cooldown = teamId === 0 ? this.autoSwitchCooldown : this.remoteAutoSwitchCooldown;
     cooldown = Math.max(0, cooldown - dt);
@@ -757,12 +779,11 @@ export class GameEngine {
     else this.remoteAutoSwitchCooldown = cooldown;
     if ((teamId === 0 && this.demoMode) || cooldown > 0) return;
     const controlledId = teamId === 0 ? this.controlledId : this.remoteControlledId;
-    const me = this.actors.find((actor) => actor.id === controlledId);
+    const me = this.actorById.get(controlledId);
     if (!me || me.hasBall || me.shot) return;
     if (me.z > 0 || me.action === 'block' || me.action === 'jump' || me.action === 'pass') return;
     const ball = this.ball!;
-    const carrier = this.actors.find((actor) => actor.hasBall);
-    const defending = (carrier !== undefined && carrier.team !== teamId && (ball.mode === 'held' || ball.mode === 'inbound'))
+    const defending = (carrier !== null && carrier.team !== teamId && (ball.mode === 'held' || ball.mode === 'inbound'))
       || (ball.mode === 'pass' && ball.lastTouchTeam !== teamId);
     if (!defending) return;
     const px = ball.mode === 'pass' && ball.targetX !== null ? ball.targetX : ball.x;
