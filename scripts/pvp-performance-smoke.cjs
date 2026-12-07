@@ -118,4 +118,4 @@ assert.match(renderer, /ballTrailStart = \(ballTrailStart \+ 1\) % BALL_TRAIL_CA
 assert.match(renderer, /ballCarrier\?\.id === ball\.ownerId/, 'ball owner effects should reuse the frame ball-carrier reference.');
 assert.match(renderer, /label\.width/, 'rendering should reuse cached player label width');
 
-console.log('PVP performance regression checks passed: batched inputs, adaptive jitter buffering, bounded queues, shared actor/ball-owner lookups, allocation-light collision and trails, cached UI state, and foreground timing reset.');
+console.log('PVP performance regression checks passed: batched inputs, adaptive jitter buffering, bounded queues, squared-distance AI/ball checks, shared actor lookups, reusable physics buffers, allocation-light trails, cached UI state, and foreground timing reset.');
