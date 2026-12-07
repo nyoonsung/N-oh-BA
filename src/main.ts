@@ -3404,6 +3404,10 @@ function stopFrameLoop(): void {
   frameLoopRunning = false;
 }
 
+function isGamePlaying(): boolean {
+  return game?.state === 'playing';
+}
+
 function frame(timestamp: number): void {
   if (!frameLoopRunning) return;
   requestAnimationFrame(frame);
@@ -3411,7 +3415,7 @@ function frame(timestamp: number): void {
   const elapsed = Math.min(0.1, (timestamp - lastFrame) / 1000);
   lastFrame = timestamp;
 
-  if (!game || !isGameActive() || game.state !== 'playing') {
+  if (!game || !isGameActive() || !isGamePlaying()) {
     stopFrameLoop();
     return;
   }
