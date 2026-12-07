@@ -13,6 +13,7 @@ const random = fs.readFileSync('src/random.ts', 'utf8');
 
 assert.match(main, /PVP_INPUT_BATCH_SIZE = 2/, 'PVP should combine two ordinary fixed-step inputs to reduce WebSocket packet churn.');
 assert.match(main, /function flushPvpInputBatch\(flushImmediately = false\)/, 'PVP action edges should be able to bypass ordinary input batching.');
+assert.match(main, /function getInput\(output\?: GameInput\)/, 'PVP input should be sampled into reusable objects');
 assert.match(main, /rawInput\.passPressed \|\| rawInput\.shootPressed \|\|\s*rawInput\.shootReleased \|\| rawInput\.switchPressed/, 'PVP pass, shot and switch inputs should flush immediately.');
 assert.match(main, /let lastQuarterBreakUiState = ''/, 'quarter overlay DOM writes should be skipped when UI state is unchanged.');
 assert.match(main, /now - lastTouchLabelCheckAt < 100/, 'touch action labels should not perform DOM/actor lookups on every render.');
@@ -22,10 +23,19 @@ assert.match(main, /protocol: 2/, 'new clients should negotiate batched frames')
 assert.match(main, /type: 'input-batch', frames/, 'client should send batched inputs');
 assert.match(main, /message\.type === 'frames'/, 'client should accept batched authoritative frames');
 assert.match(main, /PVP_RENDER_INTERVAL = 1000 \/ 60/, 'PVP rendering should be capped at 60 FPS');
+assert.match(main, /PVP_REDUCED_RENDER_INTERVAL = 1000 \/ 30/, 'PVP should reduce draw submissions during sustained device overload');
+assert.match(main, /function observePvpRenderLoad\(elapsed: number\)/, 'PVP draw rate should adapt to sustained frame pressure');
+assert.match(main, /pvpStableFrameSeconds >= 3/, 'full draw rate should recover only after sustained stable frames');
+assert.match(main, /observePvpRenderLoad\(elapsed\)/, 'PVP frame pressure should be sampled in the main loop');
 assert.match(main, /GAME_RENDER_INTERVAL = 1000 \/ 60/, 'all other game modes should render at no more than 60 FPS');
 assert.match(main, /timestamp - lastGameRenderTimestamp < GAME_RENDER_INTERVAL/, 'non-PVP render work should be skipped between display frames');
 assert.ok(main.indexOf('while (accumulator >= FIXED_DT)') < main.indexOf('timestamp - lastGameRenderTimestamp < GAME_RENDER_INTERVAL'), 'fixed-step simulation should continue before the render cap check');
-assert.match(main, /pvpOutgoingBatch = \[\]/, 'outgoing input buffer should reset between matches');
+assert.match(main, /const PVP_MAX_PENDING_INPUT_FRAMES = 12/, 'outgoing stale input should be capped to 12 frames');
+assert.match(main, /const pvpOutgoingBatch: PendingPvpInputFrame\[\] = Array\.from\(\{ length: PVP_MAX_PENDING_INPUT_FRAMES \}/, 'outgoing PVP frames should use preallocated slots');
+assert.match(main, /pvpOutgoingCount < PVP_MAX_PENDING_INPUT_FRAMES/, 'outgoing PVP queue should use a fixed capacity');
+assert.match(main, /pvpBatchEnvelope = \{ type: 'input-batch', frames: pvpBatchFrames \}/, 'PVP batch serialization should reuse its envelope');
+assert.doesNotMatch(main, /pvpOutgoingBatch\.splice\(/, 'PVP should not shift an array on every outgoing batch');
+assert.match(main, /function resetPvpOutgoingBatch\(\)/, 'outgoing ring should reset in place');
 assert.match(main, /PVP_SOCKET_BUFFER_LIMIT = 8 \* 1024/, 'PVP sends should apply a tighter WebSocket backpressure limit');
 assert.match(main, /socket\.bufferedAmount > PVP_SOCKET_BUFFER_LIMIT/, 'PVP should avoid growing the browser send queue');
 assert.match(main, /PVP_MIN_BUFFERED_FRAMES = 1/, 'PVP should begin with a single-frame cushion to limit baseline input delay.');
@@ -77,7 +87,8 @@ assert.doesNotMatch(physics, /\['shoot', 'dunk', 'pass', 'block', 'jump'\]\.incl
 assert.match(game, /const HOOP_X_COORDINATES = \[HOOPS\.left\.x, HOOPS\.right\.x\]/, 'hoop effect iteration should use a static coordinate list');
 assert.doesNotMatch(game, /Object\.keys\(this\.netSway\)/, 'simulation should not allocate object keys every frame');
 assert.match(renderer, /const sceneDrawablePool: SceneDrawable\[\] = \[\]/, 'rendering should pool scene draw commands');
-assert.match(renderer, /sceneDrawableOrder\.sort\(compareSceneDrawables\)/, 'render depth order should be sorted without callback closures');
+assert.match(renderer, /function sortSceneDrawablesInPlace\(\)/, 'render depth order should use in-place insertion sort');
+assert.doesNotMatch(renderer, /sceneDrawableOrder\.sort\(/, 'renderer should avoid Array.sort on each frame');
 assert.doesNotMatch(renderer, /const drawables: Array<\{ y: number; draw: \(\) => void \}>/, 'renderer should not allocate draw closures every frame');
 
 assert.match(worker, /message\.type === 'input-batch'/, 'room should accept batched inputs');
@@ -103,6 +114,10 @@ assert.match(game, /this\.texts\.length = textWrite/, 'floating-text expiry shou
 assert.match(game, /let ballCarrier = this\.findBallCarrier\(\)/, 'ball carrier should be resolved once per simulation tick through the roster index.');
 assert.match(game, /this\.updateView\(actor, dt, ballCarrier \?\? undefined\)/, 'the shared carrier should be reused for each actor view update.');
 assert.match(game, /private readonly aiTeamActors: \[Actor\[\], Actor\[\]\]/, 'team actor partitions should be reused');
+assert.match(game, /private rebuildActorIndex\(\): void \{[\s\S]*this\.aiTeamActors\[0\]/, 'team partitions should be built with the actor index');
+assert.doesNotMatch(game, /homeActors\.length = 0;\s*awayActors\.length = 0;\s*for \(const rosterActor of this\.actors\)/, 'PVP should not rebuild team partitions on every fixed step');
+assert.match(game, /const shooter = carrier\?\.shot \? carrier : null/, 'block checks should share one ball-carrier lookup');
+assert.match(game, /const teammates = this\.aiTeamActors\[actor\.team\]/, 'pass selection should reuse stable team lists');
 assert.match(game, /private readonly actorById = new Map<string, Actor>/, 'match actors should have a stable ID lookup for hot-path access.');
 assert.match(game, /this\.actorById\.get\(this\.controlledId\)/, 'local actor lookup should use the stable actor index.');
 assert.match(game, /private findBallCarrier\(\): Actor \| null/, 'ball ownership should be resolved through the shared match lookup.');
@@ -113,6 +128,7 @@ assert.match(ai, /ctx\.teammates \?\? actors\.filter/, 'AI should reuse supplied
 assert.match(ai, /ctx\.opponents \?\? actors\.filter/, 'AI should reuse supplied opponent lists');
 assert.match(ai, /ctx\.ballCarrier !== undefined \? ctx\.ballCarrier/, 'AI actors should share a single per-step ball-carrier lookup.');
 assert.match(ai, /const ownDistanceSquared = distanceSquared2D\(actor\.x, actor\.y, px, py\)/, 'rebound ranking should use squared distances without a sorting allocation');
+assert.match(ai, /const actorOrder = actor\.team === 0 \? actor\.index : actors\.length - teammates\.length \+ actor\.index/, 'rebound ranking should avoid indexOf through the stable roster order');
 assert.doesNotMatch(ai, /const chasers = \[\.\.\.actors\]\.sort/, 'AI should not sort a new chaser array each frame');
 assert.doesNotMatch(ai, /opponents\.slice\(\)\.sort/, 'AI defensive matching should reuse sorted roster order');
 assert.match(renderer, /playerOverlayLabelCache/, 'player name measurements should be cached for rendering');
