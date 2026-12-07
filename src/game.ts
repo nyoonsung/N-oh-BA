@@ -327,7 +327,10 @@ export class GameEngine {
     this.tickBuzzerReplay(dt);
     if (this.pendingQuarterEnd) {
       this.quarterEndElapsed += dt;
-      if (this.quarterEndElapsed >= QUARTER_END_FAILSAFE_SECONDS) this.forceFinishPendingQuarter();
+      if (this.quarterEndElapsed >= QUARTER_END_FAILSAFE_SECONDS) {
+        this.forceFinishPendingQuarter();
+        return;
+      }
     }
     for (const hoopX of HOOP_X_COORDINATES) {
       this.netSway[hoopX] = Math.max(0, this.netSway[hoopX] - dt * 1.6);
@@ -560,8 +563,14 @@ export class GameEngine {
       }
     }
 
-    if (this.pendingQuarterEnd && !this.buzzerReplay && this.deadTimer <= 0 && ball.mode !== 'shot' && !this.anyShotInProgress()) {
-      this.finishQuarter();
+    if (this.pendingQuarterEnd && !this.buzzerReplay) {
+      // The buzzer sequence is over: do not wait for a stale shot/ball state to clear itself.
+      if (this.deadTimer > 0 || ball.mode === 'shot' || this.anyShotInProgress()) {
+        this.forceFinishPendingQuarter();
+      } else {
+        this.finishQuarter();
+      }
+      return;
     }
     if (this.quarterBreak) return;
 
