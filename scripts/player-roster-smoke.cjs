@@ -658,6 +658,11 @@ const tierFor = (name) => {
 };
 assert.equal(tierFor('S. Curry'), 'legend', 'Stephen Curry must remain legend through elite game ratings plus career recognition.');
 assert.equal(tierFor('R. Westbrook'), 'legend', 'Russell Westbrook must receive the explicit Legend career classification.');
+assert.equal(tierFor('M. Johnson'), 'legend', 'Magic Johnson must be promoted to Legend.');
+assert.equal(tierFor('L. Bird'), 'legend', 'Larry Bird must be promoted to Legend.');
+assert.equal(tierFor('K. Abdul-Jabbar'), 'legend', 'Kareem Abdul-Jabbar must be promoted to Legend.');
+assert.equal(tierFor('B. Russell'), 'legend', 'Bill Russell must be promoted to Legend.');
+assert.equal(tierFor('D. Rodman'), 'epic', 'Dennis Rodman must be promoted to Epic without inflating his game ratings.');
 assert.equal(tierFor('T. Haliburton'), 'epic', 'Tyrese Haliburton keeps his previous Epic tier without a rating boost.');
 const jamesHarden = playerByName('J. Harden');
 assert.deepEqual(jamesHarden.stats, { speed: 8.4, threePoint: 9.5, dunk: 6.0, defense: 6.6 }, 'James Harden must retain his signature ratings without generic roster nerfs.');
