@@ -6,7 +6,7 @@ const { PLAYERS, STARTER_PLAYERS } = require(playersPath);
 const {
   TEAM_SYNERGIES, FAMILY_SYNERGIES, NATIONAL_SYNERGIES, ALL_SYNERGIES,
   getActiveTeamSynergy, getActiveTeamSynergies, getEligibleTeamSynergies, getTeamSynergyProgress,
-  getTeamSynergiesForPlayer, applyTeamSynergy, applyTeamSynergies
+  getTeamSynergiesForPlayer, requiresTeamSynergyChoice, applyTeamSynergy, applyTeamSynergies
 } = require(synergyPath);
 function player(id) {
   const found = [...PLAYERS, ...STARTER_PLAYERS].find((item) => item.id === id);
@@ -39,6 +39,8 @@ for (const synergy of TEAM_SYNERGIES) {
 const bulls = [player('SG-11'), player('SF-11'), player('PF-16')];
 assert.deepEqual(getEligibleTeamSynergies(bulls).map((x) => x.id), ['bulls-95-96','bulls-96-97','bulls-97-98']);
 assert.equal(getActiveTeamSynergy(bulls), null);
+assert.equal(requiresTeamSynergyChoice(bulls), true, 'Overlapping historical seasons still require a manual choice.');
+assert.equal(requiresTeamSynergyChoice(bulls, 'bulls-97-98'), false);
 assert.equal(getActiveTeamSynergy(bulls, 'bulls-97-98')?.speedBonus, 0.3);
 assert.equal(getActiveTeamSynergy(bulls, 'bulls-96-97')?.defenseBonus, 0.2);
 
@@ -88,6 +90,13 @@ const progress = getTeamSynergyProgress([player('PG-01'), player('SG-08')]);
 assert.ok(progress.some((x) => x.id === 'warriors-15-16' && x.matchedCount === 2 && x.requiredCount === 3 && !x.eligible));
 
 const kkLineup = [player('MY-01'), player('MY-02'), player('MY-03')];
+assert.deepEqual(
+  ALL_SYNERGIES.filter((item) => item.stackable).map((item) => item.id).sort(),
+  ['crew-kkamang', 'school-pungsan'].sort(),
+  'Only Pungsan High School and Kkamang may bypass the synergy selection limit.'
+);
+assert.equal(requiresTeamSynergyChoice(kkLineup), false,
+  'The two requested school synergies must not require a manual choice before starting.');
 assert.deepEqual(
   getEligibleTeamSynergies(kkLineup).map((x) => x.id).sort(),
   ['crew-kkamang', 'school-pungsan'].sort()
