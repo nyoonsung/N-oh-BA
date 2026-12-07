@@ -6,7 +6,6 @@ export const MATCH_REWARD = { win: 100, draw: 60, loss: 40 } as const;
 export const SEASON_AWARD_REWARD_GOLD = 150;
 export const DRAW_COST = 100;
 export const DRAW_TEN_COST = DRAW_COST * 10;
-export const DUPLICATE_REFUND = 30;
 
 export type Rarity = 'starter' | 'common' | 'rare' | 'epic' | 'legend';
 export type DrawRarity = Exclude<Rarity, 'starter'>;
@@ -24,6 +23,10 @@ export const SELL_PRICE: Record<DrawRarity, number> = {
   legend: 260
 };
 
+/** Duplicate draws reimburse the same amount as selling that rarity. */
+export function getDuplicateRefund(rarity: DrawRarity): number {
+  return SELL_PRICE[rarity];
+}
 export interface PlayerSaleState {
   gold: number;
   owned: readonly string[];
