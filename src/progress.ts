@@ -1,13 +1,13 @@
 import { PLAYERS, STARTER_PLAYERS, findPlayer, type PlayerProfile } from './players';
 import {
-  DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, SEASON_AWARD_REWARD_GOLD, STARTER_IDS, addPlayersToCollection, normalizePlayerCollection, calculatePlayerSale, calculatePlayerSales, rollDraw, sortPlayersByRarity,
+  DRAW_COST, DRAW_TEN_COST, MATCH_REWARD, SEASON_AWARD_REWARD_GOLD, STARTER_IDS, addPlayersToCollection, normalizePlayerCollection, calculatePlayerSale, calculatePlayerSales, getDuplicateRefund, rollDraw, sortPlayersByRarity,
   type DrawRarity, type MatchOutcome
 } from './economy';
 import { apiRequest, isLoggedIn } from './account';
 import { createLeagueCareer, normalizeLeagueCareer, settleSeasonAwardRewards, type LeagueCareer } from './league';
 
 export {
-  DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, SEASON_AWARD_REWARD_GOLD, SELL_PRICE, RARITY_LABEL, RARITY_ODDS, poolSize, rarityOf, sortPlayersByRarity, type Rarity
+  DRAW_COST, DRAW_TEN_COST, MATCH_REWARD, SEASON_AWARD_REWARD_GOLD, SELL_PRICE, RARITY_LABEL, RARITY_ODDS, getDuplicateRefund, poolSize, rarityOf, sortPlayersByRarity, type Rarity
 } from './economy';
 
 /**
@@ -252,7 +252,7 @@ export async function drawPlayers(count: 1 | 10): Promise<DrawResult[]> {
   for (let i = 0; i < count; i += 1) {
     const { player, rarity } = rollDraw();
     const isNew = !save.owned.includes(player.id);
-    const refund = isNew ? 0 : DUPLICATE_REFUND;
+    const refund = isNew ? 0 : getDuplicateRefund(rarity);
     if (isNew) save.owned.push(player.id);
     else refundTotal += refund;
     save.collection = addPlayersToCollection(save.collection, [player.id]);
