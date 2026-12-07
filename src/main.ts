@@ -1673,7 +1673,10 @@ function renderLobby(): void {
   renderLineup();
   // Resolve the active synergy first so the focused player's comparison uses the current lineup.
   renderFocusedPlayer();
-  const synergyChoiceRequired = getEligibleTeamSynergies(selectedPlayers).length > 1 && !selectedTeamSynergyId;
+  // Stackable special synergies activate together; only competing non-stackable choices need manual selection.
+  const selectableSynergies = getEligibleTeamSynergies(selectedPlayers).filter((synergy) => !synergy.stackable);
+  const synergyChoiceRequired = selectableSynergies.length > 1 &&
+    !selectableSynergies.some((synergy) => synergy.id === selectedTeamSynergyId);
   const lineupReady = selectedPlayers.length === 3 && !synergyChoiceRequired;
   startButton.disabled = !lineupReady;
   startButton.hidden = lobbyMode === 'pvp';
