@@ -169,3 +169,25 @@ export function getShotSpriteFrame(progress: number): number {
 export function getShotAutoReleaseTime(releaseAt: number, center: number): number {
   return Math.max(0.35, releaseAt / Math.max(0.5, Math.min(0.9, center)));
 }
+
+/**
+ * Places a deliberately missed shot outside the scoring cylinder.
+ * alongSign chooses a short/long miss; lateral adds a small side-to-side variation.
+ */
+export function getMissShotAim(
+  shooterX: number,
+  shooterY: number,
+  hoopX: number,
+  hoopY: number,
+  missDistance: number,
+  alongSign: 1 | -1,
+  lateral: number
+): { x: number; y: number } {
+  const dirX = hoopX - shooterX;
+  const dirY = hoopY - shooterY;
+  const length = Math.max(1, Math.hypot(dirX, dirY));
+  return {
+    x: hoopX + (dirX / length * alongSign - dirY / length * lateral) * missDistance,
+    y: hoopY + (dirY / length * alongSign + dirX / length * lateral) * missDistance
+  };
+}
