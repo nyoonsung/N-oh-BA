@@ -14,6 +14,9 @@ const random = fs.readFileSync('src/random.ts', 'utf8');
 assert.match(main, /PVP_INPUT_BATCH_SIZE = 2/, 'PVP should combine two ordinary fixed-step inputs to reduce WebSocket packet churn.');
 assert.match(main, /function flushPvpInputBatch\(flushImmediately = false\)/, 'PVP action edges should be able to bypass ordinary input batching.');
 assert.match(main, /rawInput\.passPressed \|\| rawInput\.shootPressed \|\|\s*rawInput\.shootReleased \|\| rawInput\.switchPressed/, 'PVP pass, shot and switch inputs should flush immediately.');
+assert.match(main, /let lastQuarterBreakUiState = ''/, 'quarter overlay DOM writes should be skipped when UI state is unchanged.');
+assert.match(main, /now - lastTouchLabelCheckAt < 100/, 'touch action labels should not perform DOM/actor lookups on every render.');
+assert.match(main, /pvpSimulationAccumulator = 0;[\s\S]*void sendPresenceHeartbeat\(\)/, 'foreground resume should discard hidden-tab simulation backlog.');
 assert.match(main, /flushPvpInputBatch\(flushImmediately\)/, 'PVP should invoke the urgent flush when an action edge is present.');
 assert.match(main, /protocol: 2/, 'new clients should negotiate batched frames');
 assert.match(main, /type: 'input-batch', frames/, 'client should send batched inputs');
@@ -54,6 +57,7 @@ assert.match(physics, /const movementProfileCache = new WeakMap<PlayerProfile, M
 assert.match(physics, /profile\.accelRate/, 'movement should reuse cached acceleration coefficients');
 assert.match(physics, /collisionMass: clamp\(profile\.appearance\.heightScale \* profile\.appearance\.bodyWidth \*\* 2/, 'actor contact mass should preserve the previous exact collision formula');
 assert.match(physics, /getMovementProfile\(a\.profile\)\.collisionMass/, 'actor separation should reuse the cached collision mass');
+assert.match(physics, /distanceSquared >= min \* min/, 'collision broadphase should reject distant actor pairs before square roots.');
 assert.doesNotMatch(physics, /\['shoot', 'dunk', 'pass', 'block', 'jump'\]\.includes\(actor\.action\)/, 'movement should avoid action-state array allocation in the hot loop');
 
 assert.match(game, /const HOOP_X_COORDINATES = \[HOOPS\.left\.x, HOOPS\.right\.x\]/, 'hoop effect iteration should use a static coordinate list');
@@ -84,15 +88,22 @@ assert.match(game, /this\.particles\.length = particleWrite/, 'particle expiry s
 assert.match(game, /this\.texts\.length = textWrite/, 'floating-text expiry should compact in place');
 assert.match(game, /const ballCarrier = this\.actors\.find/, 'ball carrier should be found once per simulation tick');
 assert.match(game, /private readonly aiTeamActors: \[Actor\[\], Actor\[\]\]/, 'team actor partitions should be reused');
+assert.match(game, /private readonly actorById = new Map<string, Actor>/, 'match actors should have a stable ID lookup for hot-path access.');
+assert.match(game, /this\.actorById\.get\(this\.controlledId\)/, 'local actor lookup should use the stable actor index.');
+assert.match(game, /private findBallCarrier\(\): Actor \| null/, 'ball ownership should be resolved through the shared match lookup.');
 assert.match(game, /const mine = this\.aiTeamActors\[teamId\]/, 'PVP auto-switching should reuse team partitions instead of filtering arrays per tick.');
 assert.match(game, /teammates: homeActors, opponents: awayActors/, 'home AI should receive cached team partitions');
 assert.match(game, /teammates: awayActors, opponents: homeActors/, 'away AI should receive cached team partitions');
 assert.match(ai, /ctx\.teammates \?\? actors\.filter/, 'AI should reuse supplied teammate lists');
 assert.match(ai, /ctx\.opponents \?\? actors\.filter/, 'AI should reuse supplied opponent lists');
+assert.match(ai, /ctx\.ballCarrier !== undefined \? ctx\.ballCarrier/, 'AI actors should share a single per-step ball-carrier lookup.');
 assert.match(ai, /const ownDistance = distance2D\(actor\.x, actor\.y, px, py\)/, 'rebound ranking should avoid a sorting allocation');
 assert.doesNotMatch(ai, /const chasers = \[\.\.\.actors\]\.sort/, 'AI should not sort a new chaser array each frame');
 assert.doesNotMatch(ai, /opponents\.slice\(\)\.sort/, 'AI defensive matching should reuse sorted roster order');
 assert.match(renderer, /playerOverlayLabelCache/, 'player name measurements should be cached for rendering');
+assert.match(renderer, /const ballTrailX = new Float32Array\(BALL_TRAIL_CAPACITY\)/, 'ball trail samples should use fixed-size typed arrays.');
+assert.match(renderer, /ballTrailStart = \(ballTrailStart \+ 1\) % BALL_TRAIL_CAPACITY/, 'ball trail should advance a ring buffer instead of shifting arrays.');
+assert.match(renderer, /ballCarrier\?\.id === ball\.ownerId/, 'ball owner effects should reuse the frame ball-carrier reference.');
 assert.match(renderer, /label\.width/, 'rendering should reuse cached player label width');
 
-console.log('PVP performance regression checks passed: single-frame input relay, adaptive jitter buffering, RTT sampling, compatible paired frames, 60 FPS render cap, cached crowd, and reduced PVP particles.');
+console.log('PVP performance regression checks passed: batched inputs, adaptive jitter buffering, bounded queues, shared actor/ball-owner lookups, allocation-light collision and trails, cached UI state, and foreground timing reset.');
