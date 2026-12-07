@@ -3445,6 +3445,15 @@ function isGamePlaying(): boolean {
   return game?.state === 'playing';
 }
 
+/** Handles a completed match without narrowing the live engine state in the frame loop. */
+function handleCompletedMatch(): boolean {
+  const completedGame = game;
+  if (!completedGame || completedGame.state !== 'result') return false;
+  if (completedGame.result) renderResult(completedGame.result);
+  stopFrameLoop();
+  return true;
+}
+
 function frame(timestamp: number): void {
   if (!frameLoopRunning) return;
   requestAnimationFrame(frame);
@@ -3458,11 +3467,7 @@ function frame(timestamp: number): void {
   }
   // A match can enter the result state between render intervals. Handle it before
   // the playing-state guard, otherwise the loop exits without showing results or paying rewards.
-  if (game.state === 'result') {
-    if (game.result) renderResult(game.result);
-    stopFrameLoop();
-    return;
-  }
+  if (handleCompletedMatch()) return;
   if (!isGamePlaying()) {
     stopFrameLoop();
     return;
