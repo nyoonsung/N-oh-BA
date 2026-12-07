@@ -2,7 +2,7 @@ import './style.css';
 import { FIXED_DT } from './constants';
 import { PLAYERS, STARTER_PLAYERS, findPlayer, type PlayerProfile, type Position } from './players';
 import {
-  DRAW_COST, DRAW_TEN_COST, DUPLICATE_REFUND, MATCH_REWARD, SEASON_AWARD_REWARD_GOLD, RARITY_LABEL, RARITY_ODDS, SELL_PRICE, awardMatchGold, canDraw, drawPlayers,
+  DRAW_COST, DRAW_TEN_COST, MATCH_REWARD, SEASON_AWARD_REWARD_GOLD, RARITY_LABEL, RARITY_ODDS, SELL_PRICE, awardMatchGold, canDraw, drawPlayers,
   getGold, getOwnedPlayers, getCollectedPlayers, isOwned, collectionCount, getSavedLineup, ownedCount, poolSize, rarityOf, sortPlayersByRarity, saveLineup, sellOwnedPlayer, sellOwnedPlayers, totalPlayerCount, type DrawResult
 } from './progress';
 import { localizePlayerName } from './localization';
@@ -2483,7 +2483,7 @@ startButton.addEventListener('click', startMatch);
 
 drawOdds.textContent = RARITY_ODDS
   .map(([tier, chance]) => RARITY_LABEL[tier] + ' ' + Math.round(chance * 100) + '% (' + poolSize(tier) + '명)')
-  .join(' · ') + ' — 같은 등급 안에서는 모두 같은 확률 · 중복이면 ' + DUPLICATE_REFUND + 'G 환급';
+  .join(' · ') + ' — 같은 등급 안에서는 모두 같은 확률 · 중복이면 해당 등급 판매 가격만큼 환급';
 
 let lastDraw: DrawResult | null = null;
 let currentDrawCount: 1 | 10 = 1;
