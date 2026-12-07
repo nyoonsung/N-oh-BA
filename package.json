@@ -18,6 +18,7 @@
     "test:uniforms": "node scripts/uniform-smoke.cjs",
     "test:draw-batch": "node scripts/draw-batch-smoke.cjs",
     "test:pvp-performance": "node scripts/pvp-performance-smoke.cjs",
+    "test:pvp-runtime": "node scripts/pvp-runtime-benchmark.cjs",
     "test:courts": "node scripts/court-theme-smoke.cjs",
     "test:synergy": "node scripts/synergy-smoke.cjs"
   },
