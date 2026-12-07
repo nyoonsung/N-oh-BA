@@ -1021,9 +1021,7 @@ export class GameEngine {
     if (plan.value === 3 && inBackcourt) chance = Math.min(chance, BACKCOURT_THREE_POINT_CHANCE_CAP);
     chance = clamp(chance, inBackcourt ? 0.000001 : 0.03, 0.97);
     const made = gameRandom() < chance;
-    // Aim: makes go through the middle, misses clip the rim.
-    const dirX = hoop.x - actor.x, dirY = hoop.y - actor.y;
-    const dl = Math.max(1, Math.hypot(dirX, dirY));
+    // Aim: makes go through the middle; misses target a point outside the scoring cylinder.
     let aimX = hoop.x, aimY = hoop.y;
     if (made) {
       const err = gameRandom() * 2.5;
