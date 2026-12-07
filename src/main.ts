@@ -3452,7 +3452,18 @@ function frame(timestamp: number): void {
   const elapsed = Math.min(0.1, (timestamp - lastFrame) / 1000);
   lastFrame = timestamp;
 
-  if (!game || !isGameActive() || !isGamePlaying()) {
+  if (!game || !isGameActive()) {
+    stopFrameLoop();
+    return;
+  }
+  // A match can enter the result state between render intervals. Handle it before
+  // the playing-state guard, otherwise the loop exits without showing results or paying rewards.
+  if (game.state === 'result') {
+    if (game.result) renderResult(game.result);
+    stopFrameLoop();
+    return;
+  }
+  if (!isGamePlaying()) {
     stopFrameLoop();
     return;
   }
