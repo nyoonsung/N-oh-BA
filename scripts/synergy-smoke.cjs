@@ -5,8 +5,8 @@ if (!playersPath || !synergyPath) throw new Error('Compiled players.js and syner
 const { PLAYERS, STARTER_PLAYERS } = require(playersPath);
 const {
   TEAM_SYNERGIES, FAMILY_SYNERGIES, NATIONAL_SYNERGIES, ALL_SYNERGIES,
-  getActiveTeamSynergy, getEligibleTeamSynergies, getTeamSynergyProgress,
-  getTeamSynergiesForPlayer, applyTeamSynergy
+  getActiveTeamSynergy, getActiveTeamSynergies, getEligibleTeamSynergies, getTeamSynergyProgress,
+  getTeamSynergiesForPlayer, applyTeamSynergy, applyTeamSynergies
 } = require(synergyPath);
 function player(id) {
   const found = [...PLAYERS, ...STARTER_PLAYERS].find((item) => item.id === id);
@@ -14,10 +14,10 @@ function player(id) {
   return found;
 }
 
-assert.equal(TEAM_SYNERGIES.length, 66);
+assert.equal(TEAM_SYNERGIES.length, 97);
 assert.equal(FAMILY_SYNERGIES.length, 9);
 assert.equal(NATIONAL_SYNERGIES.length, 22);
-assert.equal(ALL_SYNERGIES.length, 97);
+assert.equal(ALL_SYNERGIES.length, 128);
 assert.equal(new Set(ALL_SYNERGIES.map((item) => item.id)).size, ALL_SYNERGIES.length);
 for (const synergy of ALL_SYNERGIES) {
   for (const id of synergy.playerIds) player(id);
@@ -87,6 +87,26 @@ assert.ok(getEligibleTeamSynergies(['PG-10','SF-03','SG-06'].map(player)).some((
 const progress = getTeamSynergyProgress([player('PG-01'), player('SG-08')]);
 assert.ok(progress.some((x) => x.id === 'warriors-15-16' && x.matchedCount === 2 && x.requiredCount === 3 && !x.eligible));
 
+const kkLineup = [player('MY-01'), player('MY-02'), player('MY-03')];
+assert.deepEqual(
+  getEligibleTeamSynergies(kkLineup).map((x) => x.id).sort(),
+  ['crew-kkamang', 'school-pungsan'].sort()
+);
+assert.deepEqual(
+  getActiveTeamSynergies(kkLineup).map((x) => x.id).sort(),
+  ['crew-kkamang', 'school-pungsan'].sort(),
+  'Both requested school synergies must stack on the exact three-player lineup.'
+);
+const kkBoost = applyTeamSynergies(kkLineup, getActiveTeamSynergies(kkLineup));
+for (let i = 0; i < kkLineup.length; i++) {
+  for (const stat of ['speed', 'threePoint', 'dunk', 'defense']) {
+    assert.equal(kkBoost[i].stats[stat], Math.min(10, Number((kkLineup[i].stats[stat] + 2.5).toFixed(1))));
+  }
+}
+assert.ok(getTeamSynergiesForPlayer('MY-01').some((x) => x.id === 'school-pungsan'));
+assert.ok(getTeamSynergiesForPlayer('MY-03').some((x) => x.id === 'crew-kkamang'));
+
+
 // Bonuses are temporary and capped at 10.0; base collection data is unchanged.
 const curry = player('PG-01');
 const active = getActiveTeamSynergy(warriors, 'warriors-15-16');
@@ -122,5 +142,5 @@ assert.equal(curry.stats.threePoint, 10);
   const australia = [player('PG-75'), player('C-39'), player('C-87')];
   assert.ok(getEligibleTeamSynergies(australia).some((x) => x.id === 'australia-2019-world-cup'));
 
-  console.log('Synergy tests passed: 66 historical teams, 22 national teams, 9 family combinations, and correct activation rules.');
+  console.log('Synergy tests passed: 97 team/special combinations, 22 national teams, 9 family combinations, and stacked school bonuses.');
 
