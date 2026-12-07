@@ -40,6 +40,10 @@ export type HoopSpec = (typeof HOOPS)['left'] | (typeof HOOPS)['right'];
 
 /** Backcourt heaves retain only 0.001% of their otherwise adjusted make probability. */
 export const BACKCOURT_SHOT_CHANCE_MULTIPLIER = 0.00001;
+/** A modest global reduction applied equally to user and AI shot outcomes. */
+export const SHOT_CHANCE_MULTIPLIER = 0.9;
+/** Backcourt three-pointers can never exceed this already tiny make probability. */
+export const BACKCOURT_THREE_POINT_CHANCE_CAP = 0.002;
 
 /** Monotonic accuracy curve: shots near the rim keep their skill/timing edge, long shots lose it. */
 export function getShotDistanceMultiplier(distance: number): number {
@@ -53,11 +57,18 @@ export function isBackcourtShot(shooterX: number, targetHoopX: number): boolean 
   return targetHoopX < midcourt ? shooterX > midcourt : shooterX < midcourt;
 }
 
-/** Applies the same backcourt penalty to live shot odds and AI shot selection. */
-export function applyBackcourtShotPenalty(chance: number, shooterX: number, targetHoopX: number): number {
-  return isBackcourtShot(shooterX, targetHoopX)
-    ? chance * BACKCOURT_SHOT_CHANCE_MULTIPLIER
-    : chance;
+/** Applies shared user/AI accuracy tuning and the strict own-half three-point limit. */
+export function applyShotChanceBalance(
+  chance: number,
+  shooterX: number,
+  targetHoopX: number,
+  shotValue: 2 | 3
+): number {
+  const reducedChance = chance * SHOT_CHANCE_MULTIPLIER;
+  const backcourtChance = applyBackcourtShotPenalty(reducedChance, shooterX, targetHoopX);
+  return shotValue === 3 && isBackcourtShot(shooterX, targetHoopX)
+    ? Math.min(backcourtChance, BACKCOURT_THREE_POINT_CHANCE_CAP)
+    : backcourtChance;
 }
 
 /** True when a shot from (x, y) at the given hoop is worth three points. */
