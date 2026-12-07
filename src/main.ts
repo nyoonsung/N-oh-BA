@@ -1907,6 +1907,7 @@ function showLobby(mode: 'practice' | 'pvp' = 'practice'): void {
   currentLeagueOpponentId = null;
   cpuPlayers = [];
   game = null;
+  stopFrameLoop();
   clearInputs();
   renderLobby();
   layoutStage();
@@ -1930,6 +1931,7 @@ function showLeagueScreen(): void {
   document.body.classList.remove('in-game');
   showResult = false;
   game = null;
+  stopFrameLoop();
   clearInputs();
   renderLeagueScreen();
   layoutStage();
@@ -1953,6 +1955,7 @@ function showTrainingScreen(): void {
   document.body.classList.remove('in-game');
   showResult = false;
   game = null;
+  stopFrameLoop();
   clearInputs();
   renderTrainingPlayers();
   layoutStage();
@@ -2630,6 +2633,9 @@ function setPaused(value: boolean): void {
     lastFrame = 0;
     accumulator = 0;
   }
+  if (next) stopFrameLoop();
+  else if (game?.state === 'playing' && !showResult && isGameActive()) startFrameLoop();
+  else stopFrameLoop();
   syncQuarterBreakOverlay();
 }
 
@@ -2685,6 +2691,7 @@ function requestQuarterContinue(): void {
   lastFrame = 0;
   accumulator = 0;
   syncQuarterBreakOverlay();
+  startFrameLoop();
 }
 
 quarterContinueButton.addEventListener('click', requestQuarterContinue);
@@ -2704,6 +2711,7 @@ document.addEventListener('visibilitychange', () => {
     accumulator = 0;
     pvpSendAccumulator = 0;
     pvpSimulationAccumulator = 0;
+    startFrameLoop();
     void sendPresenceHeartbeat();
   }
   if (document.visibilityState === 'hidden') {
@@ -2714,6 +2722,7 @@ document.addEventListener('visibilitychange', () => {
     accumulator = 0;
     pvpSendAccumulator = 0;
     pvpSimulationAccumulator = 0;
+    stopFrameLoop();
   }
 });
 
@@ -3382,16 +3391,34 @@ function getInput(output?: GameInput): GameInput {
   return input;
 }
 
+let frameLoopRunning = false;
+
+function startFrameLoop(): void {
+  if (frameLoopRunning || paused || showResult || !game || game.state !== 'playing' ||
+      !isGameActive() || document.visibilityState !== 'visible') return;
+  frameLoopRunning = true;
+  requestAnimationFrame(frame);
+}
+
+function stopFrameLoop(): void {
+  frameLoopRunning = false;
+}
+
 function frame(timestamp: number): void {
+  if (!frameLoopRunning) return;
   requestAnimationFrame(frame);
   if (!lastFrame) lastFrame = timestamp;
   const elapsed = Math.min(0.1, (timestamp - lastFrame) / 1000);
   lastFrame = timestamp;
 
-  if (!game || !isGameActive()) return;
+  if (!game || !isGameActive() || game.state !== 'playing') {
+    stopFrameLoop();
+    return;
+  }
   if (paused) {
     pressed.clear();
     released.clear();
+    stopFrameLoop();
     return;
   }
   if (matchMode === 'pvp') {
@@ -3492,6 +3519,7 @@ function frame(timestamp: number): void {
       syncQuarterBreakOverlay();
       renderGame(context!, game);
     }
+    stopFrameLoop();
     return;
   }
   accumulator += elapsed;
@@ -3926,4 +3954,4 @@ setTouchMode(detectTouchDevice());
 updateControlHints();
 renderRoster();
 renderLobby();
-requestAnimationFrame(frame);
+startFrameLoop();
