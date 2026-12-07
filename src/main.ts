@@ -1814,12 +1814,12 @@ function launchMatch(
     game.start(activeHomeRoster, activeAwayRoster, cpuSkill);
     pvpStarted = false;
   }
-  const localSynergy = mode === 'pvp' && pvpRole === 'guest' ? awaySynergy : homeSynergy;
-  const opposingSynergy = mode === 'pvp' && pvpRole === 'guest' ? homeSynergy : awaySynergy;
-  if (localSynergy || opposingSynergy) {
-    game.announcement = localSynergy
-      ? localSynergy.name + ' 시너지 발동!'
-      : '상대 팀 ' + opposingSynergy!.name + ' 시너지 발동!';
+  const localSynergies = mode === 'pvp' && pvpRole === 'guest' ? awaySynergies : homeSynergies;
+  const opposingSynergies = mode === 'pvp' && pvpRole === 'guest' ? homeSynergies : awaySynergies;
+  if (localSynergies.length || opposingSynergies.length) {
+    game.announcement = localSynergies.length
+      ? localSynergies.map((synergy) => synergy.name).join(' · ') + ' 시너지 발동!'
+      : '상대 팀 ' + opposingSynergies.map((synergy) => synergy.name).join(' · ') + ' 시너지 발동!';
     game.announcementTimer = 2.8;
   }
   if (!new URLSearchParams(location.search).has('demo') && mode !== 'pvp') beginMatch();
