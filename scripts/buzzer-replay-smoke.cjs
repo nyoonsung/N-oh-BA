@@ -76,6 +76,7 @@ assert.ok(advanceBuzzerReplay(missed, 0.32).impactTimer >= 0, 'Impact timer must
 const game = fs.readFileSync(path.resolve('src/game.ts'), 'utf8');
 const renderer = fs.readFileSync(path.resolve('src/renderer.ts'), 'utf8');
 assert.match(game, /advanceBuzzerReplay\(this\.buzzerReplay, dt\)/);
+assert.match(game, /if \(ball\.mode === 'inbound'\) return;/);
 assert.match(game, /QUARTER_END_FAILSAFE_SECONDS = 5\.5/);
 assert.match(game, /this\.quarterEndElapsed >= QUARTER_END_FAILSAFE_SECONDS/);
 assert.match(game, /private forceFinishPendingQuarter\(\): void/);
@@ -145,6 +146,39 @@ if (compiledDir) {
   watchdogGame.update(1 / 60);
   assert.equal(watchdogGame.state, 'result', 'The failsafe must release a buzzer replay that never resolves.');
   assert.equal(watchdogGame.pendingQuarterEnd, false);
+
+  // After an out-of-bounds call, defenders must not steal the ball from the
+  // inbounder, even after the minimum inbound timer expires while the receiver
+  // is still getting open. Human and AI actions share this protected path.
+  const inboundGame = new GameEngine();
+  const roster = STARTER_PLAYERS.slice(0, 3);
+  inboundGame.start(roster, roster);
+  const inboundBall = inboundGame.ball;
+  const inbounder = inboundGame.actors.find((actor) => actor.hasBall);
+  const defender = inboundGame.actors.find((actor) => actor.team !== inbounder.team);
+  assert.ok(inboundBall && inbounder && defender, 'A match must start with a valid inbounder and defender.');
+  defender.x = inbounder.x + 2;
+  defender.y = inbounder.y;
+  defender.cooldown = 0;
+  inboundGame.inboundTimer = 0; // exercise the extended inbound-wait window
+  const ownerBefore = inboundBall.ownerId;
+  const stealsBefore = defender.box.steals;
+  const inboundInput = {
+    moveX: 0, moveY: 0, turbo: false, passPressed: true,
+    shootPressed: false, shootHeld: false, shootReleased: false, switchPressed: false
+  };
+  inboundGame.applyHumanInput(defender, inboundInput, inboundBall);
+  inboundGame.executeAIAction(defender, 'steal');
+  inboundGame.handlePassOrSteal(defender);
+  assert.equal(inboundBall.mode, 'inbound', 'The ball must remain in inbound mode while protected.');
+  assert.equal(inboundBall.ownerId, ownerBefore, 'The inbounder must keep possession until the pass is thrown.');
+  assert.equal(defender.box.steals, stealsBefore, 'Neither human nor AI reach-ins may steal the inbound ball.');
+  assert.equal(defender.cooldown, 0, 'A blocked inbound steal must not consume the defender action.');
+
+  // Ordinary live-ball steals must remain available once play resumes.
+  inboundBall.mode = 'held';
+  inboundGame.handlePassOrSteal(defender);
+  assert.ok(defender.cooldown > 0, 'Steals must remain available against a live ball carrier.');
 }
 
-console.log('Buzzer replay checks passed: replay timing, score preservation, stale-shot cleanup, Q1 break, final result and watchdog recovery.');
+console.log('Buzzer replay and inbound-steal checks passed: replay timing, score preservation, stale-shot cleanup, Q1 break, watchdog recovery, protected inbound and live-ball steal availability.');

@@ -1158,6 +1158,9 @@ export class GameEngine {
   private handlePassOrSteal(actor: Actor, dirX = 0, dirY = 0): void {
     const ball = this.ball!;
     if (actor.cooldown > 0 || actor.shot) return;
+    // An inbounder must be allowed to complete the restart; do not let either
+    // human or AI defenders reach in while the ball is still out of play.
+    if (ball.mode === 'inbound') return;
     if (actor.hasBall && ball.mode === 'held') {
       const teammates = this.aiTeamActors[actor.team];
       const opponents = this.aiTeamActors[1 - actor.team];
