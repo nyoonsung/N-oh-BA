@@ -1127,8 +1127,17 @@ function addSceneDrawable(kind: SceneDrawableKind, y: number, actor?: Actor, hoo
   sceneDrawableOrder.push(item);
 }
 
-function compareSceneDrawables(a: SceneDrawable, b: SceneDrawable): number {
-  return a.y - b.y;
+function sortSceneDrawablesInPlace(): void {
+  // The draw list has at most nine entries; insertion sort avoids Array.sort machinery each frame.
+  for (let i = 1; i < sceneDrawableOrder.length; i += 1) {
+    const item = sceneDrawableOrder[i];
+    let j = i - 1;
+    while (j >= 0 && sceneDrawableOrder[j].y > item.y) {
+      sceneDrawableOrder[j + 1] = sceneDrawableOrder[j];
+      j -= 1;
+    }
+    sceneDrawableOrder[j + 1] = item;
+  }
 }
 
 export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): void {
@@ -1171,7 +1180,7 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
     const by = nearHoop && Math.abs(ball.y - 300) < RIM_RADIUS && ball.z < RIM_Z + 12 && ball.z > RIM_Z - 30 ? 300.2 : ball.y + 0.1;
     addSceneDrawable('ball', by);
   }
-  sceneDrawableOrder.sort(compareSceneDrawables);
+  sortSceneDrawablesInPlace();
   const ballCarrier = game.ballCarrier;
   for (let i = 0; i < sceneDrawableOrder.length; i += 1) {
     const drawable = sceneDrawableOrder[i];
