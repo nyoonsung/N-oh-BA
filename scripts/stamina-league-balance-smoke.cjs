@@ -157,7 +157,7 @@ assert.match(gameSource, /chanceBase \+= \(actor\.stamina - 60\) \* 0\.0017/);
 assert.match(gameSource, /chanceBase -= \(1 - this\.cpuSkill\) \* 0\.18/);
 assert.match(gameSource, /chance \*= getShotDistanceMultiplier\(shotDistance\)/);
 assert.match(gameSource, /chance \*= 0\.65/);
-assert.match(gameSource, /applyBackcourtShotPenalty\(chance, plan\.startX, plan\.hoopX\)/);
+assert.match(gameSource, /chance = applyShotChanceBalance\(chance, plan\.startX, plan\.hoopX, plan\.value\)/);
 assert.match(gameSource, /clamp\(chance, inBackcourt \? 0\.000001 : 0\.03, 0\.97\)/,
   'Live backcourt shots must not keep the old 0.1 percent probability floor.');
 assert.match(aiModuleSource, /chance \*= getShotDistanceMultiplier\(distance\)/);
