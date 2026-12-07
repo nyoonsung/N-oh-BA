@@ -755,32 +755,89 @@ let pvpNextOutgoingFrame = 0;
 let pvpNextIncomingFrame = 0;
 let pvpSendAccumulator = 0;
 let pvpSimulationAccumulator = 0;
-let pvpOutgoingBatch: Array<{ frame: number; input: GameInput; sentAt: number }> = [];
+interface PendingPvpInputFrame { frame: number; input: GameInput; sentAt: number }
+let pvpOutgoingHead = 0;
+let pvpOutgoingCount = 0;
+const pvpBatchFrames: PendingPvpInputFrame[] = [];
+const pvpBatchEnvelope = { type: 'input-batch', frames: pvpBatchFrames };
 let lastPvpRenderTimestamp = 0;
 // Two fixed-step inputs per packet halve WebSocket message churn while keeping
 // ordinary control latency below one extra 60 Hz simulation frame.
 const PVP_INPUT_BATCH_SIZE = 2;
 const PVP_RENDER_INTERVAL = 1000 / 60;
+const PVP_REDUCED_RENDER_INTERVAL = 1000 / 30;
 const GAME_RENDER_INTERVAL = 1000 / 60;
+let pvpActiveRenderInterval = PVP_RENDER_INTERVAL;
+let pvpSlowFrameSeconds = 0;
+let pvpStableFrameSeconds = 0;
 let lastGameRenderTimestamp = 0;
 const PVP_SOCKET_BUFFER_LIMIT = 8 * 1024;
+const PVP_MAX_PENDING_INPUT_FRAMES = 12;
 const PVP_MIN_BUFFERED_FRAMES = 1;
 const PVP_MAX_BUFFERED_FRAMES = 5;
 let pvpTargetBufferFrames = PVP_MIN_BUFFERED_FRAMES;
 let pvpRttEstimateMs = 0;
 let pvpJitterEstimateMs = 0;
-const PVP_MAX_PENDING_INPUT_FRAMES = 180;
 const PVP_MAX_SIMULATION_STEPS_PER_FRAME = 4;
 const PVP_FRAME_QUEUE_CAPACITY = 600;
 const EMPTY_PVP_INPUT: GameInput = {
   moveX: 0, moveY: 0, turbo: false, passPressed: false,
   shootPressed: false, shootHeld: false, shootReleased: false, switchPressed: false
 };
+const pvpOutgoingBatch: PendingPvpInputFrame[] = Array.from({ length: PVP_MAX_PENDING_INPUT_FRAMES }, () => ({
+  frame: -1, input: { ...EMPTY_PVP_INPUT }, sentAt: 0
+}));
 // Allocate the fixed-step ring once; incoming frames only overwrite these slots.
 const pvpFrameQueue: PvpFramePair[] = Array.from({ length: PVP_FRAME_QUEUE_CAPACITY }, () => ({
   frame: -1, home: EMPTY_PVP_INPUT, away: EMPTY_PVP_INPUT,
   homeSentAt: undefined, awaySentAt: undefined
 }));
+
+function resetPvpOutgoingBatch(): void {
+  pvpOutgoingHead = 0;
+  pvpOutgoingCount = 0;
+  pvpBatchFrames.length = 0;
+  for (const slot of pvpOutgoingBatch) {
+    slot.frame = -1;
+    slot.input.moveX = 0;
+    slot.input.moveY = 0;
+    slot.input.turbo = false;
+    slot.input.passPressed = false;
+    slot.input.shootPressed = false;
+    slot.input.shootHeld = false;
+    slot.input.shootReleased = false;
+    slot.input.switchPressed = false;
+    slot.sentAt = 0;
+  }
+}
+
+function resetPvpRenderLoad(): void {
+  pvpActiveRenderInterval = PVP_RENDER_INTERVAL;
+  pvpSlowFrameSeconds = 0;
+  pvpStableFrameSeconds = 0;
+}
+
+/** Reduce draw submissions only after sustained slow frames; simulation remains fixed-step. */
+function observePvpRenderLoad(elapsed: number): void {
+  const frameMs = Math.min(250, Math.max(0, elapsed * 1000));
+  if (frameMs >= 21.5) {
+    pvpSlowFrameSeconds += elapsed;
+    pvpStableFrameSeconds = 0;
+  } else if (frameMs <= 18.5) {
+    pvpStableFrameSeconds += elapsed;
+    pvpSlowFrameSeconds = Math.max(0, pvpSlowFrameSeconds - elapsed * 0.35);
+  } else {
+    pvpSlowFrameSeconds = Math.max(0, pvpSlowFrameSeconds - elapsed);
+    pvpStableFrameSeconds = 0;
+  }
+  if (pvpActiveRenderInterval === PVP_RENDER_INTERVAL && pvpSlowFrameSeconds >= 0.9) {
+    pvpActiveRenderInterval = PVP_REDUCED_RENDER_INTERVAL;
+    pvpStableFrameSeconds = 0;
+  } else if (pvpActiveRenderInterval === PVP_REDUCED_RENDER_INTERVAL && pvpStableFrameSeconds >= 3) {
+    pvpActiveRenderInterval = PVP_RENDER_INTERVAL;
+    pvpSlowFrameSeconds = 0;
+  }
+}
 
 function queuePvpFrame(
   frame: number,
@@ -1740,7 +1797,8 @@ function launchMatch(
     pvpNextIncomingFrame = 0;
     pvpSendAccumulator = 0;
     pvpSimulationAccumulator = 0;
-    pvpOutgoingBatch = [];
+    resetPvpOutgoingBatch();
+    resetPvpRenderLoad();
     pvpTargetBufferFrames = PVP_MIN_BUFFERED_FRAMES;
     pvpRttEstimateMs = 0;
     pvpJitterEstimateMs = 0;
@@ -2994,15 +3052,23 @@ function flushPvpInputBatch(flushImmediately = false): void {
   const socket = pvpSocket;
   if (!socket || socket.readyState !== WebSocket.OPEN || socket.bufferedAmount > PVP_SOCKET_BUFFER_LIMIT) return;
   const minimumBatch = flushImmediately ? 1 : PVP_INPUT_BATCH_SIZE;
-  while (pvpOutgoingBatch.length >= minimumBatch && socket.bufferedAmount <= PVP_SOCKET_BUFFER_LIMIT) {
-    const batchSize = Math.min(PVP_INPUT_BATCH_SIZE, pvpOutgoingBatch.length);
-    const frames = pvpOutgoingBatch.slice(0, batchSize);
+  while (pvpOutgoingCount >= minimumBatch && socket.bufferedAmount <= PVP_SOCKET_BUFFER_LIMIT) {
+    const batchSize = Math.min(PVP_INPUT_BATCH_SIZE, pvpOutgoingCount);
+    pvpBatchFrames.length = 0;
+    for (let i = 0; i < batchSize; i += 1) {
+      pvpBatchFrames.push(pvpOutgoingBatch[(pvpOutgoingHead + i) % PVP_MAX_PENDING_INPUT_FRAMES]);
+    }
     try {
-      socket.send(JSON.stringify({ type: 'input-batch', frames }));
-      pvpOutgoingBatch.splice(0, batchSize);
+      // JSON serialization is synchronous, so the shared scratch array is safe to reuse after send.
+      socket.send(JSON.stringify(pvpBatchEnvelope));
     } catch {
+      pvpBatchFrames.length = 0;
       break;
     }
+    pvpBatchFrames.length = 0;
+    pvpOutgoingHead = (pvpOutgoingHead + batchSize) % PVP_MAX_PENDING_INPUT_FRAMES;
+    pvpOutgoingCount -= batchSize;
+    if (pvpOutgoingCount === 0) pvpOutgoingHead = 0;
   }
 }
 function disconnectPvp(): void {
@@ -3026,7 +3092,8 @@ function disconnectPvp(): void {
   pvpNextIncomingFrame = 0;
   pvpSendAccumulator = 0;
   pvpSimulationAccumulator = 0;
-  pvpOutgoingBatch = [];
+  resetPvpOutgoingBatch();
+  resetPvpRenderLoad();
   pvpTargetBufferFrames = PVP_MIN_BUFFERED_FRAMES;
   pvpRttEstimateMs = 0;
   pvpJitterEstimateMs = 0;
@@ -3299,20 +3366,20 @@ pvpCopyButton.addEventListener('click', () => {
 // ---------------------------------------------------------------------------
 // Main loop
 
-function getInput(): GameInput {
+function getInput(output?: GameInput): GameInput {
   const keyX = (isHeld('arrowright') || isHeld('d') ? 1 : 0) - (isHeld('arrowleft') || isHeld('a') ? 1 : 0);
   const keyY = (isHeld('arrowdown') || isHeld('s') ? 1 : 0) - (isHeld('arrowup') || isHeld('w') ? 1 : 0);
   const useStick = stick.pointerId !== null;
-  return {
-    moveX: useStick ? stick.x : keyX,
-    moveY: useStick ? stick.y : keyY,
-    turbo: isHeld('shift') || (useStick && stick.sprint),
-    passPressed: pressed.has('z'),
-    shootPressed: pressed.has('x') || pressed.has(' '),
-    shootHeld: isHeld('x') || isHeld(' '),
-    shootReleased: released.has('x') || released.has(' '),
-    switchPressed: pressed.has('c')
-  };
+  const input = output ?? { ...EMPTY_PVP_INPUT };
+  input.moveX = useStick ? stick.x : keyX;
+  input.moveY = useStick ? stick.y : keyY;
+  input.turbo = isHeld('shift') || (useStick && stick.sprint);
+  input.passPressed = pressed.has('z');
+  input.shootPressed = pressed.has('x') || pressed.has(' ');
+  input.shootHeld = isHeld('x') || isHeld(' ');
+  input.shootReleased = released.has('x') || released.has(' ');
+  input.switchPressed = pressed.has('c');
+  return input;
 }
 
 function frame(timestamp: number): void {
@@ -3332,28 +3399,37 @@ function frame(timestamp: number): void {
       // Limit queued wall-time after a slow tab/device resumes. PVP advances only
       // when matching authoritative frame pairs arrive, so excess catch-up time
       // must not create a burst of stale inputs or a simulation spiral.
-      pvpSendAccumulator = Math.min(pvpSendAccumulator + elapsed, FIXED_DT * 6);
+      pvpSendAccumulator = Math.min(pvpSendAccumulator + elapsed, FIXED_DT * 3);
       let sent = 0;
       let flushImmediately = false;
-      while (pvpSendAccumulator >= FIXED_DT && sent < 6 &&
-             pvpOutgoingBatch.length < PVP_MAX_PENDING_INPUT_FRAMES) {
-        const rawInput: GameInput = game.quarterBreak ? {
-          moveX: 0, moveY: 0, turbo: false, passPressed: false,
-          shootPressed: false, shootHeld: false, shootReleased: false, switchPressed: false
-        } : getInput();
-        const input = sent === 0 ? rawInput : {
-          ...rawInput, passPressed: false, shootPressed: false, shootReleased: false, switchPressed: false
-        };
-        // Pass, shot and player-switch edges bypass batching so they never wait
-        // for the next ordinary movement packet.
-        flushImmediately = flushImmediately || rawInput.passPressed || rawInput.shootPressed ||
-          rawInput.shootReleased || rawInput.switchPressed;
-        pvpOutgoingBatch.push({ frame: pvpNextOutgoingFrame, input, sentAt: performance.now() });
+      while (pvpSendAccumulator >= FIXED_DT && sent < 3 &&
+             pvpOutgoingCount < PVP_MAX_PENDING_INPUT_FRAMES) {
+        const slot = pvpOutgoingBatch[(pvpOutgoingHead + pvpOutgoingCount) % PVP_MAX_PENDING_INPUT_FRAMES];
+        const input = slot.input;
+        if (game.quarterBreak) {
+          input.moveX = 0; input.moveY = 0; input.turbo = false;
+          input.passPressed = false; input.shootPressed = false; input.shootHeld = false;
+          input.shootReleased = false; input.switchPressed = false;
+        } else {
+          getInput(input);
+        }
+        const hasActionEdge = input.passPressed || input.shootPressed || input.shootReleased || input.switchPressed;
+        flushImmediately = flushImmediately || hasActionEdge;
+        // Action edges belong to the first sampled fixed step only.
+        if (sent > 0) {
+          input.passPressed = false;
+          input.shootPressed = false;
+          input.shootReleased = false;
+          input.switchPressed = false;
+        }
+        slot.frame = pvpNextOutgoingFrame;
+        slot.sentAt = performance.now();
+        pvpOutgoingCount += 1;
         pvpNextOutgoingFrame += 1;
         pvpSendAccumulator -= FIXED_DT;
         sent += 1;
       }
-      if (pvpOutgoingBatch.length >= PVP_INPUT_BATCH_SIZE || flushImmediately) {
+      if (pvpOutgoingCount >= PVP_INPUT_BATCH_SIZE || flushImmediately) {
         flushPvpInputBatch(flushImmediately);
       }
       if (sent > 0) {
@@ -3394,7 +3470,8 @@ function frame(timestamp: number): void {
     } else {
       pvpSendAccumulator = 0;
     }
-    if (timestamp - lastPvpRenderTimestamp >= PVP_RENDER_INTERVAL) {
+    observePvpRenderLoad(elapsed);
+    if (timestamp - lastPvpRenderTimestamp >= pvpActiveRenderInterval) {
       lastPvpRenderTimestamp = timestamp;
       syncTouchLabels();
       syncTrainingHud();
