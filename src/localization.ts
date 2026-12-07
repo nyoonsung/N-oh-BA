@@ -504,7 +504,7 @@ const PLAYER_NAMES_KO: Record<string, string> = {
   'R. LaFrentz': '레이프 라프렌츠',
   'T. Thompson C': '트리스탄 톰프슨',
   'J. Thompson C': '제이슨 톰프슨',
-  'K. Perkins C': '켄드릭 퍼킨스',,
+  'K. Perkins C': '켄드릭 퍼킨스',
   "J. Teague": "제프 티그",
   "D. Collison": "대런 콜리슨",
   "E. Bledsoe": "에릭 블레드소",
