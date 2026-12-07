@@ -11,9 +11,9 @@ const { localizePlayerName } = require(localizationPath);
 const gmSource = fs.readFileSync(path.join(__dirname, '../src/gm.ts'), 'utf8');
 const positions = ['PG', 'SG', 'SF', 'PF', 'C'];
 
-assert.equal(PLAYERS.length, 500, 'The draw pool must contain exactly 500 players.');
+assert.equal(PLAYERS.length, 596, 'The draw pool must contain exactly 596 players.');
 assert.equal(STARTER_PLAYERS.length, 5, 'The game must have five starter players.');
-assert.equal(ALL_PLAYERS.length, 505, 'All players must include 500 draw players and 5 starters.');
+assert.equal(ALL_PLAYERS.length, 601, 'All players must include 596 draw players and 5 starters.');
 const hanYumin = STARTER_PLAYERS.find((player) => player.name === '한유민');
 const kimTaewan = STARTER_PLAYERS.find((player) => player.name === '김태완');
 assert.ok(hanYumin && kimTaewan, 'Both newly added starter players must exist.');
@@ -28,10 +28,10 @@ assert.equal(kimTaewan.number, 9);
 assert.equal(kimTaewan.appearance.hairStyle, 'middle_part');
 assert.equal(kimTaewan.appearance.beardStyle, 'stubble');
 assert.equal(kimTaewan.appearance.accessories.bracelet, true);
-assert.equal(new Set(PLAYERS.map((player) => player.id)).size, 500, 'Every draw player ID must be unique.');
-assert.equal(new Set(PLAYERS.map((player) => player.name.trim().toLowerCase())).size, 500, 'Every draw player name must be unique.');
+assert.equal(new Set(PLAYERS.map((player) => player.id)).size, 596, 'Every draw player ID must be unique.');
+assert.equal(new Set(PLAYERS.map((player) => player.name.trim().toLowerCase())).size, 596, 'Every draw player name must be unique.');
 const untranslatedPlayers = PLAYERS.filter((player) => localizePlayerName(player.name) === player.name);
-assert.deepEqual(untranslatedPlayers.map((player) => player.name), [], 'Every one of the 500 draw players must have a Korean display name.');
+assert.deepEqual(untranslatedPlayers.map((player) => player.name), [], 'Every one of the 596 draw players must have a Korean display name.');
 assert.equal(localizePlayerName('C. Flagg'), '쿠퍼 플래그');
 assert.equal(localizePlayerName('Y. Kawamura'), '카와무라 유키');
 assert.equal(localizePlayerName('S. Henderson'), '스쿳 헨더슨');
@@ -152,6 +152,7 @@ assert.equal(dirk.appearance.hairStyle, 'short', 'Dirk should keep his short lig
 assert.equal(dirk.appearance.beardStyle, 'stubble', 'Dirk should keep his short beard/stubble from the official headshot.');
 assert.equal(dirk.appearance.headShape, 'long');
 assert.ok(PHOTO_REVIEWED_PLAYER_SOURCES.some(([name, source]) => name === 'D. Nowitzki' && source === 'turn268224image0'), 'Dirk official headshot must be recorded in the photo review audit.');
+assert.ok(PHOTO_REVIEWED_PLAYER_SOURCES.some(([name, source]) => name === 'N. Young' && source === 'turn627843image0'), 'Nick Young official NBA headshot must be recorded in the photo review audit.');
 assert.equal(duncan.appearance.hairStyle, 'short');
 assert.equal(duncan.appearance.beardStyle, 'stubble');
 assert.equal(malone.appearance.hairStyle, 'bald');
@@ -370,7 +371,7 @@ assert.equal(PLAYERS.find((player) => player.name === 'J. Posey').appearance.bea
 
 
 const photoReviewed = require(playersPath).PHOTO_REVIEWED_PLAYER_SOURCES;
-assert.equal(photoReviewed.length, 54, 'The visual-review audit list must contain 54 individually checked players.');
+assert.equal(photoReviewed.length, 55, 'The visual-review audit list must contain 55 individually checked players.');
 assert.equal(new Set(photoReviewed.map(([name]) => name)).size, photoReviewed.length, 'Every photo-reviewed player must be listed once.');
 for (const [name, sourceRef] of photoReviewed) {
   assert.ok(PLAYERS.some((player) => player.name === name), 'Photo review must map to a roster player: ' + name);
@@ -589,11 +590,32 @@ const newestByPosition = {
 };
 for (const [position, expectedNames] of Object.entries(newestByPosition)) {
   assert.deepEqual(
-    PLAYERS_BY_POSITION[position].slice(80).map((player) => player.name),
+    PLAYERS_BY_POSITION[position].slice(80, 100).map((player) => player.name),
     expectedNames,
     position + ': the 20 new star players must be complete and ordered.'
   );
 }
+
+const appendedPlayersByPosition = {
+  PG: ["J. Teague","D. Collison","E. Bledsoe","R. Jackson","D.J. Augustin","I. Smith","S. Livingston","A. Miller","K. Hinrich","M. James","D. Lue","T. Lawson","F. Lever","M. Blaylock","R. Strickland","N. Van Exel","R. Harper","M. Abdul-Rauf"],
+  SG: ["N. Young","W. Matthews","C. Lee","O.J. Mayo","A. Morrow","R. Stuckey","S. Brown","S. Smith","D. Ellis","P. Westphal","V. Maxwell","R. Pierce","B. Phills","J. Starks","D. Majerle","B. Scott","H. Hawkins","J. Malone","W. Free","F. Brown","N. Anderson"],
+  SF: ["T. Sefolosha","W. Chandler","J. Dudley","A. Aminu","K. Singler","M. Dunleavy","K. Van Horn","S. Elliott","B. Bowen","J. Kersey","G. Wallace","A. McKey","C. Hawkins","B. Cunningham","C. Hagan","B. Bradley","J. Twyman","J. Jackson SF"],
+  PF: ["C. Frye","M. Williams PF","A. Johnson PF","R. Anderson","D. Gooden","C. Landry","A. Tolliver","B. Williams","T. Cummings","C. Oakley","B. Jones","M. Lucas","C. Robinson","A. Walker","T. Heinsohn","S. Abdur-Rahim PF","C. Gatling","O. Thorpe","V. Baker","D. Manning PF","G. McGinnis"],
+  C: ["B. Haywood","S. Hawes","T. Splitter","G. Monroe","J. Collins C","J. Przybilla","A. Adams","W. Embry","S. Nater","R. Seikaly","O. Polynice","G. Muresan","D. Cowens","B. Lanier","R. Sampson","D. Dawkins","W. Bellamy","Z. Beaty"]
+};
+for (const [position, expectedNames] of Object.entries(appendedPlayersByPosition)) {
+  assert.deepEqual(
+    PLAYERS_BY_POSITION[position].slice(100).map((player) => player.name),
+    expectedNames,
+    position + ': all new players must be appended after the original 100-player position group.'
+  );
+  assert.deepEqual(
+    PLAYERS_BY_POSITION[position].slice(100).map((player) => player.id),
+    Array.from({ length: expectedNames.length }, (_, index) => position + '-' + String(index + 101).padStart(2, '0')),
+    position + ': newly added players must have stable sequential IDs from 101.'
+  );
+}
+
 const cooperFlagg = PLAYERS_BY_POSITION.SF.find((player) => player.name === 'C. Flagg');
 const yukiKawamura = PLAYERS_BY_POSITION.PG.find((player) => player.name === 'Y. Kawamura');
 assert.ok(cooperFlagg, 'Cooper Flagg must be included as a small forward.');
@@ -615,9 +637,9 @@ assert.equal(haSeungJin.appearance.heightScale, 1.28);
 
 for (const position of positions) {
   const list = PLAYERS_BY_POSITION[position];
-  assert.equal(list.length, 100, position + ': there must be 100 players.');
+  assert.equal(list.length, ({ PG: 118, SG: 121, SF: 118, PF: 121, C: 118 })[position], position + ': updated player count must match the balanced roster.');
   assert.deepEqual(
-    list.slice(80).map((player) => player.id),
+    list.slice(80, 100).map((player) => player.id),
     Array.from({ length: 20 }, (_, index) => position + '-' + String(index + 81).padStart(2, '0')),
     position + ': the 20 newly added players must receive stable appended IDs.'
   );
@@ -649,13 +671,23 @@ for (const [position, names] of Object.entries(featured)) {
 assert.equal(RARITY_ODDS.reduce((sum, [, odds]) => sum + odds, 0), 1, 'Draw odds must still add up to 100%.');
 const tierSizes = ['common', 'rare', 'epic', 'legend'].map((tier) => poolSize(tier));
 assert.ok(tierSizes.every((size) => size > 0), 'Every draw rarity must have players.');
-assert.equal(tierSizes.reduce((sum, size) => sum + size, 0), 500, 'Rarity pools must include every draw player exactly once.');
+assert.equal(tierSizes.reduce((sum, size) => sum + size, 0), 596, 'Rarity pools must include every draw player exactly once.');
 
 const tierFor = (name) => {
   const player = PLAYERS.find((entry) => entry.name === name);
   assert.ok(player, 'Missing rarity test player: ' + name);
   return rarityOf(player);
 };
+
+assert.deepEqual(
+  { common: poolSize('common'), rare: poolSize('rare'), epic: poolSize('epic'), legend: poolSize('legend') },
+  { common: 159, rare: 259, epic: 146, legend: 32 },
+  'Adding 32 players per target tier must increase only Common, Rare and Epic pools.'
+);
+for (const name of ["J. Teague","D. Collison","E. Bledsoe","R. Jackson","D.J. Augustin","I. Smith","N. Young","W. Matthews","C. Lee","O.J. Mayo","A. Morrow","R. Stuckey","S. Brown","T. Sefolosha","W. Chandler","J. Dudley","A. Aminu","K. Singler","M. Dunleavy","C. Frye","M. Williams PF","A. Johnson PF","R. Anderson","D. Gooden","C. Landry","A. Tolliver","B. Haywood","S. Hawes","T. Splitter","G. Monroe","J. Collins C","J. Przybilla"]) assert.equal(tierFor(name), 'common', name + ' must be Common.');
+for (const name of ["S. Livingston","A. Miller","K. Hinrich","M. James","D. Lue","T. Lawson","S. Smith","D. Ellis","P. Westphal","V. Maxwell","R. Pierce","B. Phills","J. Starks","K. Van Horn","S. Elliott","B. Bowen","J. Kersey","G. Wallace","A. McKey","B. Williams","T. Cummings","C. Oakley","B. Jones","M. Lucas","C. Robinson","A. Walker","A. Adams","W. Embry","S. Nater","R. Seikaly","O. Polynice","G. Muresan"]) assert.equal(tierFor(name), 'rare', name + ' must be Rare.');
+for (const name of ["F. Lever","M. Blaylock","R. Strickland","N. Van Exel","R. Harper","M. Abdul-Rauf","D. Majerle","B. Scott","H. Hawkins","J. Malone","W. Free","F. Brown","N. Anderson","C. Hawkins","B. Cunningham","C. Hagan","B. Bradley","J. Twyman","J. Jackson SF","T. Heinsohn","S. Abdur-Rahim PF","C. Gatling","O. Thorpe","V. Baker","D. Manning PF","G. McGinnis","D. Cowens","B. Lanier","R. Sampson","D. Dawkins","W. Bellamy","Z. Beaty"]) assert.equal(tierFor(name), 'epic', name + ' must be Epic.');
+
 assert.equal(tierFor('S. Curry'), 'legend', 'Stephen Curry must remain legend through elite game ratings plus career recognition.');
 assert.equal(tierFor('R. Westbrook'), 'legend', 'Russell Westbrook must receive the explicit Legend career classification.');
 assert.equal(tierFor('M. Johnson'), 'legend', 'Magic Johnson must be promoted to Legend.');
@@ -676,6 +708,102 @@ assert.equal(playerOverallRating(playerByName('B. Russell')), 8.72);
 assert.deepEqual(playerByName('D. Rodman').stats, { speed: 8.5, threePoint: 3.0, dunk: 7.3, defense: 10.0 });
 assert.equal(playerOverallRating(playerByName('D. Rodman')), 7.86);
 
+assert.deepEqual(playerByName("J. Teague").stats, { speed: 7.8, threePoint: 7.3, dunk: 6.5, defense: 6.5 });
+assert.deepEqual(playerByName("D. Collison").stats, { speed: 8.2, threePoint: 6.8, dunk: 5.5, defense: 6.5 });
+assert.deepEqual(playerByName("E. Bledsoe").stats, { speed: 8.6, threePoint: 6, dunk: 8.4, defense: 7.2 });
+assert.deepEqual(playerByName("R. Jackson").stats, { speed: 8, threePoint: 7.2, dunk: 8, defense: 6.4 });
+assert.deepEqual(playerByName("D.J. Augustin").stats, { speed: 7.5, threePoint: 7.5, dunk: 4.5, defense: 5.7 });
+assert.deepEqual(playerByName("I. Smith").stats, { speed: 8.4, threePoint: 5.2, dunk: 6.5, defense: 7.2 });
+assert.deepEqual(playerByName("N. Young").stats, { speed: 7.3, threePoint: 7.8, dunk: 7.5, defense: 5.6 });
+assert.deepEqual(playerByName("W. Matthews").stats, { speed: 7, threePoint: 7.7, dunk: 6.4, defense: 7.2 });
+assert.deepEqual(playerByName("C. Lee").stats, { speed: 7.2, threePoint: 6.8, dunk: 6.2, defense: 7.4 });
+assert.deepEqual(playerByName("O.J. Mayo").stats, { speed: 7.4, threePoint: 7.5, dunk: 7.6, defense: 5.8 });
+assert.deepEqual(playerByName("A. Morrow").stats, { speed: 6.8, threePoint: 8.2, dunk: 5.4, defense: 5.3 });
+assert.deepEqual(playerByName("R. Stuckey").stats, { speed: 7.9, threePoint: 6.5, dunk: 8, defense: 6.2 });
+assert.deepEqual(playerByName("S. Brown").stats, { speed: 8.2, threePoint: 6, dunk: 8.5, defense: 6.2 });
+assert.deepEqual(playerByName("T. Sefolosha").stats, { speed: 7, threePoint: 5.5, dunk: 6, defense: 8.4 });
+assert.deepEqual(playerByName("W. Chandler").stats, { speed: 7.2, threePoint: 6.2, dunk: 7.8, defense: 6.7 });
+assert.deepEqual(playerByName("J. Dudley").stats, { speed: 5.8, threePoint: 7, dunk: 5.8, defense: 7 });
+assert.deepEqual(playerByName("A. Aminu").stats, { speed: 7.8, threePoint: 5, dunk: 7.2, defense: 7.3 });
+assert.deepEqual(playerByName("K. Singler").stats, { speed: 6.4, threePoint: 6.4, dunk: 6.2, defense: 6 });
+assert.deepEqual(playerByName("M. Dunleavy").stats, { speed: 6, threePoint: 7.8, dunk: 5.5, defense: 6 });
+assert.deepEqual(playerByName("C. Frye").stats, { speed: 5.4, threePoint: 8.4, dunk: 6.4, defense: 6.1 });
+assert.deepEqual(playerByName("M. Williams PF").stats, { speed: 6.9, threePoint: 6.7, dunk: 7.4, defense: 6.9 });
+assert.deepEqual(playerByName("A. Johnson PF").stats, { speed: 7.2, threePoint: 4.5, dunk: 7.2, defense: 8 });
+assert.deepEqual(playerByName("R. Anderson").stats, { speed: 5.4, threePoint: 8.8, dunk: 6.6, defense: 5.8 });
+assert.deepEqual(playerByName("D. Gooden").stats, { speed: 5.7, threePoint: 5.3, dunk: 8, defense: 6.7 });
+assert.deepEqual(playerByName("C. Landry").stats, { speed: 6.7, threePoint: 5.3, dunk: 8.2, defense: 6.3 });
+assert.deepEqual(playerByName("A. Tolliver").stats, { speed: 6.2, threePoint: 7.5, dunk: 6.1, defense: 6.4 });
+assert.deepEqual(playerByName("B. Haywood").stats, { speed: 5, threePoint: 1.8, dunk: 7.4, defense: 8 });
+assert.deepEqual(playerByName("S. Hawes").stats, { speed: 5.7, threePoint: 7, dunk: 7, defense: 6.3 });
+assert.deepEqual(playerByName("T. Splitter").stats, { speed: 5.5, threePoint: 3.5, dunk: 7.5, defense: 8.2 });
+assert.deepEqual(playerByName("G. Monroe").stats, { speed: 5.8, threePoint: 5, dunk: 8.5, defense: 6.6 });
+assert.deepEqual(playerByName("J. Collins C").stats, { speed: 4.8, threePoint: 2, dunk: 6.8, defense: 8.2 });
+assert.deepEqual(playerByName("J. Przybilla").stats, { speed: 4.8, threePoint: 2, dunk: 7.5, defense: 8.2 });
+assert.deepEqual(playerByName("S. Livingston").stats, { speed: 8.2, threePoint: 7, dunk: 8, defense: 8 });
+assert.deepEqual(playerByName("A. Miller").stats, { speed: 7.7, threePoint: 7.2, dunk: 6.5, defense: 8 });
+assert.deepEqual(playerByName("K. Hinrich").stats, { speed: 7.4, threePoint: 7.5, dunk: 6.2, defense: 8.2 });
+assert.deepEqual(playerByName("M. James").stats, { speed: 7.8, threePoint: 7.4, dunk: 6.8, defense: 7.2 });
+assert.deepEqual(playerByName("D. Lue").stats, { speed: 7.4, threePoint: 7.5, dunk: 6, defense: 7.8 });
+assert.deepEqual(playerByName("T. Lawson").stats, { speed: 8.5, threePoint: 7.1, dunk: 8, defense: 6.8 });
+assert.deepEqual(playerByName("S. Smith").stats, { speed: 7.7, threePoint: 7.5, dunk: 7.3, defense: 7.3 });
+assert.deepEqual(playerByName("D. Ellis").stats, { speed: 7.2, threePoint: 8.2, dunk: 6.7, defense: 6.7 });
+assert.deepEqual(playerByName("P. Westphal").stats, { speed: 8, threePoint: 8.2, dunk: 7.5, defense: 6 });
+assert.deepEqual(playerByName("V. Maxwell").stats, { speed: 7.9, threePoint: 7, dunk: 8.3, defense: 7.2 });
+assert.deepEqual(playerByName("R. Pierce").stats, { speed: 7.4, threePoint: 8.2, dunk: 7.2, defense: 7 });
+assert.deepEqual(playerByName("B. Phills").stats, { speed: 7, threePoint: 7.4, dunk: 7.4, defense: 8.8 });
+assert.deepEqual(playerByName("J. Starks").stats, { speed: 8, threePoint: 7.8, dunk: 7.5, defense: 8 });
+assert.deepEqual(playerByName("K. Van Horn").stats, { speed: 7, threePoint: 8, dunk: 7.5, defense: 7.3 });
+assert.deepEqual(playerByName("S. Elliott").stats, { speed: 7, threePoint: 8.8, dunk: 7.1, defense: 7.5 });
+assert.deepEqual(playerByName("B. Bowen").stats, { speed: 6.8, threePoint: 6.5, dunk: 6.5, defense: 9.5 });
+assert.deepEqual(playerByName("J. Kersey").stats, { speed: 8, threePoint: 5.8, dunk: 8.4, defense: 7.8 });
+assert.deepEqual(playerByName("G. Wallace").stats, { speed: 8, threePoint: 6.2, dunk: 8, defense: 8 });
+assert.deepEqual(playerByName("A. McKey").stats, { speed: 7.4, threePoint: 6, dunk: 7, defense: 9.1 });
+assert.deepEqual(playerByName("B. Williams").stats, { speed: 6.8, threePoint: 4.8, dunk: 8.4, defense: 8.5 });
+assert.deepEqual(playerByName("T. Cummings").stats, { speed: 7.1, threePoint: 6, dunk: 9, defense: 7 });
+assert.deepEqual(playerByName("C. Oakley").stats, { speed: 6.6, threePoint: 4, dunk: 7.8, defense: 9 });
+assert.deepEqual(playerByName("B. Jones").stats, { speed: 7.5, threePoint: 5, dunk: 7.5, defense: 9.5 });
+assert.deepEqual(playerByName("M. Lucas").stats, { speed: 7.5, threePoint: 4.2, dunk: 8.5, defense: 8 });
+assert.deepEqual(playerByName("C. Robinson").stats, { speed: 7, threePoint: 7, dunk: 7.8, defense: 7.8 });
+assert.deepEqual(playerByName("A. Walker").stats, { speed: 8, threePoint: 7.5, dunk: 8.5, defense: 7.2 });
+assert.deepEqual(playerByName("A. Adams").stats, { speed: 6.8, threePoint: 7, dunk: 8.2, defense: 8 });
+assert.deepEqual(playerByName("W. Embry").stats, { speed: 5.8, threePoint: 3.5, dunk: 8.2, defense: 8.8 });
+assert.deepEqual(playerByName("S. Nater").stats, { speed: 5.8, threePoint: 4.2, dunk: 8.3, defense: 8 });
+assert.deepEqual(playerByName("R. Seikaly").stats, { speed: 6.2, threePoint: 7.1, dunk: 8.2, defense: 7.3 });
+assert.deepEqual(playerByName("O. Polynice").stats, { speed: 5.8, threePoint: 3.5, dunk: 7.8, defense: 8.6 });
+assert.deepEqual(playerByName("G. Muresan").stats, { speed: 4.2, threePoint: 1.5, dunk: 8.5, defense: 9.2 });
+assert.deepEqual(playerByName("F. Lever").stats, { speed: 8.6, threePoint: 7.7, dunk: 8, defense: 8.5 });
+assert.deepEqual(playerByName("M. Blaylock").stats, { speed: 8.5, threePoint: 7.5, dunk: 7.5, defense: 9.4 });
+assert.deepEqual(playerByName("R. Strickland").stats, { speed: 9.2, threePoint: 7.6, dunk: 8, defense: 8.2 });
+assert.deepEqual(playerByName("N. Van Exel").stats, { speed: 8.4, threePoint: 8, dunk: 7.4, defense: 8 });
+assert.deepEqual(playerByName("R. Harper").stats, { speed: 8.5, threePoint: 7.5, dunk: 8.1, defense: 9 });
+assert.deepEqual(playerByName("M. Abdul-Rauf").stats, { speed: 8.7, threePoint: 9.5, dunk: 6.2, defense: 6.6 });
+assert.deepEqual(playerByName("D. Majerle").stats, { speed: 8, threePoint: 8.2, dunk: 8, defense: 9 });
+assert.deepEqual(playerByName("B. Scott").stats, { speed: 8, threePoint: 8.2, dunk: 8.5, defense: 7.5 });
+assert.deepEqual(playerByName("H. Hawkins").stats, { speed: 8, threePoint: 8.6, dunk: 7.5, defense: 8 });
+assert.deepEqual(playerByName("J. Malone").stats, { speed: 7.8, threePoint: 9, dunk: 7.5, defense: 7.1 });
+assert.deepEqual(playerByName("W. Free").stats, { speed: 9, threePoint: 8.6, dunk: 8.5, defense: 6 });
+assert.deepEqual(playerByName("F. Brown").stats, { speed: 7.5, threePoint: 8.7, dunk: 7.5, defense: 8 });
+assert.deepEqual(playerByName("N. Anderson").stats, { speed: 7.8, threePoint: 7.9, dunk: 8.3, defense: 8.5 });
+assert.deepEqual(playerByName("C. Hawkins").stats, { speed: 8.8, threePoint: 8, dunk: 9, defense: 7.8 });
+assert.deepEqual(playerByName("B. Cunningham").stats, { speed: 8.2, threePoint: 7.8, dunk: 8.7, defense: 8 });
+assert.deepEqual(playerByName("C. Hagan").stats, { speed: 7.6, threePoint: 8.4, dunk: 8, defense: 8.2 });
+assert.deepEqual(playerByName("B. Bradley").stats, { speed: 7.5, threePoint: 9.8, dunk: 6.3, defense: 8.8 });
+assert.deepEqual(playerByName("J. Twyman").stats, { speed: 8.5, threePoint: 8, dunk: 7.5, defense: 8.5 });
+assert.deepEqual(playerByName("J. Jackson SF").stats, { speed: 7.8, threePoint: 8.5, dunk: 8.2, defense: 8 });
+assert.deepEqual(playerByName("T. Heinsohn").stats, { speed: 7.4, threePoint: 7.6, dunk: 8.2, defense: 8.6 });
+assert.deepEqual(playerByName("S. Abdur-Rahim PF").stats, { speed: 8.1, threePoint: 7.2, dunk: 9, defense: 7.6 });
+assert.deepEqual(playerByName("C. Gatling").stats, { speed: 7.8, threePoint: 7, dunk: 9, defense: 7.8 });
+assert.deepEqual(playerByName("O. Thorpe").stats, { speed: 7.4, threePoint: 6, dunk: 8.5, defense: 9 });
+assert.deepEqual(playerByName("V. Baker").stats, { speed: 7.2, threePoint: 7.7, dunk: 8.7, defense: 8 });
+assert.deepEqual(playerByName("D. Manning PF").stats, { speed: 8.4, threePoint: 7.2, dunk: 9, defense: 7.5 });
+assert.deepEqual(playerByName("G. McGinnis").stats, { speed: 7.7, threePoint: 7, dunk: 9, defense: 8.4 });
+assert.deepEqual(playerByName("D. Cowens").stats, { speed: 7.2, threePoint: 4.2, dunk: 8.8, defense: 9.4 });
+assert.deepEqual(playerByName("B. Lanier").stats, { speed: 7.4, threePoint: 7.4, dunk: 9, defense: 8.8 });
+assert.deepEqual(playerByName("R. Sampson").stats, { speed: 8, threePoint: 7.5, dunk: 9.1, defense: 8.4 });
+assert.deepEqual(playerByName("D. Dawkins").stats, { speed: 7.3, threePoint: 3, dunk: 9.8, defense: 8.7 });
+assert.deepEqual(playerByName("W. Bellamy").stats, { speed: 7.5, threePoint: 4, dunk: 9.1, defense: 8.5 });
+assert.deepEqual(playerByName("Z. Beaty").stats, { speed: 7, threePoint: 4, dunk: 8.5, defense: 9.4 });
 const jamesHarden = playerByName('J. Harden');
 assert.deepEqual(jamesHarden.stats, { speed: 8.4, threePoint: 9.5, dunk: 6.0, defense: 6.6 }, 'James Harden must retain his signature ratings without generic roster nerfs.');
 assert.equal(playerOverallRating(jamesHarden), 8.47, 'James Harden must have the expected position-weighted ability score.');
@@ -708,4 +836,4 @@ console.log('Current rarity pool sizes:', {
   legend: poolSize('legend')
 });
 
-console.log('Player roster and rarity tests passed: 500 players, 100 per position, stat-led hybrid rarity, reviewed star players, unique names, stable IDs, and valid profiles.');
+console.log('Player roster and rarity tests passed: 596 players, balanced position counts, stat-led rarity, reviewed looks, Korean names, unique IDs, and valid profiles.');
