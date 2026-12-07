@@ -4163,3 +4163,83 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .collection-synergy-filter-row > span { grid-column: 1; }
   .collection-synergy-filter-row > select { min-height: 38px; font-size: 9px; }
 }
+
+
+/* Display actual match-ready ratings after the selected lineup's active synergies. */
+.focus-synergy-readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 9px;
+  color: #9bb4ca;
+  background: rgba(22, 43, 64, .72);
+  border: 1px solid rgba(120, 167, 198, .2);
+  border-radius: 7px;
+}
+.focus-synergy-readout strong {
+  flex: 0 0 auto;
+  color: #d8e7f5;
+  font: 900 9px "Malgun Gothic", sans-serif;
+}
+.focus-synergy-readout span {
+  min-width: 0;
+  overflow: hidden;
+  color: #8fa9c1;
+  font: 800 8px/1.4 "Malgun Gothic", sans-serif;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.focus-synergy-readout.is-active {
+  background: rgba(35, 105, 83, .2);
+  border-color: rgba(110, 218, 173, .35);
+}
+.focus-synergy-readout.is-active strong { color: #9aefce; }
+.focus-stat-row { grid-template-columns: 43px minmax(0, 1fr) minmax(80px, auto); }
+.focus-stat-values { white-space: nowrap; }
+.focus-stat-values .focus-stat-base {
+  color: #91a8bd;
+  font-size: 9px;
+  font-weight: 800;
+}
+.lineup-player-details { flex: 1 1 auto; min-width: 0; }
+.lineup-card-stat-label {
+  margin-top: 7px;
+  color: #7fa5c0;
+  font: 800 8px "Malgun Gothic", sans-serif;
+}
+.lineup-card-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 7px;
+  margin-top: 4px;
+}
+.lineup-card-stats span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  padding: 3px 5px;
+  color: #8eaac3;
+  background: rgba(5, 18, 32, .42);
+  border: 1px solid rgba(116, 164, 197, .12);
+  border-radius: 5px;
+  font: 800 8px "Malgun Gothic", sans-serif;
+}
+.lineup-card-stats b {
+  color: #e5f5ff;
+  font: 900 9px monospace;
+}
+@media (max-width: 900px) {
+  .lineup-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .lineup-list { grid-template-columns: minmax(0, 1fr); }
+  .lineup-card-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .lineup-card-stats span { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .focus-synergy-readout { align-items: flex-start; flex-direction: column; }
+  .focus-synergy-readout span { text-align: left; white-space: normal; }
+}
