@@ -35,6 +35,7 @@ jobs:
           npx tsc src/progress.ts --module commonjs --moduleResolution node --target ES2022 --outDir /tmp/n-oh-ba-draw-smoke --strict --skipLibCheck
           npm run test:draw-batch -- /tmp/n-oh-ba-draw-smoke/progress.js worker/index.ts src/progress.ts src/main.ts
           npm run test:buzzer
+          npm run test:match-end
           npx tsc src/players.ts src/synergy.ts --module commonjs --moduleResolution node --target ES2022 --outDir /tmp/n-oh-ba-synergy-smoke --strict --skipLibCheck
           npm run test:synergy -- /tmp/n-oh-ba-synergy-smoke/players.js /tmp/n-oh-ba-synergy-smoke/synergy.js
           npx tsc src/game.ts src/physics.ts src/league.ts src/players.ts --module commonjs --moduleResolution node --target ES2022 --outDir /tmp/n-oh-ba-balance-smoke --strict --skipLibCheck
