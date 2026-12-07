@@ -667,8 +667,8 @@ assert.equal(tierFor('T. Haliburton'), 'epic', 'Tyrese Haliburton keeps his prev
 
 assert.deepEqual(playerByName('M. Johnson').stats, { speed: 9.3, threePoint: 7.4, dunk: 7.5, defense: 8.5 });
 assert.equal(playerOverallRating(playerByName('M. Johnson')), 8.1);
-assert.deepEqual(playerByName('L. Bird').stats, { speed: 7.4, threePoint: 9.8, dunk: 7.0, defense: 8.8 });
-assert.equal(playerOverallRating(playerByName('L. Bird')), 8.29);
+assert.deepEqual(playerByName('L. Bird').stats, { speed: 8.1, threePoint: 9.8, dunk: 7.0, defense: 8.8 });
+assert.equal(playerOverallRating(playerByName('L. Bird')), 8.45);
 assert.deepEqual(playerByName('K. Abdul-Jabbar').stats, { speed: 7.3, threePoint: 4.0, dunk: 9.3, defense: 9.9 });
 assert.equal(playerOverallRating(playerByName('K. Abdul-Jabbar')), 8.77);
 assert.deepEqual(playerByName('B. Russell').stats, { speed: 8.8, threePoint: 3.2, dunk: 8.8, defense: 10.0 });
