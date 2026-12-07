@@ -1070,18 +1070,19 @@ export class GameEngine {
       const activeShooter = shooter && shooter.team !== def.team ? shooter : null;
       const userControlled = !this.demoMode && (def.id === this.controlledId || (this.networkMode && def.id === this.remoteControlledId));
       const reachTop = def.z + 88 + def.profile.appearance.heightScale * 10 + blockReachHeightBonus(userControlled);
-      if (activeShooter?.shot) {
+      const shotPlan = activeShooter?.shot;
+      if (activeShooter && shotPlan) {
         const shooter = activeShooter;
         const d = distance2D(def.x, def.y, shooter.x, shooter.y);
         if (d < blockGatherReach(userControlled) && def.z > 18 && reachTop > ball.z - 4) {
           const heightDifference = def.profile.appearance.heightScale - shooter.profile.appearance.heightScale;
-          const chance = blockGatherChance(def.profile.stats.defense, heightDifference, shooter.shot.kind === 'dunk', userControlled);
+          const chance = blockGatherChance(def.profile.stats.defense, heightDifference, shotPlan.kind === 'dunk', userControlled);
           def.action = 'jump';
           if (gameRandom() < chance) {
             this.blockShot(def, shooter);
           } else {
             // Foul-free contact: lower the shot quality.
-            shooter.shot.chanceBase -= 0.12;
+            shotPlan.chanceBase -= 0.12;
           }
           return;
         }
