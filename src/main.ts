@@ -3125,6 +3125,10 @@ function currentPvpNickname(): string {
 }
 function connectPvpRoom(room: string, token: string, role: PvpRole): void {
   pvpRole = role;
+  // A new room must not inherit a previous match's clock estimate.
+  pvpServerClockOffsetMs = Date.now() - performance.now();
+  pvpBestClockRttMs = Number.POSITIVE_INFINITY;
+  pvpLastClockPingAt = 0;
   pvpRoomCode = room;
   pvpIntentionalClose = false;
   pvpRoomCodeInput.value = room;
@@ -3178,6 +3182,7 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
       pvpAwayTeamId = ready.away.favoriteTeamId;
       pvpMatchId = ready.matchId.toLowerCase();
       pvpMatchStartAt = Number.isFinite(ready.startAt) ? ready.startAt : Date.now() + 500;
+      requestPvpClockSync(true);
       pvpResultSent = false;
       pvpResultVerified = false;
       pvpRoomPanel.hidden = true;

@@ -15,7 +15,7 @@ assert.match(main, /function flushPvpInputBatch\(flushImmediately = false\)/, 'P
 assert.match(main, /function getInput\(output\?: GameInput\)/, 'PVP input should be sampled into reusable objects');
 assert.match(main,/PVP_INPUT_BATCH_SIZE = 1/,'PVP should send each fixed-step input immediately.');
 assert.match(main,/PVP_FRAME_PLAYOUT_DELAY_MS = 30/,'both peers should use the same room-clock release delay.');
-assert.match(main,/getPvpFrameReleaseTime\\(/,'the simulation should use a shared server-clock frame timeline.');
+assert.ok(main.includes('getPvpFrameReleaseTime('),'the simulation should use a shared server-clock frame timeline.');
 assert.match(main,/estimateServerClockOffsetMs/,'clients should estimate the room-clock offset.');
 assert.match(main,/message.type === 'clock-pong'/,'clients should process server clock synchronization replies.');
 assert.match(worker,/message.type === 'clock-ping'/,'worker should answer clock synchronization requests.');
@@ -88,10 +88,10 @@ assert.match(game, /private readonly ballEvents: BallEvents/, 'the match should 
 assert.match(game, /stepBall\(ball, this\.actors, dt, this\.actorById, this\.ballEvents\)/, 'PVP ticks should reuse the actor index and ball event record');
 assert.match(game, /get ballCarrier\(\): Actor \| null/, 'rendering should access the shared indexed ball carrier');
 assert.match(renderer, /const ballCarrier = game\.ballCarrier/, 'the renderer should not rescan actors to find the ball carrier');
-assert.doesNotMatch(renderer,/Math\\.random\\(\\)/,'camera effects must be deterministic on both peers.');
+assert.ok(!renderer.includes('Math.random()'),'camera effects must be deterministic on both peers.');
 const cameraSection=renderer.slice(renderer.indexOf('function updateCamera'),renderer.indexOf('function drawBuzzerImpact'));
-assert.doesNotMatch(cameraSection,/game\\.controlledActor/,'camera framing must not depend on each peer’s local player.');
-assert.match(renderer,/getDeterministicCameraShake\\(game\\.gameTime/,'camera shake must use the common simulation clock.');
+assert.ok(!cameraSection.includes('game.controlledActor'),'camera framing must not depend on each peer’s local player.');
+assert.ok(renderer.includes('getDeterministicCameraShake(game.gameTime'),'camera shake must use the common simulation clock.');
 assert.match(ai, /function distanceSquared2D\(/, 'AI distance thresholds should use squared-distance comparisons');
 assert.match(ai, /nearestDefender: contest/, 'AI should reuse the defender distance already calculated for shot quality');
 assert.doesNotMatch(ai, /const nearestDefender = opponents\.reduce/, 'AI should not repeat the nearest-defender scan');
