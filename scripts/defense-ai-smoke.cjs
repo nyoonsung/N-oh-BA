@@ -39,6 +39,16 @@ const playerGatherBlock = defense.blockGatherChance(6, 0, false, true);
 const cpuGatherBlock = defense.blockGatherChance(6, 0, false, false);
 assert.ok(playerGatherBlock > cpuGatherBlock, 'User-controlled blocks should be more reliable.');
 assert.ok(defense.blockFlightChance(6, true) > defense.blockFlightChance(6, false));
+const shortLowAgility = defense.getShooterBlockChanceMultiplier(0.78, 1);
+const tallLowAgility = defense.getShooterBlockChanceMultiplier(1.25, 1);
+const shortHighAgility = defense.getShooterBlockChanceMultiplier(0.78, 10);
+const tallHighAgility = defense.getShooterBlockChanceMultiplier(1.25, 10);
+assert.equal(shortLowAgility, 1, 'Shortest / least agile baseline should retain the normal block chance.');
+assert.ok(tallLowAgility < shortLowAgility, 'Greater height must reduce block success chance.');
+assert.ok(shortHighAgility < shortLowAgility, 'Greater agility must reduce block success chance.');
+assert.ok(tallHighAgility < tallLowAgility && tallHighAgility < shortHighAgility,
+  'Height and agility advantages must stack.');
+assert.ok(tallHighAgility <= 0.47, 'A tall, highly agile player must receive a major block-resistance advantage.');
 
 const skills = league.AI_LEVELS.map((level) => level.skill);
 assert.deepEqual(skills, [0.08, 0.14, 0.22, 0.32, 0.42, 0.54, 0.66, 0.78, 0.90, 1]);
@@ -65,6 +75,10 @@ assert.match(gameSource, /boostAiDifficulty\(Math\.max\(0\.08, Math\.min\(1, Num
 assert.match(gameSource, /this\.cpuSkill = boostAiDifficulty\(0\.52\)/);
 assert.match(aiSource, /const threshold = 1\.02 - ctx\.skill \* 0\.12/);
 assert.match(gameSource, /blockGatherReach\(userControlled\)/);
+assert.match(gameSource, /getShooterBlockChanceMultiplier\(shooter\.profile\.appearance\.heightScale, shooter\.profile\.stats\.speed\)/,
+  'Gather blocks must be reduced by the attacker's height and agility.');
+assert.match(gameSource, /getShooterBlockChanceMultiplier\(flightShooter\.profile\.appearance\.heightScale, flightShooter\.profile\.stats\.speed\)/,
+  'Flight blocks must be reduced by the shooter height and agility as well.');
 assert.match(gameSource, /stealAttemptReach\(userControlled\)/);
 assert.match(mainSource, /const level = AI_LEVELS\[practiceAiLevel - 1\] \?\? AI_LEVELS\[3\]/, 'practice AI must use the selected shared difficulty level');
 assert.match(mainSource, /id="practice-opponent-team"/, 'practice lobby must let users choose an opponent franchise.');

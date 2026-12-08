@@ -92,3 +92,18 @@ export function blockFlightChance(defense: number, userControlled: boolean): num
   if (!userControlled) return clamp(0.28 + defense * 0.028, 0.30, 0.72);
   return clamp(0.34 + defense * 0.028, 0.30, 0.72);
 }
+
+/**
+ * Tall, agile finishers are substantially harder to block. Height uses the
+ * roster's real-height sprite scale; speed is the game's agility rating.
+ * The multiplier applies to both gather and flight blocks, never to steals.
+ */
+export function getShooterBlockChanceMultiplier(heightScale: number, agility: number): number {
+  const safeHeight = Number.isFinite(heightScale) ? clamp(heightScale, 0.78, 1.30) : 0.78;
+  const safeAgility = Number.isFinite(agility) ? clamp(agility, 1, 10) : 1;
+  const heightAdvantage = clamp((safeHeight - 0.78) / 0.52, 0, 1);
+  const agilityAdvantage = (safeAgility - 1) / 9;
+  const heightFactor = 1 - heightAdvantage * 0.38;
+  const agilityFactor = 1 - agilityAdvantage * 0.30;
+  return clamp(heightFactor * agilityFactor, 0.30, 1);
+}

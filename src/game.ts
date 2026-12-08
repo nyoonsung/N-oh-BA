@@ -13,11 +13,11 @@ import { gameRandom } from './random';
 import { localizePlayerName } from './localization';
 import {
   blockFlightChance, blockFlightReach, blockGatherChance, blockGatherReach, blockReachHeightBonus,
-  boostAiDifficulty, stealAttemptChance, stealAttemptCooldown, stealAttemptReach, stealFailureStun
+  boostAiDifficulty, getShooterBlockChanceMultiplier, stealAttemptChance, stealAttemptCooldown, stealAttemptReach, stealFailureStun
 } from './defense';
 import { getShotMeterPosition, getShotTiming, timingBonus, type ShotTiming } from './shot-meter';
 import {
-  getDunkCloseRangeBonus, getLayupChanceBase, getMissShotAim,
+  getDunkCloseRangeBonus, getLayupChanceBase, getMissShotAim, getPaintShotBonus,
   getShotAutoReleaseTime, getShotMechanics, getThreePointSkillBonus,
   getTwoPointCloseRangeBonus
 } from './shooting';
@@ -961,7 +961,7 @@ export class GameEngine {
     actor.vz = 60;
     actor.z = Math.max(actor.z, 30);
     const hoop = plan.hoopX < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
-    const made = gameRandom() < clamp(plan.chanceBase * SHOT_CHANCE_MULTIPLIER, 0.05, 0.97);
+    const made = gameRandom() < clamp(plan.chanceBase * SHOT_CHANCE_MULTIPLIER + 0.07, 0.05, 0.985);
     releaseOwner(ball, this.actors);
     ball.shooterId = actor.id;
     ball.shotTeam = actor.team;
@@ -1057,6 +1057,7 @@ export class GameEngine {
     // A shot from the team's own half is an extremely low-percentage desperation attempt.
     const inBackcourt = isBackcourtShot(plan.startX, plan.hoopX);
     chance = applyShotChanceBalance(chance, plan.startX, plan.hoopX, plan.value);
+    if (plan.kind === 'jumper' && plan.value === 2) chance += getPaintShotBonus(shotDistance);
     // Keep the defensive-half three-point attempt virtually impossible even if
     // future timing/stat bonuses change the ordinary shot formula.
     if (plan.value === 3 && inBackcourt) chance = Math.min(chance, BACKCOURT_THREE_POINT_CHANCE_CAP);
@@ -1123,13 +1124,14 @@ export class GameEngine {
         const d = distance2D(def.x, def.y, shooter.x, shooter.y);
         if (d < blockGatherReach(userControlled) && def.z > 18 && reachTop > ball.z - 4) {
           const heightDifference = def.profile.appearance.heightScale - shooter.profile.appearance.heightScale;
-          const chance = blockGatherChance(def.profile.stats.defense, heightDifference, shotPlan.kind === 'dunk', userControlled);
+          const blockResistance = getShooterBlockChanceMultiplier(shooter.profile.appearance.heightScale, shooter.profile.stats.speed);
+          const chance = blockGatherChance(def.profile.stats.defense, heightDifference, shotPlan.kind === 'dunk', userControlled) * blockResistance;
           def.action = 'jump';
           if (gameRandom() < chance) {
             this.blockShot(def, shooter);
           } else {
-            // Foul-free contact: lower the shot quality.
-            shotPlan.chanceBase -= 0.12;
+            // Tall, agile finishers also keep more of their touch through body contact.
+            shotPlan.chanceBase -= 0.12 * blockResistance;
           }
           return;
         }
@@ -1139,7 +1141,11 @@ export class GameEngine {
         const d = distance2D(def.x, def.y, ball.x, ball.y);
         if (d < blockFlightReach(userControlled) && ball.z < reachTop && ball.z > def.z + 40) {
           def.action = 'jump';
-          if (gameRandom() < blockFlightChance(def.profile.stats.defense, userControlled)) this.blockShot(def, null);
+          const flightShooter = ball.shooterId ? this.actorById.get(ball.shooterId) : undefined;
+          const blockResistance = flightShooter
+            ? getShooterBlockChanceMultiplier(flightShooter.profile.appearance.heightScale, flightShooter.profile.stats.speed)
+            : 1;
+          if (gameRandom() < blockFlightChance(def.profile.stats.defense, userControlled) * blockResistance) this.blockShot(def, null);
           return;
         }
       }

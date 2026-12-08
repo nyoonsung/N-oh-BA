@@ -1,6 +1,6 @@
 import { gameRandom } from './random';
 import {
-  getLayupChanceBase, getThreePointSkillBonus, getTwoPointCloseRangeBonus
+  getLayupChanceBase, getPaintShotBonus, getThreePointSkillBonus, getTwoPointCloseRangeBonus
 } from './shooting';
 import {
   aiBlockReactionDelay, aiBlockTriggerChance, aiBlockTriggerReach,

@@ -36,14 +36,22 @@ export function getLayupChanceBase(distance: number, dunkSkill: number): number 
   const safeDistance = Number.isFinite(distance) ? Math.max(0, distance) : 1000;
   const safeDunkSkill = Number.isFinite(dunkSkill) ? Math.max(1, Math.min(10, dunkSkill)) : 1;
   const proximity = Math.max(0, Math.min(1, (100 - safeDistance) / 100));
-  return Math.max(0.3, Math.min(0.9, 0.62 + proximity * 0.10 + safeDunkSkill * 0.008));
+  // Paint finishes start from a much stronger base and become near-automatic at the rim.
+  return Math.max(0.3, Math.min(0.985, 0.80 + proximity * 0.15 + safeDunkSkill * 0.008));
+}
+
+/** Extra post-balance accuracy for close two-point shots taken in the paint. */
+export function getPaintShotBonus(distance: number): number {
+  const safeDistance = Number.isFinite(distance) ? Math.max(0, distance) : 1000;
+  const proximity = Math.max(0, Math.min(1, (190 - safeDistance) / 120));
+  return proximity * 0.16;
 }
 
 /** Small, monotonic close-rim advantage for dunks, separate from defender pressure. */
 export function getDunkCloseRangeBonus(distance: number): number {
   const safeDistance = Number.isFinite(distance) ? Math.max(0, distance) : 1000;
   const proximity = Math.max(0, Math.min(1, (100 - safeDistance) / 100));
-  return proximity * 0.04;
+  return proximity * 0.06;
 }
 
 export interface ShotMechanics {

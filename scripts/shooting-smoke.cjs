@@ -97,16 +97,25 @@ for (let index = 1; index < layupChances.length; index += 1) {
   assert.ok(layupChances[index] > layupChances[index - 1],
     'Layup base chance must rise smoothly and monotonically closer to the rim.');
 }
-assert.ok(layupChances[4] - layupChances[0] >= 0.09,
+assert.ok(layupChances[4] - layupChances[0] >= 0.12,
   'Finishing within a step of the rim must be meaningfully better than a long layup.');
+assert.ok(layupChances[0] >= 0.85 && layupChances[4] >= 0.98,
+  'Layups must start with a high base chance and become near-automatic directly under the rim.');
 
 const dunkProximityBonuses = [100, 75, 50, 25, 0].map((distance) => shooting.getDunkCloseRangeBonus(distance));
 for (let index = 1; index < dunkProximityBonuses.length; index += 1) {
   assert.ok(dunkProximityBonuses[index] > dunkProximityBonuses[index - 1],
     'Dunk base chance must rise as the attacker gets closer to the hoop.');
 }
-assert.ok(Math.abs(dunkProximityBonuses[4] - 0.04) < 1e-9,
-  'A dunk at the rim must receive the full four-point proximity bonus.');
+assert.ok(Math.abs(dunkProximityBonuses[4] - 0.06) < 1e-9,
+  'A dunk at the rim must receive the full six-point proximity bonus.');
+
+const paintBonuses = [220, 190, 160, 130, 100, 70, 0].map((distance) => shooting.getPaintShotBonus(distance));
+for (let index = 1; index < paintBonuses.length; index += 1) {
+  assert.ok(paintBonuses[index] > paintBonuses[index - 1], 'Paint shot accuracy must rise as the player gets closer to the rim.');
+}
+assert.equal(paintBonuses[0], 0, 'Shots outside the paint range must not receive the close-finish bonus.');
+assert.ok(Math.abs(paintBonuses[6] - 0.16) < 1e-9, 'A close-range two-point shot must receive the full 16-point paint bonus.');
 
 const threePointBonuses = Array.from({ length: 10 }, (_, index) => shooting.getThreePointSkillBonus(index + 1));
 for (let index = 1; index < threePointBonuses.length; index += 1) {
@@ -158,8 +167,12 @@ assert.match(gameSource, /chance = applyShotChanceBalance\(chance, plan\.startX,
   'Live user and AI shots must use the shared accuracy and backcourt rules.');
 assert.match(gameSource, /getMissShotAim\(actor\.x, actor\.y, hoop\.x, hoop\.y, missDistance, along, lateral\)/,
   'Misses must be aimed outside the scoring cylinder rather than inside the rim.');
-assert.match(gameSource, /plan\.chanceBase \* SHOT_CHANCE_MULTIPLIER/,
-  'Dunks must receive the same modest success-rate reduction.');
+assert.match(gameSource, /plan\.chanceBase \* SHOT_CHANCE_MULTIPLIER \+ 0\.07/,
+  'Dunks must receive a major close-finish make-rate bonus after the shared chance multiplier.');
+assert.match(gameSource, /getPaintShotBonus\(shotDistance\)/,
+  'Live paint jumpers must receive the dedicated close-range scoring bonus.');
+assert.match(aiSource, /getPaintShotBonus\(distance\)/,
+  'AI evaluations must include the same paint scoring bonus.');
 assert.match(aiSource, /getThreePointSkillBonus\(threePointSkill\)/, 'AI shot evaluation must use the same 3PT stat curve');
 assert.match(aiSource, /applyShotChanceBalance\(chance, shooter\.x, hoopX, value\)/,
   'AI shot evaluation must use the same shared accuracy/backcourt balance.');
