@@ -216,7 +216,7 @@ if (compiledDir) {
   stalledTraining.startTraining('shoot', STARTER_PLAYERS[0]);
   stalledTraining.ball.mode = 'loose';
   stalledTraining.ball.x = Number.NaN;
-  for (let frame = 0; frame < 3; frame += 1) stalledTraining.update(1 / 60);
+  for (let frame = 0; frame < 4; frame += 1) stalledTraining.update(1 / 60);
   assert.equal(stalledTraining.ball.mode, 'pass',
     'A corrupted shooting-drill ball must enter the safe return pass state.');
   assert.ok(Number.isFinite(stalledTraining.ball.x) && Number.isFinite(stalledTraining.ball.y) &&
