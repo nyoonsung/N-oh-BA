@@ -216,11 +216,17 @@ if (compiledDir) {
   stalledTraining.startTraining('shoot', STARTER_PLAYERS[0]);
   stalledTraining.ball.mode = 'loose';
   stalledTraining.ball.x = Number.NaN;
-  for (let frame = 0; frame < 8; frame += 1) stalledTraining.update(1 / 60);
+  for (let frame = 0; frame < 3; frame += 1) stalledTraining.update(1 / 60);
   assert.equal(stalledTraining.ball.mode, 'pass',
-    'A corrupted shooting-drill ball must be returned to the trainee.');
+    'A corrupted shooting-drill ball must enter the safe return pass state.');
   assert.ok(Number.isFinite(stalledTraining.ball.x) && Number.isFinite(stalledTraining.ball.y) &&
     Number.isFinite(stalledTraining.ball.z), 'Training recovery must rebuild a finite return trajectory.');
+  for (let frame = 0; frame < 8; frame += 1) stalledTraining.update(1 / 60);
+  const trainee = stalledTraining.actors.find((actor) => actor.team === 0);
+  assert.equal(stalledTraining.ball.mode, 'held',
+    'The recovered return pass must be caught so the player can continue the drill.');
+  assert.equal(stalledTraining.ball.ownerId, trainee.id,
+    'The trainee must regain possession after the recovery pass.');
 
   // After an out-of-bounds call, defenders must not steal the ball from the
   // inbounder, even after the minimum inbound timer expires while the receiver
