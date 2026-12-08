@@ -324,9 +324,40 @@ export class GameEngine {
     return goalXForTeam(team, this.quarter) < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
   }
 
+  /** Repair impossible possession states before they can strand the match indefinitely. */
+  private recoverPossessionState(): void {
+    const ball = this.ball;
+    if (!ball || this.state !== 'playing' || this.pendingQuarterEnd || this.quarterBreak || this.trainingMode) return;
+
+    if (ball.mode === 'held' || ball.mode === 'inbound') {
+      const carrier = this.findBallCarrier();
+      if (!carrier) {
+        this.startInbound(this.possession, null, false);
+        return;
+      }
+      if (ball.ownerId !== carrier.id || !carrier.hasBall) {
+        const wasInbound = ball.mode === 'inbound';
+        attachBall(ball, carrier);
+        if (wasInbound) ball.mode = 'inbound';
+      }
+      return;
+    }
+
+    if (ball.mode === 'dead') {
+      if (!this.deadNext) this.deadNext = { team: this.possession, hoopX: null };
+      if (this.deadTimer <= 0) {
+        const next = this.deadNext;
+        this.deadNext = null;
+        this.startInbound(next.team, next.hoopX, false);
+      }
+    }
+  }
+
   update(delta: number, input: GameInput = EMPTY_INPUT, remoteInput: GameInput = EMPTY_INPUT): void {
     if (this.state !== 'playing' || !this.ball || this.quarterBreak) return;
+    if (!Number.isFinite(delta) || delta <= 0) return;
     const dt = Math.min(delta, 0.05);
+    this.recoverPossessionState();
     this.gameTime += dt;
     this.inboundProtectionTimer = Math.max(0, this.inboundProtectionTimer - dt);
     this.announcementTimer = Math.max(0, this.announcementTimer - dt);

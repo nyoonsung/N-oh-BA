@@ -29,6 +29,9 @@ jobs:
       - name: Install dependencies
         if: env.HAS_TOKEN == 'true'
         run: npm install
+      - name: Verify cancellable game loop
+        if: env.HAS_TOKEN == 'true'
+        run: npm run test:game-loop
       - name: Verify signature shooting mechanics
         if: env.HAS_TOKEN == 'true'
         run: npm run test:shooting && npm run test:dunks

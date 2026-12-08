@@ -100,6 +100,7 @@ if (compiledDir) {
   const outputDir = path.resolve(compiledDir);
   const { GameEngine } = require(path.join(outputDir, 'game.js'));
   const { STARTER_PLAYERS } = require(path.join(outputDir, 'players.js'));
+  const { releaseOwner } = require(path.join(outputDir, 'physics.js'));
 
   function makeStuckBuzzerGame(quarter) {
     const engine = new GameEngine();
@@ -147,6 +148,42 @@ if (compiledDir) {
   watchdogGame.update(1 / 60);
   assert.equal(watchdogGame.state, 'result', 'The failsafe must release a buzzer replay that never resolves.');
   assert.equal(watchdogGame.pendingQuarterEnd, false);
+
+  // Impossible possession states must self-heal instead of leaving the clock running
+  // with nobody able to control or restart the ball.
+  function makeOrphanedBall(mode) {
+    const engine = new GameEngine();
+    const roster = STARTER_PLAYERS.slice(0, 3);
+    engine.start(roster, roster);
+    releaseOwner(engine.ball, engine.actors);
+    for (const actor of engine.actors) actor.hasBall = false;
+    engine.ball.mode = mode;
+    engine.deadTimer = 0;
+    engine.deadNext = null;
+    engine.inboundTimer = 0;
+    engine.inboundPlan = null;
+    return engine;
+  }
+  for (const mode of ['held', 'inbound', 'dead']) {
+    const orphaned = makeOrphanedBall(mode);
+    orphaned.update(1 / 60);
+    assert.ok(orphaned.ball.ownerId, mode + ' orphan must be assigned to a valid inbounder.');
+    assert.equal(orphaned.ball.mode, 'inbound', mode + ' orphan must recover into an inbound restart.');
+    assert.ok(orphaned.actors.some((actor) => actor.id === orphaned.ball.ownerId && actor.hasBall),
+      mode + ' restart owner must have possession.');
+    for (let frame = 0; frame < 180; frame += 1) orphaned.update(1 / 60);
+    assert.notEqual(orphaned.ball.mode, 'inbound', mode + ' recovery must complete the inbound instead of looping forever.');
+  }
+
+  const invalidDeltaGame = new GameEngine();
+  invalidDeltaGame.start(STARTER_PLAYERS.slice(0, 3), STARTER_PLAYERS.slice(0, 3));
+  const timeBeforeInvalidDelta = invalidDeltaGame.gameTime;
+  invalidDeltaGame.update(Number.NaN);
+  invalidDeltaGame.update(Number.POSITIVE_INFINITY);
+  invalidDeltaGame.update(-1 / 60);
+  assert.equal(invalidDeltaGame.gameTime, timeBeforeInvalidDelta,
+    'Invalid or negative frame deltas must never poison the simulation clock.');
+  assert.ok(Number.isFinite(invalidDeltaGame.gameTime));
 
   // After an out-of-bounds call, defenders must not steal the ball from the
   // inbounder, even after the minimum inbound timer expires while the receiver
@@ -196,4 +233,4 @@ if (compiledDir) {
   assert.ok(defender.cooldown > 0, 'Steals must remain available against a live ball carrier after the grace window.');
 }
 
-console.log('Buzzer replay and inbound-steal checks passed: replay timing, score preservation, stale-shot cleanup, Q1 break, watchdog recovery, protected inbound and live-ball steal availability.');
+console.log('Game recovery checks passed: buzzer watchdog, orphaned held/inbound/dead ball recovery, invalid-delta guards, protected inbound and live-ball steal availability.');

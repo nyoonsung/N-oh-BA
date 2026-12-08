@@ -28,7 +28,12 @@ assert.match(main, /function observePvpRenderLoad\(elapsed: number\)/, 'PVP draw
 
 assert.ok(main.includes('function startFrameLoop(): void'), 'the game loop should start only when gameplay becomes active.');
 assert.ok(main.includes('function stopFrameLoop(): void'), 'the game loop should be stoppable when gameplay is idle.');
-assert.ok(main.includes('if (!frameLoopRunning) return;'), 'a queued animation callback must not restart a stopped game loop.');
+assert.match(main, /createFrameLoop\(frame, \{/,
+  'The main game loop must use the cancellable, generation-guarded animation scheduler.');
+assert.match(main, /frameLoop\.start\(\)/, 'The game loop should start through the single-frame scheduler.');
+assert.match(main, /frameLoop\.stop\(\)/, 'The game loop should cancel its pending animation callback when stopped.');
+assert.doesNotMatch(main, /requestAnimationFrame\(frame\)/,
+  'The frame callback must not independently enqueue another callback outside the loop controller.');
 assert.ok(main.includes("startFrameLoop();\n    void sendPresenceHeartbeat();"), 'foreground resume should restart gameplay without hidden-tab catch-up.');
 assert.ok(main.includes("pvpSimulationAccumulator = 0;\n    stopFrameLoop();"), 'background tabs should stop the animation and input loop.');
 const quarterContinueStart = main.indexOf('function requestQuarterContinue(): void {');

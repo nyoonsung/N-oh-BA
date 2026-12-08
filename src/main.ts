@@ -1,5 +1,6 @@
 import './style.css';
 import { FIXED_DT } from './constants';
+import { createFrameLoop } from './frame-loop';
 import { PLAYERS, STARTER_PLAYERS, findPlayer, type PlayerProfile, type Position } from './players';
 import {
   DRAW_COST, DRAW_TEN_COST, MATCH_REWARD, SEASON_AWARD_REWARD_GOLD, RARITY_LABEL, RARITY_ODDS, SELL_PRICE, awardMatchGold, canDraw, drawPlayers,
@@ -3428,17 +3429,19 @@ function getInput(output?: GameInput): GameInput {
   return input;
 }
 
-let frameLoopRunning = false;
+const frameLoop = createFrameLoop(frame, {
+  request: (callback) => window.requestAnimationFrame(callback),
+  cancel: (handle) => window.cancelAnimationFrame(handle)
+});
 
 function startFrameLoop(): void {
-  if (frameLoopRunning || paused || showResult || !game || game.state !== 'playing' ||
+  if (paused || showResult || !game || game.state !== 'playing' ||
       !isGameActive() || document.visibilityState !== 'visible') return;
-  frameLoopRunning = true;
-  requestAnimationFrame(frame);
+  frameLoop.start();
 }
 
 function stopFrameLoop(): void {
-  frameLoopRunning = false;
+  frameLoop.stop();
 }
 
 function isGamePlaying(): boolean {
@@ -3455,8 +3458,6 @@ function handleCompletedMatch(): boolean {
 }
 
 function frame(timestamp: number): void {
-  if (!frameLoopRunning) return;
-  requestAnimationFrame(frame);
   if (!lastFrame) lastFrame = timestamp;
   const elapsed = Math.min(0.1, (timestamp - lastFrame) / 1000);
   lastFrame = timestamp;

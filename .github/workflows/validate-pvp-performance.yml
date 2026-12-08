@@ -46,5 +46,7 @@ jobs:
         run: npx tsc src/game.ts src/players.ts --module commonjs --moduleResolution node --target ES2022 --outDir /tmp/n-oh-ba-pvp-runtime --strict --skipLibCheck
       - name: Verify PVP 3v3 fixed-step CPU budget
         run: node --expose-gc scripts/pvp-runtime-benchmark.cjs /tmp/n-oh-ba-pvp-runtime/game.js /tmp/n-oh-ba-pvp-runtime/players.js
-      - name: Verify PVP packet, renderer and simulation performance guards
-        run: node scripts/pvp-performance-smoke.cjs
+      - name: Verify cancellable game loop and PVP packet / renderer guards
+        run: |
+          npm run test:game-loop
+          node scripts/pvp-performance-smoke.cjs

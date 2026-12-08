@@ -28,6 +28,7 @@ jobs:
         run: npm install
       - name: Run gameplay regression tests
         run: |
+          npm run test:game-loop
           npm run test:shooting
           npm run test:dunks
           npx tsc src/players.ts src/economy.ts --module commonjs --target ES2022 --moduleResolution node --outDir /tmp/n-oh-ba-market-smoke --strict --skipLibCheck

@@ -21,7 +21,8 @@
     "test:pvp-runtime": "node scripts/pvp-runtime-benchmark.cjs",
     "test:courts": "node scripts/court-theme-smoke.cjs",
     "test:synergy": "node scripts/synergy-smoke.cjs",
-    "test:match-end": "node scripts/match-end-smoke.cjs"
+    "test:match-end": "node scripts/match-end-smoke.cjs",
+    "test:game-loop": "node scripts/game-loop-smoke.cjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261202.1",
