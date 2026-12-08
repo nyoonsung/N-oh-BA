@@ -376,17 +376,18 @@ export class GameEngine {
       !Number.isFinite(ball.x) || !Number.isFinite(ball.y) || !Number.isFinite(ball.z) ||
       !Number.isFinite(ball.vx) || !Number.isFinite(ball.vy) || !Number.isFinite(ball.vz) ||
       !Number.isFinite(ball.age) || !Number.isFinite(ball.spin);
-    const transientMode = ball.mode === 'inbound' || ball.mode === 'pass' ||
-      ball.mode === 'shot' || ball.mode === 'loose';
-    if (!invalidPhysics && !transientMode) {
+    const watchedMode: 'inbound' | 'pass' | 'shot' | 'loose' | null =
+      ball.mode === 'inbound' || ball.mode === 'pass' || ball.mode === 'shot' || ball.mode === 'loose'
+        ? ball.mode : null;
+    if (!invalidPhysics && watchedMode === null) {
       this.watchedBallMode = null;
       this.watchedBallElapsed = 0;
       return;
     }
 
     if (!invalidPhysics) {
-      if (this.watchedBallMode !== ball.mode) {
-        this.watchedBallMode = ball.mode;
+      if (this.watchedBallMode !== watchedMode) {
+        this.watchedBallMode = watchedMode;
         this.watchedBallElapsed = 0;
       } else {
         this.watchedBallElapsed += dt;
