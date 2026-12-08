@@ -205,8 +205,6 @@ export class GameEngine {
     this.deadNext = null;
     this.watchedBallMode = null;
     this.watchedBallElapsed = 0;
-    this.watchedBallMode = null;
-    this.watchedBallElapsed = 0;
     this.inboundPlan = null;
     this.inboundWait = 0;
     this.inboundProtectionTimer = 0;
@@ -253,6 +251,8 @@ export class GameEngine {
     this.result = null;
     this.deadTimer = 0;
     this.deadNext = null;
+    this.watchedBallMode = null;
+    this.watchedBallElapsed = 0;
     this.inboundTimer = 0;
     this.inboundWait = 0;
     this.inboundPlan = null;
