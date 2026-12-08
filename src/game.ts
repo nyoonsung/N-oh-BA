@@ -84,6 +84,8 @@ const CPU_SKILL = 0.38;
 const TEAMMATE_SKILL = 0.7;
 /** Hard safety release for a quarter-end state that stops receiving a ball/shot event. */
 const QUARTER_END_FAILSAFE_SECONDS = 5.5;
+/** Recover a pass/shot/loose ball that remains in a transient state far beyond a normal play. */
+const BALL_STALLED_STATE_SECONDS = 8;
 const HOOP_X_COORDINATES = [HOOPS.left.x, HOOPS.right.x] as const;
 
 export class GameEngine {
@@ -145,6 +147,9 @@ export class GameEngine {
   lastScoreTeam: TeamId | null = null;
   private deadTimer = 0;
   private deadNext: { team: TeamId; hoopX: number | null } | null = null;
+  /** Tracks transient ball modes so a lost catch/collision event cannot strand play. */
+  private watchedBallMode: 'inbound' | 'pass' | 'shot' | 'loose' | null = null;
+  private watchedBallElapsed = 0;
   private inboundTimer = 0;
   /** Brief no-steal window after an inbound throw, including the first catch. */
   private inboundProtectionTimer = 0;
@@ -198,6 +203,10 @@ export class GameEngine {
     this.result = null;
     this.deadTimer = 0;
     this.deadNext = null;
+    this.watchedBallMode = null;
+    this.watchedBallElapsed = 0;
+    this.watchedBallMode = null;
+    this.watchedBallElapsed = 0;
     this.inboundPlan = null;
     this.inboundWait = 0;
     this.inboundProtectionTimer = 0;
@@ -353,11 +362,55 @@ export class GameEngine {
     }
   }
 
+  /** Repairs impossible ball physics before it can stop a live match or training drill. */
+  private recoverStalledBallState(dt: number): void {
+    const ball = this.ball;
+    if (!ball || this.state !== 'playing' || this.pendingQuarterEnd || this.quarterBreak) {
+      this.watchedBallMode = null;
+      this.watchedBallElapsed = 0;
+      return;
+    }
+
+    // Non-finite physics values can poison every later collision and renderer calculation.
+    const invalidPhysics =
+      !Number.isFinite(ball.x) || !Number.isFinite(ball.y) || !Number.isFinite(ball.z) ||
+      !Number.isFinite(ball.vx) || !Number.isFinite(ball.vy) || !Number.isFinite(ball.vz) ||
+      !Number.isFinite(ball.age) || !Number.isFinite(ball.spin);
+    const transientMode = ball.mode === 'inbound' || ball.mode === 'pass' ||
+      ball.mode === 'shot' || ball.mode === 'loose';
+    if (!invalidPhysics && !transientMode) {
+      this.watchedBallMode = null;
+      this.watchedBallElapsed = 0;
+      return;
+    }
+
+    if (!invalidPhysics) {
+      if (this.watchedBallMode !== ball.mode) {
+        this.watchedBallMode = ball.mode;
+        this.watchedBallElapsed = 0;
+      } else {
+        this.watchedBallElapsed += dt;
+      }
+      if (this.watchedBallElapsed < BALL_STALLED_STATE_SECONDS) return;
+    }
+
+    this.watchedBallMode = null;
+    this.watchedBallElapsed = 0;
+    if (this.trainingMode) {
+      this.scheduleTrainingReset(this.trainingMode === 'shoot' ? 'return' : 'rep', 0.05);
+      return;
+    }
+
+    this.announce('공 흐름을 복구했습니다. 경기를 계속합니다.', 1.2);
+    this.startInbound(this.possession, null, false);
+  }
+
   update(delta: number, input: GameInput = EMPTY_INPUT, remoteInput: GameInput = EMPTY_INPUT): void {
     if (this.state !== 'playing' || !this.ball || this.quarterBreak) return;
     if (!Number.isFinite(delta) || delta <= 0) return;
     const dt = Math.min(delta, 0.05);
     this.recoverPossessionState();
+    this.recoverStalledBallState(dt);
     this.gameTime += dt;
     this.inboundProtectionTimer = Math.max(0, this.inboundProtectionTimer - dt);
     this.announcementTimer = Math.max(0, this.announcementTimer - dt);
@@ -671,9 +724,9 @@ export class GameEngine {
       actor.shot = null;
       if (actor.action === 'shoot' || actor.action === 'dunk') actor.action = 'idle';
     }
-    const sx = clamp(ball.x, 24, WORLD_WIDTH - 24);
-    const sy = clamp(ball.y, 24, WORLD_HEIGHT - 24);
-    const sz = Math.max(36, Math.min(140, ball.z));
+    const sx = clamp(Number.isFinite(ball.x) ? ball.x : trainee.x, 24, WORLD_WIDTH - 24);
+    const sy = clamp(Number.isFinite(ball.y) ? ball.y : trainee.y, 24, WORLD_HEIGHT - 24);
+    const sz = Math.max(36, Math.min(140, Number.isFinite(ball.z) ? ball.z : 36));
     const travel = clamp(distance2D(sx, sy, trainee.x, trainee.y) / 720, 0.22, 0.72);
     const velocity = solveArc(sx, sy, sz, trainee.x, trainee.y, 28, travel);
     ball.x = sx; ball.y = sy; ball.z = sz;

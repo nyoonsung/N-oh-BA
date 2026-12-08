@@ -79,6 +79,9 @@ assert.match(game, /advanceBuzzerReplay\(this\.buzzerReplay, dt\)/);
 assert.match(game, /if \(ball\.mode === 'inbound' \|\| this\.inboundProtectionTimer > 0\) return;/);
 assert.match(game, /events\.caught && previousMode === 'pass' && this\.inboundProtectionTimer > 0/);
 assert.match(game, /QUARTER_END_FAILSAFE_SECONDS = 5\.5/);
+assert.match(game, /BALL_STALLED_STATE_SECONDS = 8/);
+assert.match(game, /private recoverStalledBallState\(dt: number\): void/);
+assert.match(game, /this\.recoverStalledBallState\(dt\)/);
 assert.match(game, /this\.quarterEndElapsed >= QUARTER_END_FAILSAFE_SECONDS/);
 assert.match(game, /private forceFinishPendingQuarter\(\): void/);
 assert.match(game, /resolveBuzzerReplayState\(this\.buzzerReplay, outcome\)/);
@@ -185,6 +188,40 @@ if (compiledDir) {
     'Invalid or negative frame deltas must never poison the simulation clock.');
   assert.ok(Number.isFinite(invalidDeltaGame.gameTime));
 
+  // A corrupted ball position must be repaired before it reaches physics/collision code.
+  const nonFiniteBallGame = new GameEngine();
+  nonFiniteBallGame.start(STARTER_PLAYERS.slice(0, 3), STARTER_PLAYERS.slice(0, 3));
+  nonFiniteBallGame.ball.mode = 'loose';
+  nonFiniteBallGame.ball.x = Number.NaN;
+  nonFiniteBallGame.update(1 / 60);
+  assert.equal(nonFiniteBallGame.ball.mode, 'inbound',
+    'Non-finite ball physics must recover into a controlled inbound restart.');
+  assert.ok(Number.isFinite(nonFiniteBallGame.ball.x) && Number.isFinite(nonFiniteBallGame.ball.y),
+    'Ball recovery must restore finite coordinates.');
+
+  // A valid but permanently stranded loose ball must not hold play forever.
+  const stalledBallGame = new GameEngine();
+  stalledBallGame.start(STARTER_PLAYERS.slice(0, 3), STARTER_PLAYERS.slice(0, 3));
+  releaseOwner(stalledBallGame.ball, stalledBallGame.actors);
+  stalledBallGame.ball.mode = 'loose';
+  stalledBallGame.watchedBallMode = 'loose';
+  stalledBallGame.watchedBallElapsed = 8.01;
+  stalledBallGame.update(1 / 60);
+  assert.equal(stalledBallGame.ball.mode, 'inbound',
+    'A transient ball state beyond the watchdog limit must restart possession.');
+
+  // Training uses a return pass rather than a 3v3 inbound; corrupted coordinates
+  // must still recover without erasing the player's accumulated drill statistics.
+  const stalledTraining = new GameEngine();
+  stalledTraining.startTraining('shoot', STARTER_PLAYERS[0]);
+  stalledTraining.ball.mode = 'loose';
+  stalledTraining.ball.x = Number.NaN;
+  for (let frame = 0; frame < 8; frame += 1) stalledTraining.update(1 / 60);
+  assert.equal(stalledTraining.ball.mode, 'pass',
+    'A corrupted shooting-drill ball must be returned to the trainee.');
+  assert.ok(Number.isFinite(stalledTraining.ball.x) && Number.isFinite(stalledTraining.ball.y) &&
+    Number.isFinite(stalledTraining.ball.z), 'Training recovery must rebuild a finite return trajectory.');
+
   // After an out-of-bounds call, defenders must not steal the ball from the
   // inbounder, even after the minimum inbound timer expires while the receiver
   // is still getting open. Human and AI actions share this protected path.
@@ -233,4 +270,4 @@ if (compiledDir) {
   assert.ok(defender.cooldown > 0, 'Steals must remain available against a live ball carrier after the grace window.');
 }
 
-console.log('Game recovery checks passed: buzzer watchdog, orphaned held/inbound/dead ball recovery, invalid-delta guards, protected inbound and live-ball steal availability.');
+console.log('Game recovery checks passed: buzzer watchdog, orphaned possession, stalled/non-finite ball recovery in matches and training, invalid-delta guards, protected inbound and live-ball steal availability.');
