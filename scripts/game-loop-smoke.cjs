@@ -8,9 +8,9 @@ const source = fs.readFileSync(sourcePath, 'utf8');
 const javascript = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, strict: true }
 }).outputText;
-const module = { exports: {} };
-new Function('module', 'exports', javascript)(module, module.exports);
-const { createFrameLoop } = module.exports;
+const testModule = { exports: {} };
+new Function('module', 'exports', javascript)(testModule, testModule.exports);
+const { createFrameLoop } = testModule.exports;
 
 function makeScheduler() {
   let nextHandle = 1;
