@@ -3,6 +3,11 @@ export function estimateServerClockOffsetMs(clientSentAt:number,clientReceivedAt
   return serverTime - (clientSentAt + clientReceivedAt) / 2;
 }
 export function getPvpServerNowMs(clientPerformanceNow:number,serverClockOffsetMs:number):number { return clientPerformanceNow + serverClockOffsetMs; }
+export function clampPvpPlayoutDelayMs(value:number,fallback=90):number {
+  const safeFallback=Number.isFinite(fallback)?fallback:90;
+  const candidate=Number.isFinite(value)?value:safeFallback;
+  return Math.round(Math.min(220,Math.max(45,candidate)));
+}
 export function getPvpFrameReleaseTime(startAtServerMs:number,frame:number,fixedStepMs:number,playoutDelayMs:number):number {
   const safeFrame = Number.isSafeInteger(frame) && frame >= 0 ? frame : 0;
   return startAtServerMs + safeFrame * fixedStepMs + playoutDelayMs;
