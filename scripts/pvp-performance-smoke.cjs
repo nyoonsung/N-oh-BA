@@ -64,10 +64,10 @@ assert.match(main, /pvpFrameQueue: PvpFramePair\[\]/, 'incoming PVP frames shoul
 assert.match(main, /Array\.from\(\{ length: PVP_FRAME_QUEUE_CAPACITY \}/, 'PVP frame slots should be allocated once per page');
 assert.match(main, /queued\.frame = frame/, 'incoming frame data should overwrite a reusable ring slot');
 assert.doesNotMatch(main, /pvpFrameQueue\.fill\(undefined\)/, 'PVP frame cleanup should retain reusable slot objects');
-assert.match(main, /pvpFrameQueue\[queueIndex\]/, 'PVP simulation should consume frames by ring-buffer index');
+assert.ok(main.includes('pvpFrameQueue[pvpNextIncomingFrame % PVP_FRAME_QUEUE_CAPACITY]'), 'PVP simulation should consume frames by ring-buffer index.');
 assert.match(main, /function queuePvpFrame\(/, 'incoming frames should be range-checked before queueing');
 assert.match(main, /PVP_MAX_SIMULATION_STEPS_PER_FRAME = 4/, 'PVP catch-up work should be limited to four steps per display frame');
-assert.match(main, /pvpSendAccumulator = Math\.min\(pvpSendAccumulator \+ elapsed, FIXED_DT \* 3\)/, 'network recovery should not create a large stale-input catch-up burst');
+assert.match(main, /pvpSendAccumulator = Math\.min\(pvpSendAccumulator \+ inputElapsed, FIXED_DT \* 3\)/, 'room-clock input sampling should not create a large stale-input catch-up burst');
 assert.match(main, /swapGameRandomState\(pvpRandomState\)/, 'PVP fixed steps should not allocate a seeded-random callback');
 assert.match(random, /export function swapGameRandomState\(/, 'deterministic random state should support allocation-free swapping');
 
