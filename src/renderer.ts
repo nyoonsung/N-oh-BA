@@ -799,11 +799,11 @@ function resetBallTrail(): void {
   ballTrailLastGameTime = 0;
 }
 
-function drawBallShadow(ctx: CanvasRenderingContext2D, game: GameEngine): void {
+function drawBallShadow(ctx: CanvasRenderingContext2D, game: GameEngine, offsetX = 0, offsetY = 0): void {
   const ball = game.ball;
   if (!ball) return;
-  const x = worldX(ball.x, ball.y);
-  const y = worldY(ball.y);
+  const x = worldX(ball.x + offsetX, ball.y + offsetY);
+  const y = worldY(ball.y + offsetY);
   const h = Math.max(0, ball.z - BALL_RADIUS);
   const s = Math.max(0.35, 1 - h / 260);
   ctx.fillStyle = `rgba(40,20,10,${0.3 * s})`;
@@ -812,11 +812,11 @@ function drawBallShadow(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   ctx.fill();
 }
 
-function drawBall(ctx: CanvasRenderingContext2D, game: GameEngine, ballCarrier: Actor | null): void {
+function drawBall(ctx: CanvasRenderingContext2D, game: GameEngine, ballCarrier: Actor | null, offsetX = 0, offsetY = 0): void {
   const ball = game.ball;
   if (!ball) return;
-  const x = Math.round(worldX(ball.x, ball.y));
-  const y = Math.round(worldY(ball.y, ball.z));
+  const x = Math.round(worldX(ball.x + offsetX, ball.y + offsetY));
+  const y = Math.round(worldY(ball.y + offsetY, ball.z));
 
   if (game.gameTime < ballTrailLastGameTime) resetBallTrail();
   ballTrailLastGameTime = game.gameTime;
@@ -1030,13 +1030,17 @@ function drawBottomBar(ctx: CanvasRenderingContext2D, game: GameEngine): void {
 
 const camera = { x: (SCENE_WIDTH - VIEW_WIDTH) / 2, time: -1, game: null as GameEngine | null };
 
-function updateCamera(game: GameEngine): number {
+function updateCamera(game: GameEngine, predictedLocalActor?: Actor): number {
   const maxX = SCENE_WIDTH - VIEW_WIDTH;
   let focusX = VIEW_WIDTH / 2;
   if (game.ball) {
     const ball = game.ball;
-    focusX = worldX(ball.x, ball.y);
     const carrier = game.ballCarrier;
+    const predictsCarrier = !!predictedLocalActor && carrier?.id === predictedLocalActor.id &&
+      (ball.mode === 'held' || ball.mode === 'inbound');
+    const ballOffsetX = predictsCarrier ? predictedLocalActor!.x - carrier!.x : 0;
+    const ballOffsetY = predictsCarrier ? predictedLocalActor!.y - carrier!.y : 0;
+    focusX = worldX(ball.x + ballOffsetX, ball.y + ballOffsetY);
     if (carrier) {
       const hoop = game.hoopFor(carrier.team);
       focusX += (worldX(hoop.x, 300) - focusX) * 0.25;
@@ -1044,7 +1048,8 @@ function updateCamera(game: GameEngine): number {
       let nearest: Actor | null = null;
       let nearestDistanceSquared = Number.POSITIVE_INFINITY;
       for (const actor of game.actors) {
-        const dx=actor.x-ball.x, dy=actor.y-ball.y, d2=dx*dx+dy*dy;
+        const candidate = predictedLocalActor?.id === actor.id ? predictedLocalActor : actor;
+        const dx=candidate.x-ball.x, dy=candidate.y-ball.y, d2=dx*dx+dy*dy;
         if(d2<nearestDistanceSquared){nearestDistanceSquared=d2;nearest=actor;}
       }
       if(nearest) focusX=(focusX*2+worldX(nearest.x,nearest.y))/3;
@@ -1145,10 +1150,17 @@ function sortSceneDrawablesInPlace(): void {
   }
 }
 
-export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): void {
+export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine, predictedLocalActor?: Actor): void {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  const camX = updateCamera(game);
+  const predicted = predictedLocalActor?.id === game.localControlledId ? predictedLocalActor : undefined;
+  const actualBallCarrier = game.ballCarrier;
+  const predictsHeldBall = !!predicted && actualBallCarrier?.id === predicted.id &&
+    (game.ball?.mode === 'held' || game.ball?.mode === 'inbound');
+  const ballOffsetX = predictsHeldBall ? predicted!.x - actualBallCarrier!.x : 0;
+  const ballOffsetY = predictsHeldBall ? predicted!.y - actualBallCarrier!.y : 0;
+  const ballCarrier = predicted && actualBallCarrier?.id === predicted.id ? predicted : actualBallCarrier;
+  const camX = updateCamera(game, predicted);
   let shakeX = 0, shakeY = 0;
   if (game.cameraShake > 0) {
     const shake = getDeterministicCameraShake(game.gameTime, game.cameraShake * 14);
@@ -1169,11 +1181,16 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
   ctx.translate(-camX, 0);
   ctx.drawImage(getCourtLayer(), 0, 0);
   ctx.drawImage(getStanchionLayer(), 0, 0);
-  for (const actor of game.actors) drawActorShadow(ctx, actor, game);
-  drawBallShadow(ctx, game);
+  for (const actor of game.actors) {
+    drawActorShadow(ctx, predicted?.id === actor.id ? predicted : actor, game);
+  }
+  drawBallShadow(ctx, game, ballOffsetX, ballOffsetY);
 
   sceneDrawableOrder.length = 0;
-  for (const actor of game.actors) addSceneDrawable('actor', actor.y, actor);
+  for (const actor of game.actors) {
+    const renderActor = predicted?.id === actor.id ? predicted : actor;
+    addSceneDrawable('actor', renderActor.y, renderActor);
+  }
   for (const hoop of SCENE_HOOPS) {
     addSceneDrawable('backboard', 300 - BACKBOARD_HALF_WIDTH, undefined, hoop);
     addSceneDrawable('rim', 300 + 0.5, undefined, hoop);
@@ -1185,15 +1202,16 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
     addSceneDrawable('ball', by);
   }
   sortSceneDrawablesInPlace();
-  const ballCarrier = game.ballCarrier;
   for (let i = 0; i < sceneDrawableOrder.length; i += 1) {
     const drawable = sceneDrawableOrder[i];
     if (drawable.kind === 'actor' && drawable.actor) drawActor(ctx, drawable.actor, game, ballCarrier);
     else if (drawable.kind === 'backboard' && drawable.hoop) drawBackboardAndBackRim(ctx, drawable.hoop, game);
     else if (drawable.kind === 'rim' && drawable.hoop) drawNetAndFrontRim(ctx, drawable.hoop, game);
-    else if (drawable.kind === 'ball') drawBall(ctx, game, ballCarrier);
+    else if (drawable.kind === 'ball') drawBall(ctx, game, ballCarrier, ballOffsetX, ballOffsetY);
   }
-  for (const actor of game.actors) drawActorOverlay(ctx, actor, game);
+  for (const actor of game.actors) {
+    drawActorOverlay(ctx, predicted?.id === actor.id ? predicted : actor, game);
+  }
 
   for (const p of game.particles) {
     const alpha = Math.max(0, p.life / p.maxLife);
