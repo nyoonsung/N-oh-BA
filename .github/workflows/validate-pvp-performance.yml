@@ -7,6 +7,7 @@ on:
       - 'src/**'
       - 'worker/**'
       - 'scripts/pvp-performance-smoke.cjs'
+      - 'scripts/pvp-sync-smoke.cjs'
       - 'scripts/pvp-runtime-benchmark.cjs'
       - 'package.json'
       - 'package-lock.json'
@@ -49,4 +50,4 @@ jobs:
       - name: Verify cancellable game loop and PVP packet / renderer guards
         run: |
           npm run test:game-loop
-          node scripts/pvp-performance-smoke.cjs
+          npm run test:pvp-performance
