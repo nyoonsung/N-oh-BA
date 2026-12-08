@@ -1099,6 +1099,11 @@ export class PvpRoom extends DurableObject<Env> {
       message = JSON.parse(encoded) as Record<string, unknown>;
     } catch { return; }
 
+    if (message.type === 'clock-ping') {
+      const clientSentAt=Number(message.clientSentAt);
+      if(Number.isFinite(clientSentAt)&&clientSentAt>=0) socket.send(JSON.stringify({type:'clock-pong',clientSentAt,serverTime:Date.now()}));
+      return;
+    }
     if (message.type === 'ready') {
       const ids = Array.isArray(message.playerIds) ? message.playerIds.filter((id): id is string => typeof id === 'string') : [];
       const roster = ids.map((id) => findPlayer(id));
@@ -1142,12 +1147,14 @@ export class PvpRoom extends DurableObject<Env> {
         }
         const homePlayers = home.ids.map((id) => findPlayer(id)!);
         const awayPlayers = away.ids.map((id) => findPlayer(id)!);
+        const startAt = Date.now() + 500;
         this.broadcast({
           type: 'match-ready',
           matchId: state.matchId,
           home: { nickname: home.nickname, players: homePlayers, favoriteTeamId: home.favoriteTeamId, synergyId: home.synergyId },
           away: { nickname: away.nickname, players: awayPlayers, favoriteTeamId: away.favoriteTeamId, synergyId: away.synergyId },
           seed: state.seed,
+          startAt,
           courtTheme: home.courtTheme
         });
       }

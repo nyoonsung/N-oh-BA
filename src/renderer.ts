@@ -11,6 +11,7 @@ import { getShotMeterZones } from './shot-meter';
 import { getShotMechanics, getShotProgress, getShotSpriteFrame } from './shooting';
 import { DUNK_SPRITE_FRAMES, getDunkAnimationFrame } from './dunking';
 import { getBuzzerZoom } from './buzzer-replay';
+import { getDeterministicCameraShake } from './pvp-sync';
 import { ANCHOR_X, ANCHOR_Y, BALL_ANCHOR, getBallSprite, getPlayerSprite, type SpritePose } from './pixel-sprite';
 
 // ---------------------------------------------------------------------------
@@ -1034,15 +1035,19 @@ function updateCamera(game: GameEngine): number {
   let focusX = VIEW_WIDTH / 2;
   if (game.ball) {
     const ball = game.ball;
-    const me = game.controlledActor;
     focusX = worldX(ball.x, ball.y);
-    // Lean the camera toward the basket being attacked.
     const carrier = game.ballCarrier;
     if (carrier) {
       const hoop = game.hoopFor(carrier.team);
       focusX += (worldX(hoop.x, 300) - focusX) * 0.25;
-    } else if (me && ball.mode === 'loose') {
-      focusX = (focusX * 2 + worldX(me.x, me.y)) / 3;
+    } else if (ball.mode === 'loose') {
+      let nearest: Actor | null = null;
+      let nearestDistanceSquared = Number.POSITIVE_INFINITY;
+      for (const actor of game.actors) {
+        const dx=actor.x-ball.x, dy=actor.y-ball.y, d2=dx*dx+dy*dy;
+        if(d2<nearestDistanceSquared){nearestDistanceSquared=d2;nearest=actor;}
+      }
+      if(nearest) focusX=(focusX*2+worldX(nearest.x,nearest.y))/3;
     }
   }
   const target = clamp(focusX - VIEW_WIDTH / 2, 0, maxX);
@@ -1146,9 +1151,8 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine): voi
   const camX = updateCamera(game);
   let shakeX = 0, shakeY = 0;
   if (game.cameraShake > 0) {
-    const shake = game.cameraShake * 14;
-    shakeX = Math.round((Math.random() - 0.5) * shake);
-    shakeY = Math.round((Math.random() - 0.5) * shake);
+    const shake = getDeterministicCameraShake(game.gameTime, game.cameraShake * 14);
+    shakeX=shake[0]; shakeY=shake[1];
   }
   ctx.translate(shakeX, shakeY);
   ctx.save();

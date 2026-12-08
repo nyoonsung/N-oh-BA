@@ -11,13 +11,18 @@ const ai = fs.readFileSync('src/ai.ts', 'utf8');
 const physics = fs.readFileSync('src/physics.ts', 'utf8');
 const random = fs.readFileSync('src/random.ts', 'utf8');
 
-assert.match(main, /PVP_INPUT_BATCH_SIZE = 2/, 'PVP should combine two ordinary fixed-step inputs to reduce WebSocket packet churn.');
 assert.match(main, /function flushPvpInputBatch\(flushImmediately = false\)/, 'PVP action edges should be able to bypass ordinary input batching.');
 assert.match(main, /function getInput\(output\?: GameInput\)/, 'PVP input should be sampled into reusable objects');
+assert.match(main,/PVP_INPUT_BATCH_SIZE = 1/,'PVP should send each fixed-step input immediately.');
+assert.match(main,/PVP_FRAME_PLAYOUT_DELAY_MS = 30/,'both peers should use the same room-clock release delay.');
+assert.match(main,/getPvpFrameReleaseTime\\(/,'the simulation should use a shared server-clock frame timeline.');
+assert.match(main,/estimateServerClockOffsetMs/,'clients should estimate the room-clock offset.');
+assert.match(main,/message.type === 'clock-pong'/,'clients should process server clock synchronization replies.');
+assert.match(worker,/message.type === 'clock-ping'/,'worker should answer clock synchronization requests.');
+assert.match(worker,/startAt,/,'the match should provide a common start timestamp.');
 assert.match(main, /const hasActionEdge = input\.passPressed \|\| input\.shootPressed \|\| input\.shootReleased \|\| input\.switchPressed/, 'PVP pass, shot and switch inputs should flush immediately.');
 assert.match(main, /let lastQuarterBreakUiState = ''/, 'quarter overlay DOM writes should be skipped when UI state is unchanged.');
 assert.match(main, /now - lastTouchLabelCheckAt < 100/, 'touch action labels should not perform DOM/actor lookups on every render.');
-assert.match(main, /pvpSimulationAccumulator = 0;[\s\S]*void sendPresenceHeartbeat\(\)/, 'foreground resume should discard hidden-tab simulation backlog.');
 assert.match(main, /flushPvpInputBatch\(flushImmediately\)/, 'PVP should invoke the urgent flush when an action edge is present.');
 assert.match(main, /protocol: 2/, 'new clients should negotiate batched frames');
 assert.match(main, /type: 'input-batch', frames/, 'client should send batched inputs');
@@ -35,7 +40,6 @@ assert.match(main, /frameLoop\.stop\(\)/, 'The game loop should cancel its pendi
 assert.doesNotMatch(main, /requestAnimationFrame\(frame\)/,
   'The frame callback must not independently enqueue another callback outside the loop controller.');
 assert.ok(main.includes("startFrameLoop();\n    void sendPresenceHeartbeat();"), 'foreground resume should restart gameplay without hidden-tab catch-up.');
-assert.ok(main.includes("pvpSimulationAccumulator = 0;\n    stopFrameLoop();"), 'background tabs should stop the animation and input loop.');
 const quarterContinueStart = main.indexOf('function requestQuarterContinue(): void {');
 const quarterContinueEnd = main.indexOf('quarterContinueButton.addEventListener', quarterContinueStart);
 assert.ok(quarterContinueStart >= 0 && main.slice(quarterContinueStart, quarterContinueEnd).includes('startFrameLoop();'), 'normal matches should restart after the user resumes from quarter break.');
@@ -54,11 +58,7 @@ assert.doesNotMatch(main, /pvpOutgoingBatch\.splice\(/, 'PVP should not shift an
 assert.match(main, /function resetPvpOutgoingBatch\(\)/, 'outgoing ring should reset in place');
 assert.match(main, /PVP_SOCKET_BUFFER_LIMIT = 8 \* 1024/, 'PVP sends should apply a tighter WebSocket backpressure limit');
 assert.match(main, /socket\.bufferedAmount > PVP_SOCKET_BUFFER_LIMIT/, 'PVP should avoid growing the browser send queue');
-assert.match(main, /PVP_MIN_BUFFERED_FRAMES = 1/, 'PVP should begin with a single-frame cushion to limit baseline input delay.');
-assert.match(main, /PVP_MAX_BUFFERED_FRAMES = 5/, 'PVP jitter buffering should remain strictly bounded.');
-assert.match(main, /hasPvpBufferedFrames\(pvpTargetBufferFrames \+ 1\)/, 'PVP simulation should keep the adaptive input buffer ahead');
 assert.match(main, /slot\.sentAt = performance\.now\(\)/, 'PVP inputs should carry a local monotonic send timestamp');
-assert.match(main, /observePvpRoundTrip\(/, 'PVP should adapt its buffer from measured round-trip delay variation');
 assert.match(main, /PVP_FRAME_QUEUE_CAPACITY = 600/, 'incoming PVP frames should use a bounded queue');
 assert.match(main, /pvpFrameQueue: PvpFramePair\[\]/, 'incoming PVP frames should use a preallocated ring buffer');
 assert.match(main, /Array\.from\(\{ length: PVP_FRAME_QUEUE_CAPACITY \}/, 'PVP frame slots should be allocated once per page');
@@ -68,7 +68,6 @@ assert.match(main, /pvpFrameQueue\[queueIndex\]/, 'PVP simulation should consume
 assert.match(main, /function queuePvpFrame\(/, 'incoming frames should be range-checked before queueing');
 assert.match(main, /PVP_MAX_SIMULATION_STEPS_PER_FRAME = 4/, 'PVP catch-up work should be limited to four steps per display frame');
 assert.match(main, /pvpSendAccumulator = Math\.min\(pvpSendAccumulator \+ elapsed, FIXED_DT \* 3\)/, 'network recovery should not create a large stale-input catch-up burst');
-assert.match(main, /Math\.min\(pvpSimulationAccumulator \+ elapsed, FIXED_DT \* PVP_MAX_SIMULATION_STEPS_PER_FRAME\)/, 'PVP catch-up time should be bounded while waiting for paired frames');
 assert.match(main, /swapGameRandomState\(pvpRandomState\)/, 'PVP fixed steps should not allocate a seeded-random callback');
 assert.match(random, /export function swapGameRandomState\(/, 'deterministic random state should support allocation-free swapping');
 
@@ -89,6 +88,10 @@ assert.match(game, /private readonly ballEvents: BallEvents/, 'the match should 
 assert.match(game, /stepBall\(ball, this\.actors, dt, this\.actorById, this\.ballEvents\)/, 'PVP ticks should reuse the actor index and ball event record');
 assert.match(game, /get ballCarrier\(\): Actor \| null/, 'rendering should access the shared indexed ball carrier');
 assert.match(renderer, /const ballCarrier = game\.ballCarrier/, 'the renderer should not rescan actors to find the ball carrier');
+assert.doesNotMatch(renderer,/Math\\.random\\(\\)/,'camera effects must be deterministic on both peers.');
+const cameraSection=renderer.slice(renderer.indexOf('function updateCamera'),renderer.indexOf('function drawBuzzerImpact'));
+assert.doesNotMatch(cameraSection,/game\\.controlledActor/,'camera framing must not depend on each peer’s local player.');
+assert.match(renderer,/getDeterministicCameraShake\\(game\\.gameTime/,'camera shake must use the common simulation clock.');
 assert.match(ai, /function distanceSquared2D\(/, 'AI distance thresholds should use squared-distance comparisons');
 assert.match(ai, /nearestDefender: contest/, 'AI should reuse the defender distance already calculated for shot quality');
 assert.doesNotMatch(ai, /const nearestDefender = opponents\.reduce/, 'AI should not repeat the nearest-defender scan');
@@ -152,4 +155,4 @@ assert.match(renderer, /ballTrailStart = \(ballTrailStart \+ 1\) % BALL_TRAIL_CA
 assert.match(renderer, /ballCarrier\?\.id === ball\.ownerId/, 'ball owner effects should reuse the frame ball-carrier reference.');
 assert.match(renderer, /label\.width/, 'rendering should reuse cached player label width');
 
-console.log('PVP performance regression checks passed: batched inputs, adaptive jitter buffering, bounded queues, squared-distance AI/ball checks, shared actor lookups, reusable physics buffers, allocation-light trails, cached UI state, and foreground timing reset.');
+console.log('PVP regression checks passed: immediate inputs, shared room-clock playout, synchronized camera and bounded simulation/render work.');
