@@ -1,7 +1,7 @@
 import './style.css';
 import { FIXED_DT } from './constants';
 import { createFrameLoop } from './frame-loop';
-import { estimateServerClockOffsetMs, getPvpFrameReleaseTime, getPvpServerNowMs } from './pvp-sync';
+import { clampPvpPlayoutDelayMs, estimateServerClockOffsetMs, getPvpFrameReleaseTime, getPvpServerNowMs } from './pvp-sync';
 import { PLAYERS, STARTER_PLAYERS, findPlayer, type PlayerProfile, type Position } from './players';
 import {
   DRAW_COST, DRAW_TEN_COST, MATCH_REWARD, SEASON_AWARD_REWARD_GOLD, RARITY_LABEL, RARITY_ODDS, SELL_PRICE, awardMatchGold, canDraw, drawPlayers,
@@ -12,6 +12,7 @@ import { applyTeamSynergies, getActiveTeamSynergies, getEligibleTeamSynergies, g
 import { drawPlayerPortrait } from './player-sprite';
 import { prewarmPlayerSprites, trimPlayerSpriteCache } from './pixel-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
+import { moveActor, type Actor } from './physics';
 import { swapGameRandomState, withSeededRandom, type RandomState } from './random';
 import { COURT_THEMES, drawCourtPreview, getCourtTheme, renderGame, setControlHintMode, setCourtTheme, setScoreboardTeams, type CourtThemeId, type ScoreboardTeamInfo } from './renderer';
 import { unlockAudio } from './audio';
@@ -741,6 +742,7 @@ interface PvpMatchReady {
   matchId: string;
   courtTheme?: CourtThemeId;
   startAt: number;
+  playoutDelayMs?: number;
 }
 let pvpRole: PvpRole | null = null;
 let pvpRoomCode = '';
@@ -778,8 +780,13 @@ let pvpStableFrameSeconds = 0;
 let lastGameRenderTimestamp = 0;
 const PVP_SOCKET_BUFFER_LIMIT = 8 * 1024;
 const PVP_MAX_PENDING_INPUT_FRAMES = 12;
-const PVP_FRAME_PLAYOUT_DELAY_MS = 30;
+const PVP_DEFAULT_FRAME_PLAYOUT_DELAY_MS = 90;
+const PVP_MIN_FRAME_PLAYOUT_DELAY_MS = 45;
+const PVP_MAX_FRAME_PLAYOUT_DELAY_MS = 220;
+let pvpFramePlayoutDelayMs = PVP_DEFAULT_FRAME_PLAYOUT_DELAY_MS;
 const PVP_MAX_SIMULATION_STEPS_PER_FRAME = 4;
+const PVP_LOCAL_PREDICTION_CAPACITY = 240;
+const PVP_MAX_LOCAL_PREDICTION_FRAMES = 18;
 const PVP_FRAME_QUEUE_CAPACITY = 600;
 const EMPTY_PVP_INPUT: GameInput = {
   moveX: 0, moveY: 0, turbo: false, passPressed: false,
@@ -793,6 +800,26 @@ const pvpFrameQueue: PvpFramePair[] = Array.from({ length: PVP_FRAME_QUEUE_CAPAC
   frame: -1, home: EMPTY_PVP_INPUT, away: EMPTY_PVP_INPUT,
   homeSentAt: undefined, awaySentAt: undefined
 }));
+interface PvpLocalPredictionSlot { frame: number; input: GameInput }
+const pvpLocalPredictionHistory: PvpLocalPredictionSlot[] = Array.from(
+  { length: PVP_LOCAL_PREDICTION_CAPACITY },
+  () => ({ frame: -1, input: { ...EMPTY_PVP_INPUT } })
+);
+let pvpPredictedLocalActor: Actor | null = null;
+function resetPvpLocalPrediction(): void {
+  pvpPredictedLocalActor = null;
+  for (const slot of pvpLocalPredictionHistory) {
+    slot.frame = -1;
+    slot.input.moveX = 0;
+    slot.input.moveY = 0;
+    slot.input.turbo = false;
+    slot.input.passPressed = false;
+    slot.input.shootPressed = false;
+    slot.input.shootHeld = false;
+    slot.input.shootReleased = false;
+    slot.input.switchPressed = false;
+  }
+}
 
 function resetPvpOutgoingBatch(): void {
   pvpOutgoingHead = 0;
@@ -838,6 +865,34 @@ function observePvpRenderLoad(elapsed: number): void {
     pvpActiveRenderInterval = PVP_RENDER_INTERVAL;
     pvpSlowFrameSeconds = 0;
   }
+}
+
+function getPvpPredictedLocalActor(): Actor | undefined {
+  if (matchMode !== 'pvp' || !pvpStarted || !game || game.state !== 'playing' || game.quarterBreak) return undefined;
+  const actual = game.controlledActor;
+  if (!actual || actual.shot || game.timeLeft <= 0 ||
+      (game.ball?.mode === 'inbound' && actual.hasBall)) return undefined;
+
+  let predicted = pvpPredictedLocalActor;
+  if (!predicted || predicted.id !== actual.id) {
+    predicted = { ...actual };
+    pvpPredictedLocalActor = predicted;
+  } else {
+    Object.assign(predicted, actual);
+  }
+
+  let replayed = 0;
+  const lastFrame = Math.min(pvpNextOutgoingFrame, pvpNextIncomingFrame + PVP_MAX_LOCAL_PREDICTION_FRAMES);
+  for (let frame = pvpNextIncomingFrame; frame < lastFrame; frame += 1) {
+    const history = pvpLocalPredictionHistory[frame % PVP_LOCAL_PREDICTION_CAPACITY];
+    if (history.frame !== frame) break;
+    const input = history.input;
+    // Selection and ball actions change ownership/state; let the paired simulation confirm those edges.
+    if (input.switchPressed || input.passPressed || input.shootPressed || input.shootReleased) break;
+    moveActor(predicted, input.moveX, input.moveY, FIXED_DT, input.turbo, game.onFireTeam === actual.team, 1);
+    replayed += 1;
+  }
+  return replayed > 0 ? predicted : undefined;
 }
 
 function queuePvpFrame(
@@ -1801,7 +1856,9 @@ function launchMatch(
     pvpNextOutgoingFrame = 0;
     pvpNextIncomingFrame = 0;
     pvpSendAccumulator = 0;
+    pvpFramePlayoutDelayMs = PVP_DEFAULT_FRAME_PLAYOUT_DELAY_MS;
     resetPvpOutgoingBatch();
+    resetPvpLocalPrediction();
     resetPvpRenderLoad();
     lastPvpRenderTimestamp = 0;
     clearPvpFrameQueue();
@@ -3084,6 +3141,12 @@ function flushPvpInputBatch(flushImmediately = false): void {
     try {
       // JSON serialization is synchronous, so the shared scratch array is safe to reuse after send.
       socket.send(JSON.stringify(pvpBatchEnvelope));
+      // Keep only successfully transmitted local frames for immediate render prediction.
+      for (const sentFrame of pvpBatchFrames) {
+        const history = pvpLocalPredictionHistory[sentFrame.frame % PVP_LOCAL_PREDICTION_CAPACITY];
+        history.frame = sentFrame.frame;
+        Object.assign(history.input, sentFrame.input);
+      }
     } catch {
       pvpBatchFrames.length = 0;
       break;
@@ -3115,7 +3178,9 @@ function disconnectPvp(): void {
   pvpNextIncomingFrame = 0;
   pvpSendAccumulator = 0;
   pvpMatchStartAt = 0;
+  pvpFramePlayoutDelayMs = PVP_DEFAULT_FRAME_PLAYOUT_DELAY_MS;
   resetPvpOutgoingBatch();
+  resetPvpLocalPrediction();
   resetPvpRenderLoad();
   lastPvpRenderTimestamp = 0;
   renderLobby();
@@ -3124,6 +3189,8 @@ function currentPvpNickname(): string {
   return getProfile()?.nickname ?? (pvpRole === 'host' ? '홈팀 플레이어' : '원정팀 플레이어');
 }
 function connectPvpRoom(room: string, token: string, role: PvpRole): void {
+  let sendRoomReady: (() => void) | null = null;
+  let readyFallbackTimer = 0;
   pvpRole = role;
   // A new room must not inherit a previous match's clock estimate.
   pvpServerClockOffsetMs = Date.now() - performance.now();
@@ -3141,7 +3208,7 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
   setPvpStatus('방 코드 ' + room + ' · 상대방이 접속하기를 기다리는 중...');
   socket.addEventListener('open', () => {
     if (pvpSocket !== socket) return;
-    pvpSend({
+    const readyPayload: Record<string, unknown> = {
       type: 'ready',
       protocol: 2,
       courtTheme: selectedCourtTheme,
@@ -3150,8 +3217,19 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
       synergyId: selectedTeamSynergyId,
       nickname: currentPvpNickname(),
       authToken: getSessionToken()
-    });
-    setPvpStatus('방 코드 ' + room + ' · 선수 명단을 전송했어. 친구에게 코드를 알려줘!');
+    };
+    let readySent = false;
+    sendRoomReady = () => {
+      if (readySent || pvpSocket !== socket || socket.readyState !== WebSocket.OPEN) return;
+      readySent = true;
+      if (readyFallbackTimer) window.clearTimeout(readyFallbackTimer);
+      const measuredRtt = Number.isFinite(pvpBestClockRttMs) ? pvpBestClockRttMs : 120;
+      pvpSend({ ...readyPayload, clockRttMs: Math.round(Math.max(0, Math.min(2000, measuredRtt))) });
+    };
+    requestPvpClockSync(true);
+    // Prefer a measured round trip; never keep matchmaking blocked if the first ping is lost.
+    readyFallbackTimer = window.setTimeout(() => sendRoomReady?.(), 700);
+    setPvpStatus('방 코드 ' + room + ' · 네트워크 지연을 측정하고 있어...');
   });
   socket.addEventListener('message', (event) => {
     if (pvpSocket !== socket) return;
@@ -3163,6 +3241,7 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
       setPvpStatus('서버 연결 완료 · 친구가 참가하면 경기가 자동으로 시작돼.');
     } else if (message.type === 'clock-pong') {
       acceptPvpClockSync(message);
+      sendRoomReady?.();
     } else if (message.type === 'peer-joined') {
       setPvpStatus('상대가 방에 들어왔어. 양쪽 선수 명단을 확인하고 있어...');
     } else if (message.type === 'match-ready') {
@@ -3181,7 +3260,10 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
       pvpHomeTeamId = ready.home.favoriteTeamId;
       pvpAwayTeamId = ready.away.favoriteTeamId;
       pvpMatchId = ready.matchId.toLowerCase();
-      pvpMatchStartAt = Number.isFinite(ready.startAt) ? ready.startAt : Date.now() + 500;
+      pvpMatchStartAt = Number.isFinite(ready.startAt) ? ready.startAt : Date.now() + 800;
+      pvpFramePlayoutDelayMs = clampPvpPlayoutDelayMs(
+        Number(ready.playoutDelayMs), PVP_DEFAULT_FRAME_PLAYOUT_DELAY_MS
+      );
       requestPvpClockSync(true);
       pvpResultSent = false;
       pvpResultVerified = false;
@@ -3498,7 +3580,7 @@ function frame(timestamp: number): void {
         if (game.quarterBreak && pvpResumeAtFrame !== null && pvpNextIncomingFrame >= pvpResumeAtFrame) {
           game.continueQuarter(); pvpResumeAtFrame = null; pvpQuarterWaiting = false;
         }
-        const releaseAt = getPvpFrameReleaseTime(pvpMatchStartAt,pvpNextIncomingFrame,FIXED_DT*1000,PVP_FRAME_PLAYOUT_DELAY_MS);
+        const releaseAt = getPvpFrameReleaseTime(pvpMatchStartAt, pvpNextIncomingFrame, FIXED_DT * 1000, pvpFramePlayoutDelayMs);
         if (serverNow < releaseAt) break;
         const pair = pvpFrameQueue[pvpNextIncomingFrame % PVP_FRAME_QUEUE_CAPACITY];
         if (pair.frame !== pvpNextIncomingFrame) break;
@@ -3517,7 +3599,7 @@ function frame(timestamp: number): void {
     if (timestamp - lastPvpRenderTimestamp >= pvpActiveRenderInterval) {
       lastPvpRenderTimestamp = timestamp;
       syncTouchLabels(); syncTrainingHud(); syncQuarterBreakOverlay();
-      renderGame(context!, game);
+      renderGame(context!, game, getPvpPredictedLocalActor());
       if (game.state === 'result' && game.result) renderResult(game.result);
     }
     return;
