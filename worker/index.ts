@@ -959,6 +959,7 @@ interface PvpRoster {
   authToken: string | null;
   inputBatch: boolean;
   courtTheme: string;
+  clockRttMs: number;
 }
 
 const VALID_COURT_THEMES = new Set(['arena', 'beach', 'city', 'worn', 'retro']);
@@ -1123,6 +1124,9 @@ export class PvpRoom extends DurableObject<Env> {
       const selectedSynergy = getActiveTeamSynergy(roster.filter((player): player is NonNullable<typeof player> => !!player), requestedSynergyId);
       const requestedTheme = String(message.courtTheme ?? 'arena');
       const courtTheme = VALID_COURT_THEMES.has(requestedTheme) ? requestedTheme : 'arena';
+      const rawClockRtt = Number(message.clockRttMs);
+      const clockRttMs = Number.isFinite(rawClockRtt) && rawClockRtt >= 0 && rawClockRtt <= 2000
+        ? rawClockRtt : 120;
       this.rosters[role] = {
         ids,
         synergyId: selectedSynergy?.id ?? null,
@@ -1130,7 +1134,8 @@ export class PvpRoom extends DurableObject<Env> {
         nickname: nickname || (role === 'host' ? '홈팀' : '원정팀'),
         authToken,
         inputBatch: message.protocol === 2,
-        courtTheme
+        courtTheme,
+        clockRttMs
       };
       const home = this.rosters.host;
       const away = this.rosters.guest;
@@ -1147,7 +1152,9 @@ export class PvpRoom extends DurableObject<Env> {
         }
         const homePlayers = home.ids.map((id) => findPlayer(id)!);
         const awayPlayers = away.ids.map((id) => findPlayer(id)!);
-        const startAt = Date.now() + 500;
+        // Both peers use a common delay large enough for the slower measured round trip.
+        const playoutDelayMs = Math.min(220, Math.max(45, Math.ceil(Math.max(home.clockRttMs, away.clockRttMs) + 25)));
+        const startAt = Date.now() + 800;
         this.broadcast({
           type: 'match-ready',
           matchId: state.matchId,
@@ -1155,6 +1162,7 @@ export class PvpRoom extends DurableObject<Env> {
           away: { nickname: away.nickname, players: awayPlayers, favoriteTeamId: away.favoriteTeamId, synergyId: away.synergyId },
           seed: state.seed,
           startAt,
+          playoutDelayMs,
           courtTheme: home.courtTheme
         });
       }
