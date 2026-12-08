@@ -95,7 +95,7 @@ assert.match(physics, /actorIndex\?: ReadonlyMap<string, Actor>/, 'ball target l
 assert.match(game, /private readonly ballEvents: BallEvents/, 'the match should own one reusable ball event record');
 assert.match(game, /stepBall\(ball, this\.actors, dt, this\.actorById, this\.ballEvents\)/, 'PVP ticks should reuse the actor index and ball event record');
 assert.match(game, /get ballCarrier\(\): Actor \| null/, 'rendering should access the shared indexed ball carrier');
-assert.match(renderer, /const ballCarrier = game\.ballCarrier/, 'the renderer should not rescan actors to find the ball carrier');
+assert.match(renderer, /const actualBallCarrier = game\.ballCarrier/, 'the renderer should reuse the indexed ball-carrier reference before applying the local visual prediction.');
 assert.ok(!renderer.includes('Math.random()'),'camera effects must be deterministic on both peers.');
 const cameraSection=renderer.slice(renderer.indexOf('function updateCamera'),renderer.indexOf('function drawBuzzerImpact'));
 assert.ok(!cameraSection.includes('game.controlledActor'),'camera framing must not depend on each peer’s local player.');
