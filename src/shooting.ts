@@ -43,7 +43,7 @@ export function getLayupChanceBase(distance: number, dunkSkill: number): number 
 /** Extra post-balance accuracy for close two-point shots taken in the paint. */
 export function getPaintShotBonus(distance: number): number {
   const safeDistance = Number.isFinite(distance) ? Math.max(0, distance) : 1000;
-  const proximity = Math.max(0, Math.min(1, (190 - safeDistance) / 120));
+  const proximity = Math.max(0, Math.min(1, (200 - safeDistance) / 200));
   return proximity * 0.16;
 }
 
