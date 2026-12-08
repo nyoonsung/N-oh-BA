@@ -2,7 +2,11 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const src=fs.readFileSync(path.resolve('src/pvp-sync.ts'),'utf8');
 const js=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,strict:true}}).outputText;
 const mod={exports:{}};new Function('module','exports',js)(mod,mod.exports);
-const {estimateServerClockOffsetMs,getPvpServerNowMs,getPvpFrameReleaseTime,shouldReleasePvpFrame,getDeterministicCameraShake}=mod.exports;
+const {estimateServerClockOffsetMs,getPvpServerNowMs,getPvpFrameReleaseTime,shouldReleasePvpFrame,getDeterministicCameraShake,clampPvpPlayoutDelayMs}=mod.exports;
+assert.equal(clampPvpPlayoutDelayMs(75),75);
+assert.equal(clampPvpPlayoutDelayMs(10),45);
+assert.equal(clampPvpPlayoutDelayMs(400),220);
+assert.equal(clampPvpPlayoutDelayMs(Number.NaN),90);
 const ho=8200,go=-14300,st=500000;
 assert.equal(getPvpServerNowMs(st-ho,ho),st);assert.equal(getPvpServerNowMs(st-go,go),st);
 assert.equal(estimateServerClockOffsetMs(1000,1040,5060),4040);assert.equal(estimateServerClockOffsetMs(1040,1000,5060),0);
