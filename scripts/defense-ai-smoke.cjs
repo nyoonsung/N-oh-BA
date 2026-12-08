@@ -76,9 +76,9 @@ assert.match(gameSource, /this\.cpuSkill = boostAiDifficulty\(0\.52\)/);
 assert.match(aiSource, /const threshold = 1\.02 - ctx\.skill \* 0\.12/);
 assert.match(gameSource, /blockGatherReach\(userControlled\)/);
 assert.match(gameSource, /getShooterBlockChanceMultiplier\(shooter\.profile\.appearance\.heightScale, shooter\.profile\.stats\.speed\)/,
-  'Gather blocks must be reduced by the attacker's height and agility.');
+  "Gather blocks must be reduced by the shooter's height and agility.");
 assert.match(gameSource, /getShooterBlockChanceMultiplier\(flightShooter\.profile\.appearance\.heightScale, flightShooter\.profile\.stats\.speed\)/,
-  'Flight blocks must be reduced by the shooter height and agility as well.');
+  "Flight blocks must be reduced by the shooter's height and agility as well.");
 assert.match(gameSource, /stealAttemptReach\(userControlled\)/);
 assert.match(mainSource, /const level = AI_LEVELS\[practiceAiLevel - 1\] \?\? AI_LEVELS\[3\]/, 'practice AI must use the selected shared difficulty level');
 assert.match(mainSource, /id="practice-opponent-team"/, 'practice lobby must let users choose an opponent franchise.');
