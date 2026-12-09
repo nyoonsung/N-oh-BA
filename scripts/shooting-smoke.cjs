@@ -171,6 +171,8 @@ assert.match(gameSource, /plan\.chanceBase \* SHOT_CHANCE_MULTIPLIER \+ 0\.09/,
   'Dunks must receive the increased close-finish make-rate bonus after the shared chance multiplier.');
 assert.match(gameSource, /plan\.kind === 'layup' \? 0\.06 : 0\.055/,
   'Live layups and two-point jumpers must receive additional finishing accuracy.');
+assert.match(gameSource, /plan\.value === 2 && !inBackcourt/, 'Close two-point accuracy bonuses must not weaken the own-half shot penalty.');
+assert.match(aiSource, /value === 2 && !inBackcourt/, 'AI shot estimates must keep own-half two-point attempts at desperation-shot odds.');
 assert.match(gameSource, /getPaintShotBonus\(shotDistance\)/,
   'Live paint jumpers must receive the dedicated close-range scoring bonus.');
 assert.match(aiSource, /getPaintShotBonus\(distance\)/,
