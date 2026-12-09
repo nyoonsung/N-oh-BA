@@ -81,8 +81,8 @@ assert.match(renderer, /function drawCourtsideCamera\(/, 'courtside broadcast ca
 assert.match(renderer, /WORLD_HEIGHT \+ 60/, 'the outer apron should extend beneath the bench and camera floor props.');
 assert.match(renderer, /Soft arena floodlight pools/, 'arena floor should receive cached overhead light pools and edge shading.');
 assert.match(renderer, /drawCourtsideBillboards\(ctx, theme, arena\)/, 'billboards should follow both classic and franchise venue palettes.');
-assert.match(renderer, /drawCourtsideBench\(ctx, 390, WORLD_HEIGHT \+ 40/, 'home and away benches should stay outside the playable boundary.');
-assert.match(renderer, /drawCourtsideCamera\(ctx, 235, WORLD_HEIGHT \+ 35/, 'broadcast camera props should be outside the playable court.');
+assert.match(renderer, /drawCourtsideBench\(ctx, COURT_CENTER_X - 210 \* COURT_SCALE, WORLD_HEIGHT \+ 40 \* COURT_SCALE/, 'home and away benches should stay outside the playable boundary and follow the scaled floor.');
+assert.match(renderer, /drawCourtsideCamera\(ctx, COURT_CENTER_X - 365 \* COURT_SCALE, WORLD_HEIGHT \+ 35 \* COURT_SCALE/, 'broadcast camera props should follow the expanded court apron.');
 assert.match(renderer, /const tableTop = 350;/, 'the lower presentation fascia should leave room for court-side scene elements.');
 
 assert.equal((arenas.match(/arenaName: '/g) || []).length, 30, 'All thirty NBA franchises need their own arena metadata.');
