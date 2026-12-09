@@ -1149,7 +1149,7 @@ export class GameEngine {
     // A shot from the team's own half is an extremely low-percentage desperation attempt.
     const inBackcourt = isBackcourtShot(plan.startX, plan.hoopX);
     chance = applyShotChanceBalance(chance, plan.startX, plan.hoopX, plan.value);
-    if (plan.value === 2) {
+    if (plan.value === 2 && !inBackcourt) {
       chance += getPaintShotBonus(shotDistance);
       // A clean two-point finish should not be punished as harshly as a long jumper.
       chance += plan.kind === 'layup' ? 0.06 : 0.055;
