@@ -953,22 +953,29 @@ export class GameEngine {
     const dunkRating = Math.min(10, actor.profile.stats.dunk + fire);
     const opponents = this.actors.filter((a) => a.team !== actor.team);
     const est = estimateShotChance(actor, opponents, hoop.x, fire > 0, false);
-    const dunkRange = 38 + dunkRating * 6.5;
+    const nearestFoe = opponents.reduce((best, foe) =>
+      Math.min(best, distance2D(actor.x, actor.y, foe.x, foe.y)), 999);
     const onFrontSide = (actor.x - hoop.x) * hoop.facing > -6;
+    // Human-controlled players retain the existing dunk window. Automatic AI
+    // finishers need elite dunk skill, more space and a lower stamina floor.
+    const dunkRange = manual ? 38 + dunkRating * 6.5 : 50 + Math.max(0, dunkRating - 8) * 4;
+    const canDunk = manual
+      ? dunkRating >= 5 && actor.stamina >= 22
+      : dunkRating >= 8 && actor.stamina >= 35 && nearestFoe >= 58 && dist <= dunkRange;
     let kind: 'jumper' | 'layup' | 'dunk' = 'jumper';
-    if (onFrontSide && dist < dunkRange && dunkRating >= 5 && actor.stamina >= 22) kind = 'dunk';
+    if (onFrontSide && dist < dunkRange && canDunk) kind = 'dunk';
     else if (dist < 100) kind = 'layup';
     const value: 2 | 3 = kind === 'jumper' && isThreePointSpot(actor.x, actor.y, hoop.x) ? 3 : 2;
     const dunkStyle = kind === 'dunk' && actor.profile.stats.dunk >= 7
       ? chooseDunkStyle(actor.profile.stats.dunk, gameRandom, actor.lastDunkStyle)
       : null;
     let chanceBase = est.chance;
-    const nearestFoe = opponents.reduce((m, o) => Math.min(m, distance2D(actor.x, actor.y, o.x, o.y) + Math.max(0, (o.x - hoop.x) * hoop.facing - (actor.x - hoop.x) * hoop.facing) * 0), 999);
     if (kind === 'dunk') {
       chanceBase = clamp(
-        0.88 + dunkRating * 0.01 + getDunkCloseRangeBonus(dist) - Math.max(0, 45 - nearestFoe) * 0.0035,
-        0.7,
-        0.97
+        0.92 + dunkRating * 0.006 + getDunkCloseRangeBonus(dist) * 0.5
+          - Math.max(0, 52 - nearestFoe) * 0.0025,
+        0.78,
+        0.985
       );
     }
     if (kind === 'layup') chanceBase = getLayupChanceBase(dist, dunkRating);
@@ -1046,7 +1053,7 @@ export class GameEngine {
     actor.vz = 60;
     actor.z = Math.max(actor.z, 30);
     const hoop = plan.hoopX < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
-    const made = gameRandom() < clamp(plan.chanceBase * SHOT_CHANCE_MULTIPLIER + 0.07, 0.05, 0.985);
+    const made = gameRandom() < clamp(plan.chanceBase * SHOT_CHANCE_MULTIPLIER + 0.09, 0.05, 0.995);
     releaseOwner(ball, this.actors);
     ball.shooterId = actor.id;
     ball.shotTeam = actor.team;
@@ -1142,7 +1149,11 @@ export class GameEngine {
     // A shot from the team's own half is an extremely low-percentage desperation attempt.
     const inBackcourt = isBackcourtShot(plan.startX, plan.hoopX);
     chance = applyShotChanceBalance(chance, plan.startX, plan.hoopX, plan.value);
-    if (plan.kind === 'jumper' && plan.value === 2) chance += getPaintShotBonus(shotDistance);
+    if (plan.value === 2) {
+      chance += getPaintShotBonus(shotDistance);
+      // A clean two-point finish should not be punished as harshly as a long jumper.
+      chance += plan.kind === 'layup' ? 0.06 : 0.055;
+    }
     // Keep the defensive-half three-point attempt virtually impossible even if
     // future timing/stat bonuses change the ordinary shot formula.
     if (plan.value === 3 && inBackcourt) chance = Math.min(chance, BACKCOURT_THREE_POINT_CHANCE_CAP);
