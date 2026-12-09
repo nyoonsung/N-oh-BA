@@ -1926,6 +1926,8 @@ function drawNetAndFrontRim(ctx: CanvasRenderingContext2D, hoop: typeof HOOPS.le
 function choosePose(actor: Actor, game: GameEngine, ballCarrier: Actor | null): { pose: SpritePose; frame: number } {
   const speed = Math.hypot(actor.vx, actor.vy);
   const t = actor.animTime;
+  if (actor.dribbleGathered && actor.pumpFakeTimer > 0) return { pose: 'shootRelease', frame: 0 };
+  if (actor.dribbleGathered) return { pose: 'hold', frame: 0 };
   if (actor.shot) {
     if (actor.shot.kind === 'dunk') return {
       pose: 'dunk',
@@ -2268,8 +2270,8 @@ export function setControlHintMode(mode: 'keyboard' | 'touch'): void {
 function drawBottomBar(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   if (game.trainingMode === 'shoot') {
     const hint = controlHintMode === 'touch'
-      ? '조이스틱 이동 · 슛 버튼을 누르고 초록칸에서 떼기 · 성공/실패 후 공 자동 반환'
-      : '방향키/WASD 이동 · SHIFT 질주 · X 누르고 초록칸에서 떼기 · 성공/실패 후 공 자동 반환';
+      ? '조이스틱 이동 · 슛 버튼 짧게: 페이크 · 길게 눌렀다 떼기: 슛 · 성공/실패 후 공 자동 반환'
+      : '방향키/WASD 이동 · SHIFT 질주 · X 짧게: 슛페이크 · 길게 눌렀다 떼기: 슛';
     hangulText(ctx, hint, VIEW_WIDTH / 2, VIEW_HEIGHT - 6, '#aebbd6', 8);
     return;
   }
@@ -2283,10 +2285,10 @@ function drawBottomBar(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   const offense = game.possession === 0;
   const hints = controlHintMode === 'touch'
     ? offense
-      ? '패스: 조이스틱 방향의 동료 · 슛 버튼 누르고 초록칸에서 떼기 · 골밑에서 슛 = 덩크'
+      ? '패스: 조이스틱 방향의 동료 · 슛 짧게: 페이크 · 길게 눌렀다 떼기: 슛 · 골밑 덩크'
       : '스틸 · 블록 · 교체 · 조이스틱을 끝까지 밀면 질주'
     : offense
-      ? 'Z 패스 · X 누르고 게이지 초록칸에서 떼기 = 슛 · 골밑에서 X = 덩크 · SHIFT 질주'
+      ? 'Z 패스 · X 짧게: 슛페이크 · 길게 눌렀다 떼기: 슛 · 골밑 덩크 · SHIFT 질주'
       : 'Z 스틸 · X 점프 블록 · C 공에 가까운 선수로 교체 · SHIFT 질주';
   hangulText(ctx, hints, VIEW_WIDTH / 2, VIEW_HEIGHT - 6, '#aebbd6', 8);
 }
