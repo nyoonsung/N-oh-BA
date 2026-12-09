@@ -38,6 +38,7 @@ assert.match(renderer, /function drawArenaScoreboard\(/, 'arena center-hung scor
 assert.match(renderer, /drawArenaScoreboard\(ctx, game, camX\)/, 'the live arena scoreboard should follow arena parallax without changing the match camera.');
 assert.match(renderer, /function drawCourtsideBench\(/, 'the playable court should be framed by visible home and away benches.');
 assert.match(renderer, /function drawCourtsideCamera\(/, 'courtside broadcast camera rigs should be part of the static arena scene.');
+assert.match(renderer, /WORLD_HEIGHT \+ 60/, 'the outer apron should extend beneath the bench and camera floor props.');
 assert.match(renderer, /Soft arena floodlight pools/, 'arena floor should receive cached overhead light pools and edge shading.');
 assert.match(renderer, /drawCourtsideBillboards\(ctx, theme, arena\)/, 'billboards should follow both classic and franchise venue palettes.');
 assert.match(renderer, /drawCourtsideBench\(ctx, 390, WORLD_HEIGHT \+ 40/, 'home and away benches should stay outside the playable boundary.');
