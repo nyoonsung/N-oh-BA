@@ -9,7 +9,11 @@ on:
       - "src/main.ts"
       - "src/league.ts"
       - "src/defense.ts"
+      - "src/physics.ts"
+      - "src/renderer.ts"
+      - "src/pump-fake.ts"
       - "scripts/defense-ai-smoke.cjs"
+      - "scripts/pump-fake-smoke.cjs"
       - ".github/workflows/validate-defense-ai.yml"
   pull_request:
     branches: [main]
@@ -32,3 +36,5 @@ jobs:
         run: npx tsc src/constants.ts src/defense.ts src/league.ts src/players.ts --module commonjs --moduleResolution node --target ES2022 --outDir /tmp/n-oh-ba-defense-smoke --strict --skipLibCheck
       - name: Verify AI scaling and manual steal/block windows
         run: node scripts/defense-ai-smoke.cjs /tmp/n-oh-ba-defense-smoke/defense.js /tmp/n-oh-ba-defense-smoke/league.js
+      - name: Verify pump fake, gathered footwork and deception balance
+        run: node scripts/pump-fake-smoke.cjs
