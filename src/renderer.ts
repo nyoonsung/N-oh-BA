@@ -356,18 +356,6 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, ar
   polygon(ctx, [[0, 0], [WORLD_WIDTH, 0], [WORLD_WIDTH, WORLD_HEIGHT], [0, WORLD_HEIGHT]]);
   ctx.fillStyle = theme.floorBase;
   ctx.fill();
-  if (arena?.style === 'parquet') {
-    // TD Garden / Gainbridge-inspired parquet block seams, kept subtle so play remains readable.
-    for (let row = 0; row < 18; row += 1) {
-      for (let col = 0; col < 18; col += 1) {
-        const x0 = col * WORLD_WIDTH / 18, x1 = x0 + WORLD_WIDTH / 18;
-        const y0 = row * WORLD_HEIGHT / 18, y1 = y0 + WORLD_HEIGHT / 18;
-        polygon(ctx, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
-        ctx.fillStyle = (row + col) % 2 ? 'rgba(108,70,37,0.045)' : 'rgba(255,237,198,0.055)';
-        ctx.fill();
-      }
-    }
-  }
   if (theme.surface === 'wood' || theme.surface === 'retro') {
     for (let row = 0; row < 24; row += 1) {
       const y0 = row * (WORLD_HEIGHT / 24), y1 = y0 + WORLD_HEIGHT / 24;
@@ -428,6 +416,19 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, ar
         ctx.strokeStyle = 'rgba(28,47,42,0.36)';
         ctx.lineWidth = 1.5;
         ctx.stroke();
+      }
+    }
+  }
+
+  if (arena?.style === 'parquet') {
+    // TD Garden / Gainbridge-inspired parquet block seams, kept subtle so play remains readable.
+    for (let row = 0; row < 18; row += 1) {
+      for (let col = 0; col < 18; col += 1) {
+        const x0 = col * WORLD_WIDTH / 18, x1 = x0 + WORLD_WIDTH / 18;
+        const y0 = row * WORLD_HEIGHT / 18, y1 = y0 + WORLD_HEIGHT / 18;
+        polygon(ctx, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+        ctx.fillStyle = (row + col) % 2 ? 'rgba(108,70,37,0.045)' : 'rgba(255,237,198,0.055)';
+        ctx.fill();
       }
     }
   }
