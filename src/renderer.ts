@@ -145,6 +145,85 @@ const CROWD_SHIRTS = ['#e8505b', '#f2c14e', '#57b8a8', '#5b8de0', '#e9e4d8', '#c
 const CROWD_SKIN = ['#f1c5a0', '#dea672', '#c68a58', '#9a6137', '#6c4429'];
 const CROWD_ROWS = 6;
 const CROWD_COLS = 80;
+
+let softShadowSprite: HTMLCanvasElement | null = null;
+let ballGlowSprite: HTMLCanvasElement | null = null;
+let rimGlowSprite: HTMLCanvasElement | null = null;
+let scoreFlashSprite: HTMLCanvasElement | null = null;
+
+function getSoftShadowSprite(): HTMLCanvasElement {
+  if (softShadowSprite) return softShadowSprite;
+  const canvas = document.createElement('canvas');
+  canvas.width = 48;
+  canvas.height = 18;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+  const gradient = ctx.createRadialGradient(24, 9, 1, 24, 9, 23);
+  gradient.addColorStop(0, 'rgba(9,13,20,0.54)');
+  gradient.addColorStop(0.46, 'rgba(13,17,23,0.26)');
+  gradient.addColorStop(1, 'rgba(13,17,23,0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  softShadowSprite = canvas;
+  return canvas;
+}
+
+function getBallGlowSprite(): HTMLCanvasElement {
+  if (ballGlowSprite) return ballGlowSprite;
+  const canvas = document.createElement('canvas');
+  canvas.width = 40;
+  canvas.height = 40;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+  const gradient = ctx.createRadialGradient(20, 20, 1, 20, 20, 19);
+  gradient.addColorStop(0, 'rgba(255,239,184,0.52)');
+  gradient.addColorStop(0.34, 'rgba(255,174,78,0.26)');
+  gradient.addColorStop(0.72, 'rgba(255,124,53,0.09)');
+  gradient.addColorStop(1, 'rgba(255,124,53,0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ballGlowSprite = canvas;
+  return canvas;
+}
+
+function getRimGlowSprite(): HTMLCanvasElement {
+  if (rimGlowSprite) return rimGlowSprite;
+  const canvas = document.createElement('canvas');
+  canvas.width = 56;
+  canvas.height = 32;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+  const gradient = ctx.createRadialGradient(28, 15, 1, 28, 15, 27);
+  gradient.addColorStop(0, 'rgba(255,237,170,0.55)');
+  gradient.addColorStop(0.36, 'rgba(255,166,74,0.24)');
+  gradient.addColorStop(1, 'rgba(255,134,59,0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  rimGlowSprite = canvas;
+  return canvas;
+}
+
+function getScoreFlashSprite(): HTMLCanvasElement {
+  if (scoreFlashSprite) return scoreFlashSprite;
+  const canvas = document.createElement('canvas');
+  canvas.width = VIEW_WIDTH;
+  canvas.height = VIEW_HEIGHT;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+  const gradient = ctx.createRadialGradient(
+    VIEW_WIDTH / 2, VIEW_HEIGHT * 0.43, 16,
+    VIEW_WIDTH / 2, VIEW_HEIGHT * 0.43, VIEW_WIDTH * 0.62
+  );
+  gradient.addColorStop(0, 'rgba(255,248,215,0.48)');
+  gradient.addColorStop(0.34, 'rgba(255,211,127,0.20)');
+  gradient.addColorStop(0.72, 'rgba(255,156,82,0.055)');
+  gradient.addColorStop(1, 'rgba(255,156,82,0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  scoreFlashSprite = canvas;
+  return canvas;
+}
+
 const spectators = Array.from({ length: CROWD_ROWS * CROWD_COLS }, (_, i) => {
   const row = Math.floor(i / CROWD_COLS);
   const col = i % CROWD_COLS;
@@ -1097,39 +1176,33 @@ export function drawArenaCourtPreview(canvas: HTMLCanvasElement, teamId: string)
 function drawCrowd(ctx: CanvasRenderingContext2D, time: number, excitement: number, camX: number, lowCost = false, themeId: CourtThemeId = activeCourtTheme, arenaTeamId: string | null = activeArenaTeamId): void {
   const offset = Math.round(camX * 0.8);
   const arena = getFranchiseArena(arenaTeamId);
-  if (arena) {
-    if (lowCost) {
-      ctx.drawImage(getFranchiseCrowdLayer(arena), -offset, 0);
-      return;
-    }
-    ctx.drawImage(getFranchiseBackdropLayer(arena), -offset, 0);
-    ctx.save();
-    ctx.translate(-offset, 0);
-    for (const person of spectators) {
-      if (person.empty || person.x - offset < -12 || person.x - offset > VIEW_WIDTH + 12) continue;
-      const jump = excitement > 0
-        ? Math.max(0, Math.sin(time * 14 + person.phase)) * 3 * excitement
-        : (Math.sin(time * 1.7 + person.phase) > 0.93 ? 1 : 0);
-      drawSpectator(ctx, person, Math.round(person.y - jump), arena, excitement);
-    }
-    ctx.restore();
-    return;
-  }
-  if (lowCost) {
-    if (themeId === 'arena' || themeId === 'retro') ctx.drawImage(getPvpCrowdLayer(themeId), -offset, 0);
-    else ctx.drawImage(getBackdropLayer(themeId), -offset, 0);
-    return;
-  }
-  ctx.drawImage(getBackdropLayer(themeId), -offset, 0);
-  if (themeId !== 'arena' && themeId !== 'retro') return;
+  const indoor = !!arena || themeId === 'arena' || themeId === 'retro';
+  // Offline and network matches reuse one pre-painted crowd instead of
+  // submitting hundreds of individual seat/person rectangles on every frame.
+  const layer = arena
+    ? getFranchiseCrowdLayer(arena)
+    : indoor
+      ? getPvpCrowdLayer(themeId)
+      : getBackdropLayer(themeId);
+  ctx.drawImage(layer, -offset, 0);
+  void lowCost;
+
+  // A capped set of deterministic raised hands retains a little celebration
+  // motion without repainting complete spectator figures at 60 Hz.
+  if (!indoor || excitement < 0.24) return;
   ctx.save();
   ctx.translate(-offset, 0);
-  for (const person of spectators) {
-    if (person.empty || person.x - offset < -12 || person.x - offset > VIEW_WIDTH + 12) continue;
-    const jump = excitement > 0
-      ? Math.max(0, Math.sin(time * 14 + person.phase)) * 3 * excitement
-      : (Math.sin(time * 1.7 + person.phase) > 0.93 ? 1 : 0);
-    drawSpectator(ctx, person, Math.round(person.y - jump), undefined, excitement);
+  ctx.globalAlpha = Math.min(0.72, excitement * 0.7);
+  const beat = Math.floor(time * 5);
+  for (let i = 0; i < 12; i += 1) {
+    const person = spectators[(i * 37 + beat * 11) % spectators.length];
+    if (person.empty || (person.x > 368 && person.x < 572 && person.y < 43)) continue;
+    const x = Math.round(person.x);
+    const y = Math.round(person.y + Math.sin(time * 10 + person.phase) * 1.4);
+    rect(ctx, x - 6, y - 2, 2, 5, person.skin);
+    rect(ctx, x + 5, y - 2, 2, 5, person.skin);
+    rect(ctx, x - 6, y - 3, 2, 2, '#f4d9ac');
+    rect(ctx, x + 5, y - 3, 2, 2, '#f4d9ac');
   }
   ctx.restore();
 }
@@ -1295,6 +1368,15 @@ function drawNetAndFrontRim(ctx: CanvasRenderingContext2D, hoop: typeof HOOPS.le
   const cy = rim.y + shake;
   const depth = 19 + sway * 6;
   const bottomR = rx * 0.55;
+  const rimMotion = Math.max(Math.abs(sway), game.rimShake[hoop.x] ?? 0);
+  if (rimMotion > 0.035) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = Math.min(0.38, rimMotion * 0.72);
+    ctx.drawImage(getRimGlowSprite(), rim.x - 28, cy - 15);
+    ctx.restore();
+  }
+  const bottomR = rx * 0.55;
   for (let i = 0; i <= NET_DIVISIONS; i += 1) {
     const angle = Math.PI * i / NET_DIVISIONS;
     const wobble = Math.sin(game.gameTime * 22 + i) * sway * 2;
@@ -1364,20 +1446,21 @@ function choosePose(actor: Actor, game: GameEngine, ballCarrier: Actor | null): 
 }
 
 function drawActorShadow(ctx: CanvasRenderingContext2D, actor: Actor, game: GameEngine): void {
-  const x = worldX(actor.x, actor.y);
-  const y = worldY(actor.y);
+  const x = Math.round(worldX(actor.x, actor.y));
+  const y = Math.round(worldY(actor.y));
   const lift = Math.min(1, actor.z / 120);
   const w = (13 + actor.profile.appearance.bodyWidth * 4) * (1 - lift * 0.4);
-  ctx.fillStyle = `rgba(40,20,10,${0.32 - lift * 0.15})`;
-  ctx.beginPath();
-  ctx.ellipse(Math.round(x), Math.round(y), w, 4.2 * (1 - lift * 0.3), 0, 0, Math.PI * 2);
-  ctx.fill();
-  // Team ring and the user's selection ring.
+  const shadowWidth = w * 2.85;
+  const shadowHeight = 14 * (1 - lift * 0.22);
+  ctx.globalAlpha = 1 - lift * 0.3;
+  ctx.drawImage(getSoftShadowSprite(), x - shadowWidth / 2, y - shadowHeight / 2, shadowWidth, shadowHeight);
+  ctx.globalAlpha = 1;
+  // Team ring and the user's selection ring remain crisp above the soft shadow.
   const controlled = actor.id === game.localControlledId;
   ctx.lineWidth = controlled ? 2 : 1;
   ctx.strokeStyle = controlled ? '#ffe45c' : actor.team === 0 ? 'rgba(255,110,110,0.55)' : 'rgba(120,170,255,0.55)';
   ctx.beginPath();
-  ctx.ellipse(Math.round(x), Math.round(y), controlled ? 18 : 15, controlled ? 6 : 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(x, y, controlled ? 18 : 15, controlled ? 6 : 5, 0, 0, Math.PI * 2);
   ctx.stroke();
 }
 
@@ -1470,10 +1553,9 @@ function drawBallShadow(ctx: CanvasRenderingContext2D, game: GameEngine, offsetX
   const y = worldY(ball.y + offsetY);
   const h = Math.max(0, ball.z - BALL_RADIUS);
   const s = Math.max(0.35, 1 - h / 260);
-  ctx.fillStyle = `rgba(40,20,10,${0.3 * s})`;
-  ctx.beginPath();
-  ctx.ellipse(Math.round(x), Math.round(y), 6 * s, 2.4 * s, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.globalAlpha = 0.82 * s;
+  ctx.drawImage(getSoftShadowSprite(), Math.round(x) - 9 * s, Math.round(y) - 3.4 * s, 18 * s, 6.8 * s);
+  ctx.globalAlpha = 1;
 }
 
 function drawBall(ctx: CanvasRenderingContext2D, game: GameEngine, ballCarrier: Actor | null, offsetX = 0, offsetY = 0): void {
@@ -1496,6 +1578,16 @@ function drawBall(ctx: CanvasRenderingContext2D, game: GameEngine, ballCarrier: 
     ballTrailCount += 1;
   }
   while (ballTrailCount > 0 && game.gameTime - ballTrailTime[ballTrailStart] > BALL_TRAIL_DURATION) {
+  const isHotBall = game.onFireTeam !== null && ball.ownerId !== null &&
+    ballCarrier?.id === ball.ownerId && ballCarrier.team === game.onFireTeam;
+  if (ball.mode === 'shot' || ball.mode === 'pass' || isHotBall) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = ball.mode === 'shot' ? 0.62 : 0.34;
+    ctx.drawImage(getBallGlowSprite(), x - 20, y - 20);
+    ctx.restore();
+  }
+
     ballTrailStart = (ballTrailStart + 1) % BALL_TRAIL_CAPACITY;
     ballTrailCount -= 1;
   }
@@ -1540,6 +1632,8 @@ export interface ScoreboardTeamInfo {
   accent: string;
 }
 
+const SCOREBOARD_TEAM_INDICES = [0, 1] as const;
+
 let scoreboardTeams: [ScoreboardTeamInfo, ScoreboardTeamInfo] = [
   { shortName: 'HOME', primary: '#b8424b', accent: '#f4c5c8' },
   { shortName: 'AWAY', primary: '#345e91', accent: '#b8d9ff' }
@@ -1563,7 +1657,7 @@ function drawScoreboard(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   rect(ctx, left, top, w, h, '#111a28');
   rect(ctx, left, top, w, 1, '#d8e1eb');
 
-  for (const team of [0, 1] as const) {
+  for (const team of SCOREBOARD_TEAM_INDICES) {
     const y = top + 2 + team * (rowH + gap);
     const info = scoreboardTeams[team];
     const flash = game.scoreFlash > 0 && game.lastScoreTeam === team && Math.floor(game.gameTime * 16) % 2 === 0;
@@ -1912,10 +2006,11 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine, pred
   drawBuzzerBanner(ctx, game);
   if (game.state === 'playing' && !game.buzzerReplay) drawBottomBar(ctx, game);
   if (game.scoreFlash > 0) {
-    ctx.globalAlpha = game.scoreFlash * 0.35;
-    ctx.fillStyle = '#fff4cc';
-    ctx.fillRect(-shakeX, -shakeY, VIEW_WIDTH, VIEW_HEIGHT);
-    ctx.globalAlpha = 1;
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = Math.min(0.3, game.scoreFlash * 0.28);
+    ctx.drawImage(getScoreFlashSprite(), -shakeX, -shakeY);
+    ctx.restore();
   }
   ctx.restore();
 }
