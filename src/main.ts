@@ -937,8 +937,8 @@ function resetPvpRenderLoad(): void {
 }
 
 /** Reduce draw submissions only after sustained slow frames; simulation remains fixed-step. */
-function observePvpRenderLoad(elapsed: number): void {
-  const frameMs = Math.min(250, Math.max(0, elapsed * 1000));
+function observePvpRenderLoad(elapsed: number, renderCostMs = 0): void {
+  const frameMs = Math.min(250, Math.max(0, elapsed * 1000, renderCostMs));
   if (frameMs >= 21.5) {
     pvpSlowFrameSeconds += elapsed;
     pvpStableFrameSeconds = 0;
@@ -3712,13 +3712,16 @@ function frame(timestamp: number): void {
         if (game.state !== 'playing') break;
       }
     } else pvpSendAccumulator = 0;
-    observePvpRenderLoad(elapsed);
+    let renderCostMs = 0;
     if (timestamp - lastPvpRenderTimestamp >= pvpActiveRenderInterval) {
       lastPvpRenderTimestamp = timestamp;
+      const renderStartedAt = performance.now();
       syncTouchLabels(); syncTrainingHud(); syncQuarterBreakOverlay();
       renderGame(context!, game, getPvpPredictedLocalActor());
       if (game.state === 'result' && game.result) renderResult(game.result);
+      renderCostMs = performance.now() - renderStartedAt;
     }
+    observePvpRenderLoad(elapsed, renderCostMs);
     return;
   }
   if (game.quarterBreak) {
