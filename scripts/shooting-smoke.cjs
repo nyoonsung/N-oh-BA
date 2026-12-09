@@ -89,8 +89,8 @@ for (let index = 1; index < twoPointProximityBonuses.length; index += 1) {
     'Two-point jumper accuracy must rise as distance to the hoop falls.');
 }
 assert.equal(twoPointProximityBonuses[0], 0, 'The three-point line edge must not get a close-range bonus.');
-assert.ok(Math.abs(twoPointProximityBonuses[4] - 0.05) < 1e-9,
-  'A close two-point jumper must receive the full five-point proximity bonus.');
+assert.ok(Math.abs(twoPointProximityBonuses[4] - 0.08) < 1e-9,
+  'A close two-point jumper must receive the full eight-point proximity bonus.');
 
 const layupChances = [100, 75, 50, 25, 0].map((distance) => shooting.getLayupChanceBase(distance, 7));
 for (let index = 1; index < layupChances.length; index += 1) {
@@ -115,7 +115,7 @@ for (let index = 1; index < paintBonuses.length; index += 1) {
   assert.ok(paintBonuses[index] > paintBonuses[index - 1], 'Paint shot accuracy must rise as the player gets closer to the rim.');
 }
 assert.equal(paintBonuses[0], 0, 'Shots outside the paint range must not receive the close-finish bonus.');
-assert.ok(Math.abs(paintBonuses[6] - 0.16) < 1e-9, 'A close-range two-point shot must receive the full 16-point paint bonus.');
+assert.ok(Math.abs(paintBonuses[6] - 0.19) < 1e-9, 'A close-range two-point shot must receive the full 19-point paint bonus.');
 
 const threePointBonuses = Array.from({ length: 10 }, (_, index) => shooting.getThreePointSkillBonus(index + 1));
 for (let index = 1; index < threePointBonuses.length; index += 1) {
@@ -167,12 +167,16 @@ assert.match(gameSource, /chance = applyShotChanceBalance\(chance, plan\.startX,
   'Live user and AI shots must use the shared accuracy and backcourt rules.');
 assert.match(gameSource, /getMissShotAim\(actor\.x, actor\.y, hoop\.x, hoop\.y, missDistance, along, lateral\)/,
   'Misses must be aimed outside the scoring cylinder rather than inside the rim.');
-assert.match(gameSource, /plan\.chanceBase \* SHOT_CHANCE_MULTIPLIER \+ 0\.07/,
-  'Dunks must receive a major close-finish make-rate bonus after the shared chance multiplier.');
+assert.match(gameSource, /plan\.chanceBase \* SHOT_CHANCE_MULTIPLIER \+ 0\.09/,
+  'Dunks must receive the increased close-finish make-rate bonus after the shared chance multiplier.');
+assert.match(gameSource, /plan\.kind === 'layup' \? 0\.06 : 0\.055/,
+  'Live layups and two-point jumpers must receive additional finishing accuracy.');
 assert.match(gameSource, /getPaintShotBonus\(shotDistance\)/,
   'Live paint jumpers must receive the dedicated close-range scoring bonus.');
 assert.match(aiSource, /getPaintShotBonus\(distance\)/,
   'AI evaluations must include the same paint scoring bonus.');
+assert.match(aiSource, /distance < 100 \? 0\.06 : 0\.055/,
+  'AI estimates must apply the same close two-point finishing boost as live shots.');
 assert.match(aiSource, /getThreePointSkillBonus\(threePointSkill\)/, 'AI shot evaluation must use the same 3PT stat curve');
 assert.match(aiSource, /applyShotChanceBalance\(chance, shooter\.x, hoopX, value\)/,
   'AI shot evaluation must use the same shared accuracy/backcourt balance.');
