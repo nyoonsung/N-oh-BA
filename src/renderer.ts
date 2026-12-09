@@ -143,19 +143,21 @@ const franchiseBackdropLayers = new Map<string, HTMLCanvasElement>();
 
 const CROWD_SHIRTS = ['#e8505b', '#f2c14e', '#57b8a8', '#5b8de0', '#e9e4d8', '#c97bb8', '#f08a4b', '#3c4b6b'];
 const CROWD_SKIN = ['#f1c5a0', '#dea672', '#c68a58', '#9a6137', '#6c4429'];
-const CROWD_COLS = 62;
-const spectators = Array.from({ length: 5 * CROWD_COLS }, (_, i) => {
+const CROWD_ROWS = 6;
+const CROWD_COLS = 80;
+const spectators = Array.from({ length: CROWD_ROWS * CROWD_COLS }, (_, i) => {
   const row = Math.floor(i / CROWD_COLS);
   const col = i % CROWD_COLS;
   return {
-    x: 6 + col * 15 + (row % 2) * 7 + Math.sin(i * 7.7) * 2,
-    y: 10 + row * 15,
+    index: i,
+    x: 5 + col * 11.5 + Math.floor(col / 20) * 1.5 + Math.sin(i * 7.7) * 1.3,
+    y: 21 + row * 10.6 + Math.sin(i * 2.3) * 0.45,
     row,
     shirt: CROWD_SHIRTS[(i * 5 + row * 3) % CROWD_SHIRTS.length],
     skin: CROWD_SKIN[(i * 7 + 2) % CROWD_SKIN.length],
     hair: ['#1d1716', '#3b2a22', '#6b4a2e', '#c49a5c', '#1d1716'][(i * 3) % 5],
     phase: (i * 0.73) % 6.28,
-    empty: (i * 37) % 23 === 0
+    empty: (i * 37) % 31 === 0 || col % 20 === 19
   };
 });
 
@@ -445,6 +447,29 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, ar
     ctx.fill();
   }
 
+  if (theme.surface === 'wood' || theme.surface === 'retro') {
+    // Fine board grain, end joints and varnish glints are baked into the static court layer.
+    for (let row = 0; row < 24; row += 1) {
+      const y = row * (WORLD_HEIGHT / 24);
+      for (let mark = 0; mark < 5; mark += 1) {
+        const x = (row * 113 + mark * 229 + 31) % (WORLD_WIDTH - 70);
+        polyline(ctx, [[x, y + 4 + mark * 3], [x + 18, y + 3 + mark * 3], [x + 46, y + 4 + mark * 3]]);
+        ctx.strokeStyle = mark % 2 === 0 ? 'rgba(91,55,30,0.16)' : 'rgba(255,238,203,0.18)';
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+      }
+    }
+    const varnish = ctx.createLinearGradient(0, worldY(0), 0, worldY(WORLD_HEIGHT));
+    varnish.addColorStop(0, 'rgba(255,250,226,0.08)');
+    varnish.addColorStop(0.22, 'rgba(255,255,255,0.015)');
+    varnish.addColorStop(0.52, 'rgba(255,255,255,0.055)');
+    varnish.addColorStop(0.78, 'rgba(255,255,255,0.008)');
+    varnish.addColorStop(1, 'rgba(34,20,12,0.12)');
+    polygon(ctx, [[0, 0], [WORLD_WIDTH, 0], [WORLD_WIDTH, WORLD_HEIGHT], [0, WORLD_HEIGHT]]);
+    ctx.fillStyle = varnish;
+    ctx.fill();
+  }
+
   const LINE = theme.lines;
   const strokeLine = (points: Array<[number, number]>, width = 2, color = LINE): void => {
     polyline(ctx, points);
@@ -580,6 +605,36 @@ function getCourtLayer(themeId: CourtThemeId = activeCourtTheme): HTMLCanvasElem
   return layer;
 }
 
+function drawSpectator(
+  ctx: CanvasRenderingContext2D,
+  person: typeof spectators[number],
+  y = person.y,
+  arena?: FranchiseArena,
+  excitement = 0
+): void {
+  const x = Math.round(person.x);
+  // Keep the hanging center-hung display unobstructed.
+  if (arena && x > 382 && x < 558 && y < 42) return;
+  const useHomeColor = !!arena && person.index % 5 < 2;
+  const shirt = useHomeColor
+    ? (person.index % 2 === 0 ? arena!.primary : arena!.secondary)
+    : person.shirt;
+  rect(ctx, x - 4, y + 5, 8, 6, shirt);
+  rect(ctx, x - 4, y + 5, 8, 1, 'rgba(255,255,255,0.34)');
+  rect(ctx, x - 3, y + 10, 2, 2, '#171d29');
+  rect(ctx, x + 1, y + 10, 2, 2, '#171d29');
+  rect(ctx, x - 5, y + 6, 2, 4, shirt);
+  rect(ctx, x + 3, y + 6, 2, 4, shirt);
+  rect(ctx, x - 2, y, 5, 5, person.skin);
+  rect(ctx, x - 2, y - 1, 5, 2, person.hair);
+  rect(ctx, x - 1, y + 2, 1, 1, '#241915');
+  rect(ctx, x + 1, y + 2, 1, 1, '#241915');
+  if (excitement > 0.32 && (person.phase * 10) % 3 < 1) {
+    rect(ctx, x - 6, y - 2, 2, 7, person.skin);
+    rect(ctx, x + 5, y - 2, 2, 7, person.skin);
+  }
+}
+
 function getFranchiseBackdropLayer(arena: FranchiseArena): HTMLCanvasElement {
   const cached = franchiseBackdropLayers.get(arena.teamId);
   if (cached) return cached;
@@ -588,14 +643,92 @@ function getFranchiseBackdropLayer(arena: FranchiseArena): HTMLCanvasElement {
   canvas.height = 100;
   const ctx = canvas.getContext('2d')!;
   const dark = arena.style === 'dark' || arena.style === 'neon';
-  const top = dark ? '#050811' : '#0b1424';
-  const bottom = dark ? '#171b29' : '#1b2a43';
+  const top = dark ? '#030711' : '#07101e';
+  const bottom = dark ? '#182033' : '#223149';
   const sky = ctx.createLinearGradient(0, 0, 0, 100);
-  sky.addColorStop(0, top); sky.addColorStop(1, bottom);
-  ctx.fillStyle = sky; ctx.fillRect(0, 0, BACKDROP_WIDTH, 100);
+  sky.addColorStop(0, top);
+  sky.addColorStop(0.58, '#111c2e');
+  sky.addColorStop(1, bottom);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, BACKDROP_WIDTH, 100);
 
-  // Roof trusses and the upper seating bowl give every venue its own silhouette.
-  ctx.strokeStyle = rgbaFromHex(arena.secondary, 0.42);
+  // Roof deck, exposed steel trusses and hanging service rails.
+  const roof = ctx.createLinearGradient(0, 0, 0, 22);
+  roof.addColorStop(0, '#02050b');
+  roof.addColorStop(1, '#172337');
+  ctx.fillStyle = roof;
+  ctx.fillRect(0, 0, BACKDROP_WIDTH, 22);
+  ctx.strokeStyle = 'rgba(151,174,201,0.36)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, 5);
+  for (let x = 0; x <= BACKDROP_WIDTH; x += 78) {
+    ctx.lineTo(x + 39, 17);
+    ctx.lineTo(Math.min(BACKDROP_WIDTH, x + 78), 5);
+  }
+  ctx.stroke();
+  for (let x = 12; x < BACKDROP_WIDTH; x += 78) {
+    rect(ctx, x, 4, 2, 14, '#40516a');
+    rect(ctx, x + 2, 15, 37, 1, 'rgba(178,196,219,0.38)');
+  }
+
+  // Luxury boxes and the upper concourse sit between the roof and the seating bowl.
+  rect(ctx, 0, 17, BACKDROP_WIDTH, 10, '#0a1423');
+  rect(ctx, 0, 17, BACKDROP_WIDTH, 1, '#65748a');
+  for (let x = 8; x < BACKDROP_WIDTH - 28; x += 46) {
+    const suite = ctx.createLinearGradient(0, 18, 0, 26);
+    suite.addColorStop(0, '#26364a');
+    suite.addColorStop(1, '#101b2a');
+    ctx.fillStyle = suite;
+    ctx.fillRect(x, 18, 36, 7);
+    rect(ctx, x + 2, 19, 32, 1, rgbaFromHex(arena.secondary, 0.78));
+    rect(ctx, x + 3, 21, 30, 3, (Math.floor(x / 46) % 3) ? '#182b3d' : '#20384b');
+    rect(ctx, x + 1, 25, 34, 1, '#8190a3');
+  }
+
+  // Six seating decks with seat backs, aisle gaps, retaining walls and rail highlights.
+  for (let tier = 0; tier < 6; tier += 1) {
+    const y = 27 + tier * 10;
+    const tierGradient = ctx.createLinearGradient(0, y, 0, y + 10);
+    tierGradient.addColorStop(0, tier % 2 ? '#18263a' : '#202d41');
+    tierGradient.addColorStop(1, '#0b1422');
+    ctx.fillStyle = tierGradient;
+    ctx.fillRect(0, y, BACKDROP_WIDTH, 10);
+    rect(ctx, 0, y, BACKDROP_WIDTH, 1, 'rgba(224,235,247,0.20)');
+    for (let x = 3; x < BACKDROP_WIDTH - 7; x += 9) {
+      if (Math.floor(x / 116) % 1 === 0 && x % 116 < 5) continue;
+      const variation = (Math.floor(x * 3 + tier * 17) % 7);
+      const seatColor = variation < 2
+        ? rgbaFromHex(arena.primary, 0.92)
+        : variation === 2
+          ? rgbaFromHex(arena.secondary, 0.82)
+          : ['#38465a', '#2a3a50', '#465064', '#27364b'][variation % 4];
+      rect(ctx, x, y + 2, 6, 4, seatColor);
+      rect(ctx, x + 1, y + 2, 4, 1, 'rgba(255,255,255,0.18)');
+      rect(ctx, x, y + 6, 1, 2, '#0a1220');
+    }
+    // Vertical vomitories divide seating sections into believable blocks.
+    for (let aisle = 112; aisle < BACKDROP_WIDTH; aisle += 116) {
+      rect(ctx, aisle, y, 5, 9, '#0a1220');
+      rect(ctx, aisle + 1, y, 1, 9, 'rgba(211,223,238,0.28)');
+    }
+    rect(ctx, 0, y + 8, BACKDROP_WIDTH, 1, rgbaFromHex(arena.secondary, 0.48));
+  }
+
+  // Roof-mounted floodlights create soft pools over the seating and court.
+  for (const lightX of [105, 292, 648, 835]) {
+    const glow = ctx.createRadialGradient(lightX, 7, 1, lightX, 48, 92);
+    glow.addColorStop(0, 'rgba(255,247,222,0.22)');
+    glow.addColorStop(0.32, 'rgba(216,229,247,0.075)');
+    glow.addColorStop(1, 'rgba(216,229,247,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(lightX - 92, 0, 184, 96);
+    rect(ctx, lightX - 7, 5, 14, 3, '#dce6f0');
+    rect(ctx, lightX - 4, 8, 8, 1, '#fff8dc');
+  }
+
+  // Venue-specific silhouettes keep the thirty arenas from becoming recolors of one room.
+  ctx.strokeStyle = rgbaFromHex(arena.secondary, 0.48);
   ctx.lineWidth = arena.style === 'classic' || arena.style === 'heritage' ? 3 : 2;
   ctx.beginPath();
   if (arena.style === 'glass') {
@@ -603,45 +736,37 @@ function getFranchiseBackdropLayer(arena: FranchiseArena): HTMLCanvasElement {
     ctx.lineTo(620, 13); ctx.lineTo(780, 0); ctx.lineTo(BACKDROP_WIDTH, 5);
   } else if (arena.style === 'halo') {
     ctx.ellipse(BACKDROP_WIDTH / 2, 12, 340, 42, 0, Math.PI, Math.PI * 2);
+  } else if (arena.style === 'mountain' || arena.style === 'desert') {
+    ctx.moveTo(0, 14); ctx.lineTo(116, 2); ctx.lineTo(220, 15); ctx.lineTo(340, 1);
+    ctx.lineTo(470, 15); ctx.lineTo(600, 2); ctx.lineTo(740, 15); ctx.lineTo(860, 1);
+    ctx.lineTo(BACKDROP_WIDTH, 14);
   } else {
     ctx.moveTo(0, 16); ctx.lineTo(150, 1); ctx.lineTo(315, 15);
     ctx.lineTo(470, 0); ctx.lineTo(625, 15); ctx.lineTo(790, 1); ctx.lineTo(BACKDROP_WIDTH, 16);
   }
   ctx.stroke();
 
-  for (let row = 0; row < 6; row += 1) {
-    const y = 18 + row * 12;
-    const shade = row % 2 ? rgbaFromHex(arena.primary, 0.28) : '#202b40';
-    rect(ctx, 0, y, BACKDROP_WIDTH, 9, shade);
-    rect(ctx, 0, y + 7, BACKDROP_WIDTH, 2, rgbaFromHex(arena.secondary, 0.72));
-    for (let x = (row % 2) * 8; x < BACKDROP_WIDTH; x += 17) {
-      rect(ctx, x, y + 1, 11, 5, row % 3 ? '#20283a' : '#2b3447');
-      rect(ctx, x + 1, y + 1, 9, 1, rgbaFromHex(arena.secondary, 0.26));
-    }
-  }
-
-  // Signature architectural treatments: rafters/banners, glass ribs, halo LEDs, or mountain trusses.
   if (arena.style === 'parquet' || arena.style === 'classic' || arena.style === 'heritage') {
     for (let x = 48; x < BACKDROP_WIDTH; x += 112) {
-      rect(ctx, x, 4, 13, 25, '#111a2b');
+      rect(ctx, x, 4, 13, 23, '#101a2a');
       rect(ctx, x + 2, 6, 9, 2, arena.secondary);
-      rect(ctx, x + 3, 12, 7, 13, rgbaFromHex(arena.primary, 0.84));
+      rect(ctx, x + 3, 12, 7, 11, rgbaFromHex(arena.primary, 0.86));
+      rect(ctx, x + 4, 14, 5, 1, 'rgba(255,255,255,0.52)');
     }
   } else if (arena.style === 'glass' || arena.style === 'steel') {
-    ctx.strokeStyle = rgbaFromHex(arena.secondary, 0.58); ctx.lineWidth = 2;
+    ctx.strokeStyle = rgbaFromHex(arena.secondary, 0.58);
+    ctx.lineWidth = 2;
     for (let x = 22; x < BACKDROP_WIDTH; x += 84) {
       ctx.beginPath(); ctx.moveTo(x, 2); ctx.lineTo(x + 34, 84); ctx.stroke();
     }
     rect(ctx, 0, 4, BACKDROP_WIDTH, 2, '#64748b');
   } else if (arena.style === 'halo' || arena.style === 'neon') {
-    ctx.strokeStyle = arena.secondary; ctx.lineWidth = 3;
+    ctx.strokeStyle = arena.secondary;
+    ctx.lineWidth = 3;
     ctx.beginPath(); ctx.ellipse(BACKDROP_WIDTH / 2, 24, 310, 19, 0, 0.05, Math.PI - 0.05); ctx.stroke();
-    ctx.strokeStyle = rgbaFromHex(arena.primary, 0.8); ctx.lineWidth = 2;
+    ctx.strokeStyle = rgbaFromHex(arena.primary, 0.8);
+    ctx.lineWidth = 2;
     ctx.beginPath(); ctx.ellipse(BACKDROP_WIDTH / 2, 28, 270, 13, 0, 0.05, Math.PI - 0.05); ctx.stroke();
-  } else if (arena.style === 'mountain' || arena.style === 'desert') {
-    ctx.fillStyle = rgbaFromHex(arena.secondary, 0.20);
-    polygon(ctx, [[0,56],[80,26],[148,52],[232,20],[310,55],[402,25],[500,54],[580,18],[665,52],[760,24],[BACKDROP_WIDTH,54],[BACKDROP_WIDTH,70],[0,70]]);
-    ctx.fill();
   } else if (arena.style === 'industrial') {
     for (let x = 10; x < BACKDROP_WIDTH; x += 120) {
       rect(ctx, x, 3, 5, 86, '#354255');
@@ -649,14 +774,33 @@ function getFranchiseBackdropLayer(arena: FranchiseArena): HTMLCanvasElement {
     }
   }
 
-  // A center-hung scoreboard, sponsor ribbon, and two LED fascia strips.
-  rect(ctx, 390, 7, 160, 30, '#050a13');
-  rect(ctx, 394, 10, 152, 2, arena.secondary);
-  rect(ctx, 394, 32, 152, 2, arena.primary);
-  drawPixelText(ctx, arena.teamId + '  /  ' + arena.city, 470, 19, '#ffffff', { align: 'center', scale: 1 });
-  drawPixelText(ctx, arena.arenaName.toUpperCase(), 470, 28, arena.secondary, { align: 'center', scale: 1 });
-  rect(ctx, 0, 91, BACKDROP_WIDTH, 3, arena.primary);
-  rect(ctx, 0, 95, BACKDROP_WIDTH, 2, arena.secondary);
+  // Center-hung four-sided video board with twin side displays and visible suspension.
+  rect(ctx, 408, 0, 4, 10, '#8594a8');
+  rect(ctx, 528, 0, 4, 10, '#8594a8');
+  rect(ctx, 378, 5, 184, 36, '#03070d');
+  rect(ctx, 381, 8, 178, 30, '#182337');
+  rect(ctx, 383, 10, 30, 25, '#07111e');
+  rect(ctx, 527, 10, 30, 25, '#07111e');
+  rect(ctx, 416, 9, 108, 27, '#0a1422');
+  rect(ctx, 416, 9, 108, 2, arena.secondary);
+  rect(ctx, 416, 34, 108, 2, arena.primary);
+  rect(ctx, 384, 11, 28, 2, arena.primary);
+  rect(ctx, 528, 11, 28, 2, arena.secondary);
+  drawPixelText(ctx, 'HOME 00', 397, 22, '#f5f7fb', { align: 'center', scale: 1 });
+  drawPixelText(ctx, 'AWAY 00', 542, 22, '#f5f7fb', { align: 'center', scale: 1 });
+  drawPixelText(ctx, arena.teamId + '  /  ' + arena.city, 470, 20, '#ffffff', { align: 'center', scale: 1 });
+  drawPixelText(ctx, arena.arenaName.toUpperCase(), 470, 30, arena.secondary, { align: 'center', scale: 1 });
+
+  // Continuous LED ribbon boards and the lower arena fascia.
+  rect(ctx, 0, 88, BACKDROP_WIDTH, 3, '#070d17');
+  rect(ctx, 0, 89, BACKDROP_WIDTH, 1, arena.primary);
+  for (let x = 4; x < BACKDROP_WIDTH; x += 18) {
+    rect(ctx, x, 91, 12, 2, x % 3 ? arena.secondary : arena.primary);
+    rect(ctx, x + 2, 94, 8, 1, 'rgba(255,255,255,0.22)');
+  }
+  rect(ctx, 0, 97, BACKDROP_WIDTH, 3, '#050a12');
+  rect(ctx, 0, 97, BACKDROP_WIDTH, 1, rgbaFromHex(arena.secondary, 0.84));
+
   franchiseBackdropLayers.set(arena.teamId, canvas);
   return canvas;
 }
@@ -669,15 +813,9 @@ function getFranchiseCrowdLayer(arena: FranchiseArena): HTMLCanvasElement {
   canvas.height = 100;
   const ctx = canvas.getContext('2d')!;
   ctx.drawImage(getFranchiseBackdropLayer(arena), 0, 0);
-  for (const p of spectators) {
-    if (p.empty) continue;
-    const x = Math.round(p.x), y = Math.round(p.y);
-    rect(ctx, x - 4, y + 6, 9, 7, p.row % 2 ? arena.primary : arena.secondary);
-    rect(ctx, x - 4, y + 6, 9, 1, 'rgba(255,255,255,0.25)');
-    rect(ctx, x - 2, y, 5, 6, p.skin);
-    rect(ctx, x - 2, y - 1, 5, 2, p.hair);
-    rect(ctx, x - 1, y + 3, 1, 1, '#1d1316');
-    rect(ctx, x + 1, y + 3, 1, 1, '#1d1316');
+  for (const person of spectators) {
+    if (person.empty) continue;
+    drawSpectator(ctx, person, person.y, arena);
   }
   franchiseCrowdLayers.set(arena.teamId, canvas);
   return canvas;
@@ -691,15 +829,9 @@ function getPvpCrowdLayer(themeId: CourtThemeId): HTMLCanvasElement {
   layerCanvas.height = 100;
   const layer = layerCanvas.getContext('2d')!;
   layer.drawImage(getBackdropLayer(themeId), 0, 0);
-  for (const p of spectators) {
-    if (p.empty) continue;
-    const x = Math.round(p.x), y = Math.round(p.y);
-    rect(layer, x - 4, y + 6, 9, 7, p.shirt);
-    rect(layer, x - 4, y + 6, 9, 1, 'rgba(255,255,255,0.25)');
-    rect(layer, x - 2, y, 5, 6, p.skin);
-    rect(layer, x - 2, y - 1, 5, 2, p.hair);
-    rect(layer, x - 1, y + 3, 1, 1, '#1d1316');
-    rect(layer, x + 1, y + 3, 1, 1, '#1d1316');
+  for (const person of spectators) {
+    if (person.empty) continue;
+    drawSpectator(layer, person);
   }
   pvpCrowdLayers.set(themeId, layerCanvas);
   return layerCanvas;
@@ -738,20 +870,12 @@ function drawCrowd(ctx: CanvasRenderingContext2D, time: number, excitement: numb
     ctx.drawImage(getFranchiseBackdropLayer(arena), -offset, 0);
     ctx.save();
     ctx.translate(-offset, 0);
-    for (const p of spectators) {
-      if (p.empty || p.x - offset < -12 || p.x - offset > VIEW_WIDTH + 12) continue;
-      const jump = excitement > 0 ? Math.max(0, Math.sin(time * 14 + p.phase)) * 3 * excitement : (Math.sin(time * 1.7 + p.phase) > 0.93 ? 1 : 0);
-      const y = Math.round(p.y - jump), x = Math.round(p.x);
-      rect(ctx, x - 4, y + 6, 9, 7, p.row % 2 ? arena.primary : arena.secondary);
-      rect(ctx, x - 4, y + 6, 9, 1, 'rgba(255,255,255,0.25)');
-      rect(ctx, x - 2, y, 5, 6, p.skin);
-      rect(ctx, x - 2, y - 1, 5, 2, p.hair);
-      rect(ctx, x - 1, y + 3, 1, 1, '#1d1316');
-      rect(ctx, x + 1, y + 3, 1, 1, '#1d1316');
-      if (excitement > 0.3 && (p.phase * 10) % 3 < 1) {
-        rect(ctx, x - 6, y - jump, 2, 6, p.skin);
-        rect(ctx, x + 5, y - jump, 2, 6, p.skin);
-      }
+    for (const person of spectators) {
+      if (person.empty || person.x - offset < -12 || person.x - offset > VIEW_WIDTH + 12) continue;
+      const jump = excitement > 0
+        ? Math.max(0, Math.sin(time * 14 + person.phase)) * 3 * excitement
+        : (Math.sin(time * 1.7 + person.phase) > 0.93 ? 1 : 0);
+      drawSpectator(ctx, person, Math.round(person.y - jump), arena, excitement);
     }
     ctx.restore();
     return;
@@ -765,20 +889,12 @@ function drawCrowd(ctx: CanvasRenderingContext2D, time: number, excitement: numb
   if (themeId !== 'arena' && themeId !== 'retro') return;
   ctx.save();
   ctx.translate(-offset, 0);
-  for (const p of spectators) {
-    if (p.empty || p.x - offset < -12 || p.x - offset > VIEW_WIDTH + 12) continue;
-    const jump = excitement > 0 ? Math.max(0, Math.sin(time * 14 + p.phase)) * 3 * excitement : (Math.sin(time * 1.7 + p.phase) > 0.93 ? 1 : 0);
-    const y = Math.round(p.y - jump), x = Math.round(p.x);
-    rect(ctx, x - 4, y + 6, 9, 7, p.shirt);
-    rect(ctx, x - 4, y + 6, 9, 1, 'rgba(255,255,255,0.25)');
-    rect(ctx, x - 2, y, 5, 6, p.skin);
-    rect(ctx, x - 2, y - 1, 5, 2, p.hair);
-    rect(ctx, x - 1, y + 3, 1, 1, '#1d1316');
-    rect(ctx, x + 1, y + 3, 1, 1, '#1d1316');
-    if (excitement > 0.3 && (p.phase * 10) % 3 < 1) {
-      rect(ctx, x - 6, y - jump, 2, 6, p.skin);
-      rect(ctx, x + 5, y - jump, 2, 6, p.skin);
-    }
+  for (const person of spectators) {
+    if (person.empty || person.x - offset < -12 || person.x - offset > VIEW_WIDTH + 12) continue;
+    const jump = excitement > 0
+      ? Math.max(0, Math.sin(time * 14 + person.phase)) * 3 * excitement
+      : (Math.sin(time * 1.7 + person.phase) > 0.93 ? 1 : 0);
+    drawSpectator(ctx, person, Math.round(person.y - jump), undefined, excitement);
   }
   ctx.restore();
 }
@@ -788,39 +904,88 @@ function drawCrowd(ctx: CanvasRenderingContext2D, time: number, excitement: numb
 // ---------------------------------------------------------------------------
 // Hoops
 
-function drawStanchion(ctx: CanvasRenderingContext2D, hoop: typeof HOOPS.left | typeof HOOPS.right): void {
+function drawStanchion(
+  ctx: CanvasRenderingContext2D,
+  hoop: typeof HOOPS.left | typeof HOOPS.right,
+  arena?: FranchiseArena
+): void {
   const f = hoop.facing;
   const boardX = hoop.x - f * BACKBOARD_OFFSET;
   const baseX = hoop.x - f * (HOOP_TO_BASELINE + 34);
   const base = pt(baseX, 300);
   const poleTop = pt(baseX, 300, 172);
   const armEnd = pt(boardX - f * 4, 300, 150);
-  // Padded base.
-  rect(ctx, base.x - 16, base.y - 14, 32, 16, '#1f2c48');
-  rect(ctx, base.x - 16, base.y - 14, 32, 3, '#34497a');
-  rect(ctx, base.x - 14, base.y - 8, 28, 2, TEAM_COLORS[hoop === HOOPS.left ? 0 : 1].jersey);
-  // Pole and arm.
-  ctx.lineCap = 'butt';
-  ctx.strokeStyle = '#1a2236';
-  ctx.lineWidth = 9;
-  ctx.beginPath(); ctx.moveTo(base.x, base.y - 12); ctx.lineTo(poleTop.x, poleTop.y); ctx.lineTo(armEnd.x, armEnd.y); ctx.stroke();
-  ctx.strokeStyle = '#8796ad';
-  ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(base.x - 2, base.y - 12); ctx.lineTo(poleTop.x - 2, poleTop.y + 1); ctx.lineTo(armEnd.x, armEnd.y - 1); ctx.stroke();
+  const primary = arena?.primary ?? TEAM_COLORS[hoop === HOOPS.left ? 0 : 1].jersey;
+  const secondary = arena?.secondary ?? TEAM_COLORS[hoop === HOOPS.left ? 0 : 1].trim;
+
+  // Weighted floor base with visible protective padding and anchor plates.
+  rect(ctx, base.x - 19, base.y - 15, 38, 17, '#0b1422');
+  rect(ctx, base.x - 18, base.y - 14, 36, 13, '#25354c');
+  rect(ctx, base.x - 18, base.y - 14, 36, 2, '#8291a5');
+  rect(ctx, base.x - 17, base.y - 2, 34, 2, '#101a2a');
+  rect(ctx, base.x - 13, base.y + 1, 4, 2, '#8493a5');
+  rect(ctx, base.x + 9, base.y + 1, 4, 2, '#8493a5');
+  rect(ctx, base.x - 15, base.y - 10, 30, 7, primary);
+  rect(ctx, base.x - 15, base.y - 10, 30, 1, 'rgba(255,255,255,0.35)');
+  rect(ctx, base.x - 15, base.y - 4, 30, 1, secondary);
+  if (arena) {
+    drawPixelText(ctx, arena.teamId, base.x, base.y - 8, '#ffffff', { align: 'center', scale: 1, shadow: '#09101b' });
+  }
+
+  // Heavy steel mast, diagonal brace and a second highlight edge.
+  ctx.lineCap = 'square';
+  ctx.strokeStyle = '#0a111c';
+  ctx.lineWidth = 11;
+  ctx.beginPath();
+  ctx.moveTo(base.x, base.y - 12);
+  ctx.lineTo(poleTop.x, poleTop.y);
+  ctx.lineTo(armEnd.x, armEnd.y);
+  ctx.stroke();
+  ctx.strokeStyle = '#60738b';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(base.x - 2, base.y - 12);
+  ctx.lineTo(poleTop.x - 2, poleTop.y + 1);
+  ctx.lineTo(armEnd.x, armEnd.y - 1);
+  ctx.stroke();
+  ctx.strokeStyle = '#b6c3d0';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(base.x + 2, base.y - 16);
+  ctx.lineTo(poleTop.x + 1, poleTop.y + 1);
+  ctx.lineTo(armEnd.x + 1, armEnd.y);
+  ctx.stroke();
+
+  const braceStart = pt(baseX, 300, 48);
+  const braceEnd = pt(boardX - f * 30, 300, 126);
+  ctx.strokeStyle = '#23344b';
+  ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(braceStart.x, braceStart.y); ctx.lineTo(braceEnd.x, braceEnd.y); ctx.stroke();
+  ctx.strokeStyle = rgbaFromHex(secondary, 0.86);
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(braceStart.x - 1, braceStart.y); ctx.lineTo(braceEnd.x - 1, braceEnd.y); ctx.stroke();
 }
 
-let stanchionLayer: HTMLCanvasElement | null = null;
+const stanchionLayers = new Map<string, HTMLCanvasElement>();
 
-/** Static support structures are rasterized once instead of rebuilding paths every frame. */
-function getStanchionLayer(): HTMLCanvasElement {
-  if (stanchionLayer) return stanchionLayer;
+/** Static venue-specific basket systems are rasterized once and reused during play. */
+function getStanchionLayer(arenaTeamId: string | null = activeArenaTeamId): HTMLCanvasElement {
+  const key = arenaTeamId ?? 'default';
+  const cached = stanchionLayers.get(key);
+  if (cached) return cached;
   const layer = document.createElement('canvas');
   layer.width = SCENE_WIDTH;
   layer.height = VIEW_HEIGHT;
   const layerContext = layer.getContext('2d')!;
-  drawStanchion(layerContext, HOOPS.left);
-  drawStanchion(layerContext, HOOPS.right);
-  stanchionLayer = layer;
+  const arena = getFranchiseArena(arenaTeamId);
+  drawStanchion(layerContext, HOOPS.left, arena);
+  drawStanchion(layerContext, HOOPS.right, arena);
+  stanchionLayers.set(key, layer);
+  while (stanchionLayers.size > 8) {
+    const oldest = stanchionLayers.keys().next().value;
+    if (!oldest) break;
+    stanchionLayers.delete(oldest);
+  }
   return layer;
 }
 
@@ -1448,7 +1613,7 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine, pred
     0,
     0
   );
-  ctx.drawImage(getStanchionLayer(), 0, 0);
+  ctx.drawImage(getStanchionLayer(activeArenaTeamId), 0, 0);
   for (const actor of game.actors) {
     drawActorShadow(ctx, predicted?.id === actor.id ? predicted : actor, game);
   }
