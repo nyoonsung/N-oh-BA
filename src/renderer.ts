@@ -12,6 +12,7 @@ import { getShotMechanics, getShotProgress, getShotSpriteFrame } from './shootin
 import { DUNK_SPRITE_FRAMES, getDunkAnimationFrame } from './dunking';
 import { getBuzzerZoom } from './buzzer-replay';
 import { getDeterministicCameraShake } from './pvp-sync';
+import { getFranchiseArena, type FranchiseArena } from './franchise-arenas';
 import { ANCHOR_X, ANCHOR_Y, BALL_ANCHOR, getBallSprite, getPlayerSprite, type SpritePose } from './pixel-sprite';
 
 // ---------------------------------------------------------------------------
@@ -133,8 +134,12 @@ const COURT_PALETTES: Record<CourtThemeId, CourtPalette> = {
 };
 
 let activeCourtTheme: CourtThemeId = DEFAULT_COURT_THEME;
+let activeArenaTeamId: string | null = null;
 const courtLayers = new Map<CourtThemeId, HTMLCanvasElement>();
 const pvpCrowdLayers = new Map<CourtThemeId, HTMLCanvasElement>();
+const franchiseCourtLayers = new Map<string, HTMLCanvasElement>();
+const franchiseCrowdLayers = new Map<string, HTMLCanvasElement>();
+const franchiseBackdropLayers = new Map<string, HTMLCanvasElement>();
 
 const CROWD_SHIRTS = ['#e8505b', '#f2c14e', '#57b8a8', '#5b8de0', '#e9e4d8', '#c97bb8', '#f08a4b', '#3c4b6b'];
 const CROWD_SKIN = ['#f1c5a0', '#dea672', '#c68a58', '#9a6137', '#6c4429'];
@@ -164,6 +169,51 @@ export function setCourtTheme(themeId: CourtThemeId): void {
 
 export function getCourtTheme(): CourtThemeId {
   return activeCourtTheme;
+}
+
+export function setArenaTeam(teamId: string | null | undefined): void {
+  activeArenaTeamId = getFranchiseArena(teamId) ? String(teamId) : null;
+}
+
+export function getArenaTeamId(): string | null {
+  return activeArenaTeamId;
+}
+
+function rgbaFromHex(hex: string, alpha: number): string {
+  const value = hex.replace('#', '');
+  if (!/^[a-f0-9]{6}$/i.test(value)) return `rgba(80,100,130,${alpha})`;
+  const r = parseInt(value.slice(0, 2), 16);
+  const g = parseInt(value.slice(2, 4), 16);
+  const b = parseInt(value.slice(4, 6), 16);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+function franchiseCourtPalette(arena: FranchiseArena): CourtPalette {
+  const parquet = arena.style === 'parquet';
+  const dark = arena.style === 'dark' || arena.style === 'neon';
+  const floorBase = parquet ? '#d7ad75' : arena.style === 'desert' ? '#d9ad76' : '#d8a96e';
+  const floorTones = parquet
+    ? ['#dfbd8b', '#d1a977', '#e4c493', '#c99d6c']
+    : ['#dfb57e', '#d5a66f', '#e4bc86', '#d2a16a'];
+  return {
+    surface: 'wood',
+    floorBase,
+    floorTones,
+    apron: dark ? '#171b25' : rgbaFromHex(arena.primary, 0.82),
+    apronStripe: arena.secondary,
+    wall: dark ? '#080d17' : '#101827',
+    wallAccent: arena.primary,
+    ledA: arena.primary,
+    ledB: arena.secondary,
+    lines: '#f8f3e7',
+    laneHome: rgbaFromHex(arena.primary, 0.26),
+    laneAway: rgbaFromHex(arena.secondary, 0.18),
+    centerFill: rgbaFromHex(arena.primary, 0.18),
+    centerText: dark ? '#ffffff' : arena.secondary,
+    table: '#0a101b',
+    tableAccent: arena.primary,
+    seam: parquet ? 'rgba(99,63,34,0.36)' : 'rgba(120,74,36,0.30)'
+  };
 }
 
 function drawPalm(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number): void {
@@ -278,9 +328,9 @@ function getBackdropLayer(themeId: CourtThemeId = activeCourtTheme): HTMLCanvasE
   return canvas;
 }
 
-function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId): void {
-  const theme = COURT_PALETTES[themeId];
-  const themeName = ({
+function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, arena?: FranchiseArena): void {
+  const theme = arena ? franchiseCourtPalette(arena) : COURT_PALETTES[themeId];
+  const themeName = arena?.arenaName ?? ({
     arena: 'N-OH-BA ARENA',
     beach: 'COASTLINE COURT',
     city: 'CITY NIGHT COURT',
@@ -291,8 +341,8 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId): v
   rect(ctx, 0, 86, SCENE_WIDTH, 16, theme.wall);
   rect(ctx, 0, 86, SCENE_WIDTH, 2, theme.wallAccent);
   for (let x = 0; x < SCENE_WIDTH; x += 4) rect(ctx, x, 91, 3, 6, Math.floor(x / 64) % 2 ? theme.ledA : theme.ledB);
-  drawPixelText(ctx, themeId === 'arena' ? 'N-OH-BA ARENA' : themeName, 180, 91, theme.centerText, { shadow: null });
-  drawPixelText(ctx, '3 ON 3 ARCADE', 640, 91, theme.wallAccent, { shadow: null });
+  drawPixelText(ctx, arena ? themeName.toUpperCase() : (themeId === 'arena' ? 'N-OH-BA ARENA' : themeName), 180, 91, theme.centerText, { shadow: null });
+  drawPixelText(ctx, arena ? arena.city + '  /  ' + arena.teamId : '3 ON 3 ARCADE', 640, 91, theme.wallAccent, { shadow: null });
 
   // Out-of-bounds apron. Its dimensions never change between themes.
   polygon(ctx, [[-60, -26], [WORLD_WIDTH + 60, -26], [WORLD_WIDTH + 60, WORLD_HEIGHT + 34], [-60, WORLD_HEIGHT + 34]]);
@@ -306,6 +356,18 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId): v
   polygon(ctx, [[0, 0], [WORLD_WIDTH, 0], [WORLD_WIDTH, WORLD_HEIGHT], [0, WORLD_HEIGHT]]);
   ctx.fillStyle = theme.floorBase;
   ctx.fill();
+  if (arena?.style === 'parquet') {
+    // TD Garden / Gainbridge-inspired parquet block seams, kept subtle so play remains readable.
+    for (let row = 0; row < 18; row += 1) {
+      for (let col = 0; col < 18; col += 1) {
+        const x0 = col * WORLD_WIDTH / 18, x1 = x0 + WORLD_WIDTH / 18;
+        const y0 = row * WORLD_HEIGHT / 18, y1 = y0 + WORLD_HEIGHT / 18;
+        polygon(ctx, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+        ctx.fillStyle = (row + col) % 2 ? 'rgba(108,70,37,0.045)' : 'rgba(255,237,198,0.055)';
+        ctx.fill();
+      }
+    }
+  }
   if (theme.surface === 'wood' || theme.surface === 'retro') {
     for (let row = 0; row < 24; row += 1) {
       const y0 = row * (WORLD_HEIGHT / 24), y1 = y0 + WORLD_HEIGHT / 24;
@@ -430,7 +492,43 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId): v
   strokeLine(arcPoints(WORLD_WIDTH / 2, 300, 72, 0, Math.PI * 2, 48));
   strokeLine(arcPoints(WORLD_WIDTH / 2, 300, 24, 0, Math.PI * 2, 24), 1.5);
   const c = pt(WORLD_WIDTH / 2, 300);
-  drawPixelText(ctx, 'N-OH-BA', c.x, c.y - 3, theme.centerText, { align: 'center', shadow: themeId === 'beach' ? '#24616a' : '#0b1326' });
+  if (arena) {
+    const markRadius = 48;
+    ctx.strokeStyle = arena.primary;
+    ctx.lineWidth = arena.style === 'halo' || arena.style === 'neon' ? 5 : 3;
+    ctx.beginPath(); ctx.arc(c.x, c.y, markRadius, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = arena.secondary;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(c.x, c.y, markRadius - 7, 0, Math.PI * 2); ctx.stroke();
+    if (arena.style === 'glass' && arena.teamId === 'GSW') {
+      // A simplified Bay Bridge cable silhouette for the Warriors' Chase Center floor identity.
+      ctx.strokeStyle = arena.secondary; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(c.x - 29, c.y + 15); ctx.lineTo(c.x - 29, c.y - 14);
+      ctx.lineTo(c.x + 29, c.y - 14); ctx.lineTo(c.x + 29, c.y + 15);
+      ctx.moveTo(c.x - 29, c.y - 10); ctx.lineTo(c.x - 8, c.y + 8);
+      ctx.lineTo(c.x + 8, c.y - 10); ctx.lineTo(c.x + 29, c.y + 8);
+      ctx.stroke();
+    } else if (arena.style === 'mountain') {
+      ctx.fillStyle = rgbaFromHex(arena.secondary, 0.9);
+      polygon(ctx, [[c.x - 34,c.y + 11],[c.x - 10,c.y - 17],[c.x + 2,c.y - 2],[c.x + 15,c.y - 20],[c.x + 35,c.y + 11]]);
+      ctx.fill();
+    } else if (arena.style === 'neon' || arena.style === 'halo') {
+      for (let ray = 0; ray < 8; ray += 1) {
+        const a = ray * Math.PI / 4;
+        ctx.strokeStyle = arena.secondary; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(c.x + Math.cos(a) * 29, c.y + Math.sin(a) * 29);
+        ctx.lineTo(c.x + Math.cos(a) * 39, c.y + Math.sin(a) * 39);
+        ctx.stroke();
+      }
+    }
+    drawPixelText(ctx, arena.centerMark, c.x, c.y + 3, '#ffffff', { align: 'center', shadow: '#0b1326', scale: arena.centerMark.length > 8 ? 1 : 2 });
+    drawPixelText(ctx, arena.courtWordmark, c.x, worldY(24) + 2, arena.primary, { align: 'center', shadow: '#ffffff' });
+    drawPixelText(ctx, arena.courtWordmark, c.x, worldY(WORLD_HEIGHT - 24) - 4, arena.primary, { align: 'center', shadow: '#ffffff' });
+  } else {
+    drawPixelText(ctx, 'N-OH-BA', c.x, c.y - 3, theme.centerText, { align: 'center', shadow: themeId === 'beach' ? '#24616a' : '#0b1326' });
+  }
 
   strokeLine([[0, 0], [WORLD_WIDTH, 0], [WORLD_WIDTH, WORLD_HEIGHT], [0, WORLD_HEIGHT], [0, 0]], 2.6);
 
@@ -446,6 +544,29 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId): v
 
 const HOOP_TO_BASELINE = HOOPS.left.x;
 
+function getFranchiseCourtLayer(teamId: string): HTMLCanvasElement {
+  const cached = franchiseCourtLayers.get(teamId);
+  if (cached) {
+    franchiseCourtLayers.delete(teamId);
+    franchiseCourtLayers.set(teamId, cached);
+    return cached;
+  }
+  const arena = getFranchiseArena(teamId);
+  if (!arena) return getCourtLayer();
+  const layer = document.createElement('canvas');
+  layer.width = SCENE_WIDTH;
+  layer.height = VIEW_HEIGHT;
+  const ctx = layer.getContext('2d')!;
+  drawCourtLayer(ctx, activeCourtTheme, arena);
+  franchiseCourtLayers.set(teamId, layer);
+  while (franchiseCourtLayers.size > 4) {
+    const oldest = franchiseCourtLayers.keys().next().value;
+    if (!oldest) break;
+    franchiseCourtLayers.delete(oldest);
+  }
+  return layer;
+}
+
 function getCourtLayer(themeId: CourtThemeId = activeCourtTheme): HTMLCanvasElement {
   const cached = courtLayers.get(themeId);
   if (cached) return cached;
@@ -456,6 +577,109 @@ function getCourtLayer(themeId: CourtThemeId = activeCourtTheme): HTMLCanvasElem
   drawCourtLayer(ctx, themeId);
   courtLayers.set(themeId, layer);
   return layer;
+}
+
+function getFranchiseBackdropLayer(arena: FranchiseArena): HTMLCanvasElement {
+  const cached = franchiseBackdropLayers.get(arena.teamId);
+  if (cached) return cached;
+  const canvas = document.createElement('canvas');
+  canvas.width = BACKDROP_WIDTH;
+  canvas.height = 100;
+  const ctx = canvas.getContext('2d')!;
+  const dark = arena.style === 'dark' || arena.style === 'neon';
+  const top = dark ? '#050811' : '#0b1424';
+  const bottom = dark ? '#171b29' : '#1b2a43';
+  const sky = ctx.createLinearGradient(0, 0, 0, 100);
+  sky.addColorStop(0, top); sky.addColorStop(1, bottom);
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, BACKDROP_WIDTH, 100);
+
+  // Roof trusses and the upper seating bowl give every venue its own silhouette.
+  ctx.strokeStyle = rgbaFromHex(arena.secondary, 0.42);
+  ctx.lineWidth = arena.style === 'classic' || arena.style === 'heritage' ? 3 : 2;
+  ctx.beginPath();
+  if (arena.style === 'glass') {
+    ctx.moveTo(0, 5); ctx.lineTo(160, 0); ctx.lineTo(320, 13); ctx.lineTo(470, 0);
+    ctx.lineTo(620, 13); ctx.lineTo(780, 0); ctx.lineTo(BACKDROP_WIDTH, 5);
+  } else if (arena.style === 'halo') {
+    ctx.ellipse(BACKDROP_WIDTH / 2, 12, 340, 42, 0, Math.PI, Math.PI * 2);
+  } else {
+    ctx.moveTo(0, 16); ctx.lineTo(150, 1); ctx.lineTo(315, 15);
+    ctx.lineTo(470, 0); ctx.lineTo(625, 15); ctx.lineTo(790, 1); ctx.lineTo(BACKDROP_WIDTH, 16);
+  }
+  ctx.stroke();
+
+  for (let row = 0; row < 6; row += 1) {
+    const y = 18 + row * 12;
+    const shade = row % 2 ? rgbaFromHex(arena.primary, 0.28) : '#202b40';
+    rect(ctx, 0, y, BACKDROP_WIDTH, 9, shade);
+    rect(ctx, 0, y + 7, BACKDROP_WIDTH, 2, rgbaFromHex(arena.secondary, 0.72));
+    for (let x = (row % 2) * 8; x < BACKDROP_WIDTH; x += 17) {
+      rect(ctx, x, y + 1, 11, 5, row % 3 ? '#20283a' : '#2b3447');
+      rect(ctx, x + 1, y + 1, 9, 1, rgbaFromHex(arena.secondary, 0.26));
+    }
+  }
+
+  // Signature architectural treatments: rafters/banners, glass ribs, halo LEDs, or mountain trusses.
+  if (arena.style === 'parquet' || arena.style === 'classic' || arena.style === 'heritage') {
+    for (let x = 48; x < BACKDROP_WIDTH; x += 112) {
+      rect(ctx, x, 4, 13, 25, '#111a2b');
+      rect(ctx, x + 2, 6, 9, 2, arena.secondary);
+      rect(ctx, x + 3, 12, 7, 13, rgbaFromHex(arena.primary, 0.84));
+    }
+  } else if (arena.style === 'glass' || arena.style === 'steel') {
+    ctx.strokeStyle = rgbaFromHex(arena.secondary, 0.58); ctx.lineWidth = 2;
+    for (let x = 22; x < BACKDROP_WIDTH; x += 84) {
+      ctx.beginPath(); ctx.moveTo(x, 2); ctx.lineTo(x + 34, 84); ctx.stroke();
+    }
+    rect(ctx, 0, 4, BACKDROP_WIDTH, 2, '#64748b');
+  } else if (arena.style === 'halo' || arena.style === 'neon') {
+    ctx.strokeStyle = arena.secondary; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(BACKDROP_WIDTH / 2, 24, 310, 19, 0, 0.05, Math.PI - 0.05); ctx.stroke();
+    ctx.strokeStyle = rgbaFromHex(arena.primary, 0.8); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(BACKDROP_WIDTH / 2, 28, 270, 13, 0, 0.05, Math.PI - 0.05); ctx.stroke();
+  } else if (arena.style === 'mountain' || arena.style === 'desert') {
+    ctx.fillStyle = rgbaFromHex(arena.secondary, 0.20);
+    polygon(ctx, [[0,56],[80,26],[148,52],[232,20],[310,55],[402,25],[500,54],[580,18],[665,52],[760,24],[BACKDROP_WIDTH,54],[BACKDROP_WIDTH,70],[0,70]]);
+    ctx.fill();
+  } else if (arena.style === 'industrial') {
+    for (let x = 10; x < BACKDROP_WIDTH; x += 120) {
+      rect(ctx, x, 3, 5, 86, '#354255');
+      rect(ctx, x + 8, 3, 2, 86, rgbaFromHex(arena.primary, 0.75));
+    }
+  }
+
+  // A center-hung scoreboard, sponsor ribbon, and two LED fascia strips.
+  rect(ctx, 390, 7, 160, 30, '#050a13');
+  rect(ctx, 394, 10, 152, 2, arena.secondary);
+  rect(ctx, 394, 32, 152, 2, arena.primary);
+  drawPixelText(ctx, arena.teamId + '  /  ' + arena.city, 470, 19, '#ffffff', { align: 'center', scale: 1 });
+  drawPixelText(ctx, arena.arenaName.toUpperCase(), 470, 28, arena.secondary, { align: 'center', scale: 1 });
+  rect(ctx, 0, 91, BACKDROP_WIDTH, 3, arena.primary);
+  rect(ctx, 0, 95, BACKDROP_WIDTH, 2, arena.secondary);
+  franchiseBackdropLayers.set(arena.teamId, canvas);
+  return canvas;
+}
+
+function getFranchiseCrowdLayer(arena: FranchiseArena): HTMLCanvasElement {
+  const cached = franchiseCrowdLayers.get(arena.teamId);
+  if (cached) return cached;
+  const canvas = document.createElement('canvas');
+  canvas.width = BACKDROP_WIDTH;
+  canvas.height = 100;
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(getFranchiseBackdropLayer(arena), 0, 0);
+  for (const p of spectators) {
+    if (p.empty) continue;
+    const x = Math.round(p.x), y = Math.round(p.y);
+    rect(ctx, x - 4, y + 6, 9, 7, p.row % 2 ? arena.primary : arena.secondary);
+    rect(ctx, x - 4, y + 6, 9, 1, 'rgba(255,255,255,0.25)');
+    rect(ctx, x - 2, y, 5, 6, p.skin);
+    rect(ctx, x - 2, y - 1, 5, 2, p.hair);
+    rect(ctx, x - 1, y + 3, 1, 1, '#1d1316');
+    rect(ctx, x + 1, y + 3, 1, 1, '#1d1316');
+  }
+  franchiseCrowdLayers.set(arena.teamId, canvas);
+  return canvas;
 }
 
 function getPvpCrowdLayer(themeId: CourtThemeId): HTMLCanvasElement {
@@ -490,8 +714,35 @@ export function drawCourtPreview(canvas: HTMLCanvasElement, themeId: CourtThemeI
   ctx.drawImage(getCourtLayer(themeId), 0, 0, SCENE_WIDTH, VIEW_HEIGHT, 0, backdropHeight, canvas.width, canvas.height - backdropHeight);
 }
 
-function drawCrowd(ctx: CanvasRenderingContext2D, time: number, excitement: number, camX: number, lowCost = false, themeId: CourtThemeId = activeCourtTheme): void {
+function drawCrowd(ctx: CanvasRenderingContext2D, time: number, excitement: number, camX: number, lowCost = false, themeId: CourtThemeId = activeCourtTheme, arenaTeamId: string | null = activeArenaTeamId): void {
   const offset = Math.round(camX * 0.8);
+  const arena = getFranchiseArena(arenaTeamId);
+  if (arena) {
+    if (lowCost) {
+      ctx.drawImage(getFranchiseCrowdLayer(arena), -offset, 0);
+      return;
+    }
+    ctx.drawImage(getFranchiseBackdropLayer(arena), -offset, 0);
+    ctx.save();
+    ctx.translate(-offset, 0);
+    for (const p of spectators) {
+      if (p.empty || p.x - offset < -12 || p.x - offset > VIEW_WIDTH + 12) continue;
+      const jump = excitement > 0 ? Math.max(0, Math.sin(time * 14 + p.phase)) * 3 * excitement : (Math.sin(time * 1.7 + p.phase) > 0.93 ? 1 : 0);
+      const y = Math.round(p.y - jump), x = Math.round(p.x);
+      rect(ctx, x - 4, y + 6, 9, 7, p.row % 2 ? arena.primary : arena.secondary);
+      rect(ctx, x - 4, y + 6, 9, 1, 'rgba(255,255,255,0.25)');
+      rect(ctx, x - 2, y, 5, 6, p.skin);
+      rect(ctx, x - 2, y - 1, 5, 2, p.hair);
+      rect(ctx, x - 1, y + 3, 1, 1, '#1d1316');
+      rect(ctx, x + 1, y + 3, 1, 1, '#1d1316');
+      if (excitement > 0.3 && (p.phase * 10) % 3 < 1) {
+        rect(ctx, x - 6, y - jump, 2, 6, p.skin);
+        rect(ctx, x + 5, y - jump, 2, 6, p.skin);
+      }
+    }
+    ctx.restore();
+    return;
+  }
   if (lowCost) {
     if (themeId === 'arena' || themeId === 'retro') ctx.drawImage(getPvpCrowdLayer(themeId), -offset, 0);
     else ctx.drawImage(getBackdropLayer(themeId), -offset, 0);
@@ -1177,9 +1428,11 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine, pred
     ctx.translate(-focusX, -focusY);
   }
   const excitement = Math.max(game.scoreFlash * 3, game.onFireTeam !== null ? 0.3 : 0);
-  drawCrowd(ctx, game.gameTime, Math.min(1, excitement), camX, game.networkMode, activeCourtTheme);
+  drawCrowd(ctx, game.gameTime, Math.min(1, excitement), camX, game.networkMode, activeCourtTheme, activeArenaTeamId);
   ctx.translate(-camX, 0);
-  ctx.drawImage(getCourtLayer(), 0, 0);
+  ctx.drawImage(activeArenaTeamId
+    ? getFranchiseCourtLayer(activeArenaTeamId)
+    : getCourtLayer());
   ctx.drawImage(getStanchionLayer(), 0, 0);
   for (const actor of game.actors) {
     drawActorShadow(ctx, predicted?.id === actor.id ? predicted : actor, game);
