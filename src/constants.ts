@@ -46,7 +46,7 @@ export type HoopSpec = (typeof HOOPS)['left'] | (typeof HOOPS)['right'];
 /** Backcourt heaves retain only 0.001% of their otherwise adjusted make probability. */
 export const BACKCOURT_SHOT_CHANCE_MULTIPLIER = 0.00001;
 /** A modest global reduction applied equally to user and AI shot outcomes. */
-export const SHOT_CHANCE_MULTIPLIER = 0.9;
+export const SHOT_CHANCE_MULTIPLIER = 1.0;
 /** Backcourt three-pointers can never exceed this already tiny make probability. */
 export const BACKCOURT_THREE_POINT_CHANCE_CAP = 0.002;
 
