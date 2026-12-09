@@ -20,6 +20,18 @@ assert.match(renderer, /function drawCourtLayer\(ctx: CanvasRenderingContext2D, 
 assert.match(renderer, /export function setArenaTeam\(/, 'the active league venue should be selectable by franchise.');
 assert.match(renderer, /function getFranchiseCourtLayer\(/, 'team court layers should be rendered and cached individually.');
 assert.match(renderer, /function getFranchiseBackdropLayer\(/, 'team-specific arena bowls and scoreboards should be rendered.');
+assert.match(renderer, /const CROWD_ROWS = 6/, 'arena crowd should fill a wider and denser set of seating rows.');
+assert.match(renderer, /const CROWD_COLS = 80/, 'arena crowd should use a consistent dense seating layout.');
+assert.match(renderer, /function drawSpectator\(/, 'crowd figures should share a richer, reusable sprite renderer.');
+assert.match(renderer, /Six seating decks with seat backs/, 'NBA arenas should render multiple seating tiers and seat details.');
+assert.match(renderer, /Vertical vomitories divide seating sections/, 'arena seating should include realistic aisle breaks.');
+assert.match(renderer, /Luxury boxes and the upper concourse/, 'arena bowls should include upper-level suites and concourse windows.');
+assert.match(renderer, /Roof-mounted floodlights create soft pools/, 'arena ceilings should include static floodlight glow.');
+assert.match(renderer, /Center-hung four-sided video board/, 'arena environments should include a hanging multi-panel scoreboard.');
+assert.match(renderer, /Fine board grain, end joints and varnish glints/, 'wood courts should include material grain and polished finish.');
+assert.match(renderer, /const stanchionLayers = new Map<string, HTMLCanvasElement>/, 'venue-specific basket padding should be cached without unbounded frame work.');
+assert.match(renderer, /getStanchionLayer\(activeArenaTeamId\)/, 'selected venue branding should be applied to the basket supports.');
+
 assert.match(renderer, /arena\.centerMark/, 'each NBA arena should render its franchise center mark.');
 assert.equal((arenas.match(/arenaName: '/g) || []).length, 30, 'All thirty NBA franchises need their own arena metadata.');
 assert.match(renderer, /export function drawCourtPreview\(/, 'the picker should use actual rendered court previews');
