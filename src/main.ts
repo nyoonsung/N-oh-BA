@@ -1937,7 +1937,11 @@ function startLeagueMatch(): void {
     return;
   }
   const level = AI_LEVELS[Math.max(0, Math.min(AI_LEVELS.length - 1, leagueCareer.aiLevel - 1))];
-  launchMatch(getTeamRoster(home.id, 'association'), getTeamRoster(away.id, 'icon'), level.skill, 'league', away.id);
+  const venueTeamId = getLeagueVenueTeamId(leagueCareer);
+  const isRoadGame = venueTeamId !== home.id;
+  const franchiseRoster = getTeamRoster(home.id, isRoadGame ? 'icon' : 'association');
+  const opponentRoster = getTeamRoster(away.id, isRoadGame ? 'association' : 'icon');
+  launchMatch(franchiseRoster, opponentRoster, level.skill, 'league', away.id);
 }
 
 function showLobby(mode: 'practice' | 'pvp' = 'practice'): void {
