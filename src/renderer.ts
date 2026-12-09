@@ -1431,9 +1431,11 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine, pred
   const excitement = Math.max(game.scoreFlash * 3, game.onFireTeam !== null ? 0.3 : 0);
   drawCrowd(ctx, game.gameTime, Math.min(1, excitement), camX, game.networkMode, activeCourtTheme, activeArenaTeamId);
   ctx.translate(-camX, 0);
-  ctx.drawImage(activeArenaTeamId
-    ? getFranchiseCourtLayer(activeArenaTeamId)
-    : getCourtLayer());
+  ctx.drawImage(
+    activeArenaTeamId ? getFranchiseCourtLayer(activeArenaTeamId) : getCourtLayer(),
+    0,
+    0
+  );
   ctx.drawImage(getStanchionLayer(), 0, 0);
   for (const actor of game.actors) {
     drawActorShadow(ctx, predicted?.id === actor.id ? predicted : actor, game);
