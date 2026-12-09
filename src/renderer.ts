@@ -740,50 +740,170 @@ function drawCourtsideBillboards(
     : ['N-OH-BA', 'HOME COURT', '3 ON 3', 'N-OH-BA', 'HOME COURT', 'ARENA LIVE', 'N-OH-BA'];
   const rows = [-18, WORLD_HEIGHT + 18];
 
+  const fillQuad = (
+    points: Array<{ x: number; y: number }>,
+    fill: string | CanvasGradient
+  ): void => {
+    ctx.beginPath();
+    points.forEach((point, index) => {
+      if (index === 0) ctx.moveTo(point.x, point.y);
+      else ctx.lineTo(point.x, point.y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+
+  const strokeLine = (
+    points: Array<{ x: number; y: number }>,
+    color: string,
+    width: number
+  ): void => {
+    ctx.beginPath();
+    points.forEach((point, index) => {
+      if (index === 0) ctx.moveTo(point.x, point.y);
+      else ctx.lineTo(point.x, point.y);
+    });
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+  };
+
   for (let row = 0; row < rows.length; row += 1) {
     const worldYPosition = rows[row];
-    const panelHeight = row === 0 ? 6 : 8;
+    const outward = row === 0 ? -1 : 1;
+    const faceHeight = row === 0 ? 13 : 16;
+    const bodyDepth = 5;
+
     for (let panel = 0; panel < 7; panel += 1) {
       const x0 = 132 + panel * 134;
       const x1 = x0 + 126;
       const left = pt(x0, worldYPosition);
       const right = pt(x1, worldYPosition);
+      const rearLeft = pt(x0, worldYPosition + outward * bodyDepth);
+      const rearRight = pt(x1, worldYPosition + outward * bodyDepth);
+      const topLeft = { x: left.x, y: left.y - faceHeight };
+      const topRight = { x: right.x, y: right.y - faceHeight };
       const color = arena
         ? (panel % 2 === 0 ? arena.primary : arena.secondary)
         : (panel % 2 === 0 ? theme.ledA : theme.ledB);
-      const yTopLeft = left.y - panelHeight;
-      const yTopRight = right.y - panelHeight;
+      const darkColor = arena ? '#09111d' : theme.table;
 
-      ctx.beginPath();
-      ctx.moveTo(left.x, left.y);
-      ctx.lineTo(right.x, right.y);
-      ctx.lineTo(right.x, yTopRight);
-      ctx.lineTo(left.x, yTopLeft);
-      ctx.closePath();
-      ctx.fillStyle = '#08101b';
-      ctx.fill();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+      // Steel feet and twin rear struts are drawn first so the sign is visibly
+      // mounted to the apron instead of floating above the sideline.
+      const supportXs = [x0 + 17, x0 + 109];
+      for (const supportX of supportXs) {
+        const mount = pt(supportX, worldYPosition);
+        const foot = pt(supportX + outward * 8, worldYPosition + outward * 9);
+        const topMount = { x: mount.x, y: mount.y - faceHeight + 2 };
+        const footPlate = [
+          { x: foot.x - 6, y: foot.y - 2 },
+          { x: foot.x + 6, y: foot.y - 2 },
+          { x: foot.x + 5, y: foot.y + 2 },
+          { x: foot.x - 5, y: foot.y + 2 }
+        ];
+        fillQuad(footPlate, '#070d16');
+        strokeLine([topMount, foot], '#0a111b', 5);
+        strokeLine([{ x: topMount.x - 0.7, y: topMount.y }, { x: foot.x - 0.7, y: foot.y }], '#7f91a7', 1.2);
+        strokeLine([
+          { x: foot.x, y: foot.y - 1 },
+          { x: mount.x + outward * 3, y: mount.y - 4 },
+          { x: mount.x + outward * 3, y: mount.y - faceHeight + 2 }
+        ], '#26374d', 2);
+        rect(ctx, foot.x - 2, foot.y - 1, 4, 1, '#c4d0dc');
+        rect(ctx, foot.x - 1, foot.y + 1, 2, 1, '#53667d');
+      }
 
-      ctx.beginPath();
-      ctx.moveTo(left.x + 1, yTopLeft + 1);
-      ctx.lineTo(right.x - 1, yTopRight + 1);
-      ctx.strokeStyle = rgbaFromHex(color, 0.9);
-      ctx.lineWidth = 1;
-      ctx.stroke();
+      // Rear service rail and the heavy lower chassis create visible depth.
+      const rearMidLeft = { x: rearLeft.x, y: rearLeft.y - 3 };
+      const rearMidRight = { x: rearRight.x, y: rearRight.y - 3 };
+      fillQuad([left, right, rearRight, rearLeft], '#070c14');
+      fillQuad([left, right, rearMidRight, rearMidLeft], '#1d2a3b');
+      strokeLine([rearMidLeft, rearMidRight], '#71839a', 1);
+      strokeLine([rearLeft, rearRight], '#03070d', 1.5);
 
-      const centerX = Math.round((left.x + right.x) / 2);
-      const centerY = Math.round((left.y + right.y) / 2 - panelHeight / 2 - 1);
-      drawPixelText(ctx, labels[panel], centerX, centerY, '#ffffff', {
+      // Beveled housing: a dark extruded case with an aluminum top rim and end caps.
+      fillQuad([topLeft, topRight, right, left], '#080e18');
+      fillQuad([
+        { x: topLeft.x, y: topLeft.y - 2 },
+        { x: topRight.x, y: topRight.y - 2 },
+        topRight,
+        topLeft
+      ], '#53657b');
+      strokeLine([
+        { x: topLeft.x + 1, y: topLeft.y - 1 },
+        { x: topRight.x - 1, y: topRight.y - 1 }
+      ], '#d4dee8', 0.8);
+      fillQuad([
+        topLeft,
+        { x: topLeft.x + 3, y: topLeft.y + 1 },
+        { x: left.x + 3, y: left.y - 1 },
+        left
+      ], '#26364b');
+      fillQuad([
+        { x: topRight.x - 3, y: topRight.y + 1 },
+        topRight,
+        right,
+        { x: right.x - 3, y: right.y - 1 }
+      ], '#101a2a');
+
+      // Recessed LED face, with a colored inner lip and a dark display surface.
+      const screenLeft = { x: left.x + 4, y: left.y - faceHeight + 4 };
+      const screenRight = { x: right.x - 4, y: right.y - faceHeight + 4 };
+      const screenBottomLeft = { x: left.x + 4, y: left.y - 3 };
+      const screenBottomRight = { x: right.x - 4, y: right.y - 3 };
+      const screen = ctx.createLinearGradient(screenLeft.x, screenLeft.y, screenRight.x, screenRight.y);
+      screen.addColorStop(0, '#0b1524');
+      screen.addColorStop(0.48, '#14283a');
+      screen.addColorStop(1, '#080f1b');
+      fillQuad([screenLeft, screenRight, screenBottomRight, screenBottomLeft], screen);
+
+      // Diffused LED spill is subtle and remains baked into the static court bitmap.
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.globalAlpha = 0.34;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 5;
+      strokeLine([screenLeft, screenRight], rgbaFromHex(color, 0.85), 1.2);
+      ctx.restore();
+
+      // Left sponsor monogram plate, central campaign copy and right-hand light motif.
+      const faceCenterY = (screenLeft.y + screenBottomLeft.y) / 2;
+      rect(ctx, screenLeft.x + 2, faceCenterY - 3, 8, 7, color);
+      rect(ctx, screenLeft.x + 3, faceCenterY - 2, 6, 1, 'rgba(255,255,255,0.65)');
+      drawPixelText(ctx, arena ? arena.teamId.slice(0, 1) : 'N', screenLeft.x + 6, faceCenterY + 2, '#ffffff', {
+        align: 'center', scale: 1, shadow: '#07101b'
+      });
+      const labelX = (screenLeft.x + screenRight.x) / 2 + 2;
+      drawPixelText(ctx, labels[panel], labelX, faceCenterY + 2, '#ffffff', {
         align: 'center',
-        shadow: '#05080f',
+        shadow: '#03070d',
         scale: 1
       });
+      const motifX = screenRight.x - 9;
+      rect(ctx, motifX, faceCenterY - 3, 5, 1, color);
+      rect(ctx, motifX + 1, faceCenterY - 1, 4, 1, rgbaFromHex(color, 0.76));
+      rect(ctx, motifX + 2, faceCenterY + 1, 3, 1, rgbaFromHex(color, 0.5));
+
+      // Individual diode glints and bottom status line make it read as an LED module.
+      const dotCount = Math.max(8, Math.floor((screenRight.x - screenLeft.x) / 5));
+      for (let dot = 0; dot < dotCount; dot += 1) {
+        const dotX = screenLeft.x + 2 + dot * ((screenRight.x - screenLeft.x - 4) / dotCount);
+        rect(ctx, dotX, screenLeft.y - 1, 1, 1, rgbaFromHex(color, 0.85));
+        rect(ctx, dotX, screenBottomLeft.y + 1, 1, 1, rgbaFromHex(color, 0.48));
+      }
+      strokeLine([screenBottomLeft, screenBottomRight], rgbaFromHex(color, 0.72), 1);
+      strokeLine([left, right], '#bbc6d2', 0.7);
+
+      // Exposed service fasteners at the panel joints.
+      for (const boltX of [left.x + 2, right.x - 3]) {
+        rect(ctx, boltX, faceCenterY - 1, 1.5, 1.5, '#c2cfdb');
+        rect(ctx, boltX + 0.5, faceCenterY - 0.5, 0.5, 0.5, '#27384d');
+      }
     }
   }
 }
-
 function drawCourtsideBench(
   ctx: CanvasRenderingContext2D,
   x: number,
