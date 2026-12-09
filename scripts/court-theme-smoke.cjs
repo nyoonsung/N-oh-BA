@@ -30,6 +30,11 @@ assert.match(renderer, /Luxury boxes and the upper concourse/, 'arena bowls shou
 assert.match(renderer, /Roof-mounted floodlights create soft pools/, 'arena ceilings should include static floodlight glow.');
 assert.match(renderer, /Center-hung four-sided video board/, 'arena environments should include a hanging multi-panel scoreboard.');
 assert.match(renderer, /Fine board grain, end joints and varnish glints/, 'wood courts should include material grain and polished finish.');
+assert.match(renderer, /function drawArenaArchitectureDetails\(/, 'arena backdrops should include extra structural lighting, pennants and side displays.');
+assert.match(renderer, /drawArenaArchitectureDetails\(ctx, arena\.primary, arena\.secondary, arena\.teamId/, 'franchise venues should receive team-colored architecture details.');
+assert.match(renderer, /function drawCourtPresentation\(/, 'the court surface should receive a cached presentation and light pass.');
+assert.match(renderer, /drawCourtPresentation\(ctx, theme, arena\)/, 'the cached court finish should be applied to every venue.');
+assert.match(renderer, /createRadialGradient\(laneCenter\.x, laneCenter\.y, 5/, 'painted key areas should use a restrained radial finish rather than a flat fill.');
 assert.match(renderer, /const stanchionLayers = new Map<string, HTMLCanvasElement>/, 'venue-specific basket padding should be cached without unbounded frame work.');
 assert.match(renderer, /getStanchionLayer\(activeArenaTeamId\)/, 'selected venue branding should be applied to the basket supports.');
 

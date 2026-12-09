@@ -315,6 +315,114 @@ function drawPalm(ctx: CanvasRenderingContext2D, x: number, y: number, scale: nu
   }
 }
 
+/**
+ * Extra static arena dressing: light shafts, championship pennants and side video displays.
+ * It is baked into the cached venue backdrop, so it adds no per-frame drawing cost.
+ */
+function drawArenaArchitectureDetails(
+  ctx: CanvasRenderingContext2D,
+  primary: string,
+  secondary: string,
+  label: string,
+  retro = false
+): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  for (const beamX of [148, 326, 614, 792]) {
+    const beam = ctx.createLinearGradient(0, 17, 0, 96);
+    beam.addColorStop(0, retro ? 'rgba(255,221,180,0.12)' : 'rgba(230,241,255,0.11)');
+    beam.addColorStop(0.52, retro ? 'rgba(255,213,160,0.055)' : 'rgba(208,228,255,0.045)');
+    beam.addColorStop(1, 'rgba(220,232,255,0)');
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(beamX - 2, 17);
+    ctx.lineTo(beamX + 2, 17);
+    ctx.lineTo(beamX + 44, 96);
+    ctx.lineTo(beamX - 44, 96);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Small hanging pennants break up the continuous seating wall without
+  // covering the center-hung scoreboard or the main spectator sections.
+  const bannerXs = [190, 286, 654, 750];
+  for (let i = 0; i < bannerXs.length; i += 1) {
+    const x = bannerXs[i];
+    rect(ctx, x + 6, 18, 2, 8, '#9aa8b9');
+    ctx.fillStyle = '#07101d';
+    ctx.fillRect(x, 25, 15, 23);
+    ctx.beginPath();
+    ctx.moveTo(x + 1, 26);
+    ctx.lineTo(x + 14, 26);
+    ctx.lineTo(x + 14, 43);
+    ctx.lineTo(x + 7, 49);
+    ctx.lineTo(x + 1, 43);
+    ctx.closePath();
+    ctx.fillStyle = i % 2 === 0 ? primary : secondary;
+    ctx.fill();
+    rect(ctx, x + 2, 28, 11, 1, 'rgba(255,255,255,0.62)');
+    drawPixelText(ctx, label.slice(0, 5), x + 7, 35, '#ffffff', { align: 'center', scale: 1, shadow: '#07101d' });
+    rect(ctx, x + 3, 40, 9, 1, rgbaFromHex('#ffffff', 0.44));
+  }
+
+  // Side-hung information screens add another readable scale cue to the bowl.
+  for (const x of [18, 862]) {
+    rect(ctx, x, 52, 58, 20, '#030812');
+    rect(ctx, x + 1, 53, 56, 1, secondary);
+    rect(ctx, x + 2, 55, 54, 14, '#101d30');
+    rect(ctx, x + 3, 56, 52, 1, rgbaFromHex(primary, 0.86));
+    drawPixelText(ctx, label.slice(0, 8), x + 29, 61, '#ffffff', { align: 'center', scale: 1, shadow: '#030812' });
+    drawPixelText(ctx, 'ARENA', x + 29, 67, secondary, { align: 'center', scale: 1 });
+    rect(ctx, x + 1, 71, 56, 1, primary);
+  }
+}
+
+/**
+ * Static court polish: elliptical overhead reflections, center-court bounce light,
+ * and a fine inner boundary trim. The entire pass is cached with the court bitmap.
+ */
+function drawCourtPresentation(ctx: CanvasRenderingContext2D, theme: CourtPalette, arena?: FranchiseArena): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  if (theme.surface === 'wood' || theme.surface === 'retro') {
+    for (const worldXPosition of [190, 600, 1010]) {
+      const center = pt(worldXPosition, 300);
+      const light = ctx.createRadialGradient(center.x, center.y, 3, center.x, center.y, 136);
+      light.addColorStop(0, 'rgba(255,247,222,0.17)');
+      light.addColorStop(0.34, 'rgba(255,239,205,0.085)');
+      light.addColorStop(0.72, 'rgba(255,229,183,0.025)');
+      light.addColorStop(1, 'rgba(255,229,183,0)');
+      ctx.fillStyle = light;
+      ctx.beginPath();
+      ctx.ellipse(center.x, center.y, 132, 38, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  const center = pt(WORLD_WIDTH / 2, WORLD_HEIGHT / 2);
+  const centerLight = ctx.createRadialGradient(center.x, center.y, 6, center.x, center.y, 92);
+  centerLight.addColorStop(0, rgbaFromHex(arena?.primary ?? theme.centerText, 0.13));
+  centerLight.addColorStop(0.48, rgbaFromHex(arena?.secondary ?? theme.apronStripe, 0.055));
+  centerLight.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = centerLight;
+  ctx.beginPath();
+  ctx.arc(center.x, center.y, 92, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // A subtle second edge catches the light and makes the playing surface read as
+  // a finished, inset floor rather than a flat rectangle.
+  polyline(ctx, [[10, 10], [WORLD_WIDTH - 10, 10], [WORLD_WIDTH - 10, WORLD_HEIGHT - 10], [10, WORLD_HEIGHT - 10], [10, 10]]);
+  ctx.strokeStyle = rgbaFromHex(arena?.secondary ?? theme.wallAccent, 0.34);
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  polyline(ctx, [[14, 14], [WORLD_WIDTH - 14, 14], [WORLD_WIDTH - 14, WORLD_HEIGHT - 14], [14, WORLD_HEIGHT - 14], [14, 14]]);
+  ctx.strokeStyle = 'rgba(255,250,232,0.22)';
+  ctx.lineWidth = 0.7;
+  ctx.stroke();
+}
+
 function getBackdropLayer(themeId: CourtThemeId = activeCourtTheme): HTMLCanvasElement {
   const cached = backdropLayers.get(themeId);
   if (cached) return cached;
@@ -397,6 +505,10 @@ function getBackdropLayer(themeId: CourtThemeId = activeCourtTheme): HTMLCanvasE
       rect(ctx, lightX - 7, 5, 14, 3, retro ? '#e6c08c' : '#dce6f0');
       rect(ctx, lightX - 4, 8, 8, 1, '#fff8dc');
     }
+
+    drawArenaArchitectureDetails(ctx, retro ? '#b98b63' : '#dce6f0', retro ? '#e6c08c' : '#9cb6d2', retro ? 'CLASSIC' : 'N-OH', retro);
+
+
 
     // Center-hung scoreboard and lower LED fascia.
     rect(ctx, 408, 0, 4, 8, retro ? '#a77a54' : '#899bb3');
@@ -764,6 +876,10 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, ar
     ctx.fill();
   }
 
+  drawCourtPresentation(ctx, theme, arena);
+
+
+
   const LINE = theme.lines;
   const strokeLine = (points: Array<[number, number]>, width = 2, color = LINE): void => {
     polyline(ctx, points);
@@ -780,7 +896,13 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, ar
     const ftX = baseX + f * LANE_LENGTH;
     void laneEnd;
     polygon(ctx, [[baseX, 300 - LANE_HALF_WIDTH], [ftX, 300 - LANE_HALF_WIDTH], [ftX, 300 + LANE_HALF_WIDTH], [baseX, 300 + LANE_HALF_WIDTH]]);
-    ctx.fillStyle = hoop === HOOPS.left ? theme.laneHome : theme.laneAway;
+    const laneCenter = pt((baseX + ftX) / 2, 300);
+    const laneColor = hoop === HOOPS.left ? theme.laneHome : theme.laneAway;
+    const laneGlow = ctx.createRadialGradient(laneCenter.x, laneCenter.y, 5, laneCenter.x, laneCenter.y, 96);
+    laneGlow.addColorStop(0, laneColor);
+    laneGlow.addColorStop(0.72, laneColor);
+    laneGlow.addColorStop(1, rgbaFromHex(arena?.primary ?? theme.wallAccent, 0.12));
+    ctx.fillStyle = laneGlow;
     ctx.fill();
     polygon(ctx, [[baseX, 300 - LANE_HALF_WIDTH + 6], [ftX - f * 6, 300 - LANE_HALF_WIDTH + 6], [ftX - f * 6, 300 + LANE_HALF_WIDTH - 6], [baseX, 300 + LANE_HALF_WIDTH - 6]]);
     ctx.fillStyle = 'rgba(0,0,0,0.08)';
@@ -1031,6 +1153,10 @@ function getFranchiseBackdropLayer(arena: FranchiseArena): HTMLCanvasElement {
     rect(ctx, lightX - 7, 5, 14, 3, '#dce6f0');
     rect(ctx, lightX - 4, 8, 8, 1, '#fff8dc');
   }
+
+  drawArenaArchitectureDetails(ctx, arena.primary, arena.secondary, arena.teamId, arena.style === 'heritage' || arena.style === 'classic');
+
+
 
   // Venue-specific silhouettes keep the thirty arenas from becoming recolors of one room.
   ctx.strokeStyle = rgbaFromHex(arena.secondary, 0.48);
