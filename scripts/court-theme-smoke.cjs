@@ -23,10 +23,20 @@ assert.match(renderer, /function getFranchiseBackdropLayer\(/, 'team-specific ar
 assert.match(renderer, /arena\.centerMark/, 'each NBA arena should render its franchise center mark.');
 assert.equal((arenas.match(/arenaName: '/g) || []).length, 30, 'All thirty NBA franchises need their own arena metadata.');
 assert.match(renderer, /export function drawCourtPreview\(/, 'the picker should use actual rendered court previews');
+assert.match(renderer, /export function drawArenaCourtPreview\(/, 'each NBA franchise needs its own arena preview.');
 assert.match(renderer, /drawCrowd\(ctx, game\.gameTime, Math\.min\(1, excitement\), camX, game\.networkMode, activeCourtTheme, activeArenaTeamId\)/, 'the selected franchise venue should be applied to every league render.');
 assert.match(renderer, /themeId !== 'arena' && themeId !== 'retro'/, 'outdoor venues should not draw indoor spectators');
 
-assert.equal((main.match(/class="court-theme-options"/g) || []).length, 2, 'the picker should be available in practice/PVP and league screens');
+assert.equal((main.match(/class="court-theme-options"/g) || []).length, 2, 'the five original themes should be selectable in both practice and training.');
+assert.equal((main.match(/class="court-arena-options"/g) || []).length, 2, 'NBA arena selectors should be available in both practice and training.');
+assert.ok(main.includes('data-arena-team='), 'NBA teams should be rendered as selectable arena cards.');
+assert.ok(main.includes('drawArenaCourtPreview(canvas, canvas.dataset.arenaPreview'), 'the picker should render a preview for each franchise arena.');
+assert.ok(main.includes("COURT_ARENA_STORAGE_KEY = 'n-oh-ba-practice-arena'"), 'the selected arena should persist across visits.');
+assert.ok(main.includes('function chooseArenaTeam(teamId: string)'), 'selecting an arena should update the active court.');
+assert.ok(main.includes("mode === 'practice' ? selectedArenaTeamId : null"), 'practice games should use the selected franchise arena, but PVP should not override its synchronized court.');
+assert.ok(main.includes('setArenaTeam(selectedArenaTeamId)'), 'training should use the same selected arena as practice.');
+assert.ok(main.includes('training-court-picker'), 'the training screen must expose the venue selector.');
+assert.ok(main.includes('league-venue-info'), 'league mode should explain that schedule-driven home and road venues override practice choices.');
 assert.match(main, /COURT_THEME_STORAGE_KEY/, "the player's selected court should persist");
 assert.match(main, /data-court-preview/, 'the picker should render visual previews');
 assert.match(main, /courtTheme: selectedCourtTheme/, 'PVP clients should announce their selected venue');
@@ -45,5 +55,6 @@ assert.match(worker, /courtTheme: home\.courtTheme/, 'server should synchronize 
 assert.match(arenas, /GSW: \{ teamId: 'GSW', arenaName: 'Chase Center'/, 'Golden State home games must use Chase Center.');
 assert.match(arenas, /BOS: \{ teamId: 'BOS', arenaName: 'TD Garden'/, 'Boston home games must use TD Garden.');
 assert.match(arenas, /LAL: \{ teamId: 'LAL', arenaName: 'Crypto\.com Arena'/, 'Lakers home games must use Crypto.com Arena.');
+assert.match(arenas, /NYK: \{ teamId: 'NYK', arenaName: 'Madison Square Garden'/, 'Knicks home games must use Madison Square Garden.');
 
-console.log('Court regression checks passed: five optional environments, 30 NBA venues, team-specific courts and arena bowls, seven home and seven road games, correct uniforms, cached layers, and unchanged PVP venue synchronization.');
+console.log('Court regression checks passed: five original themes, 30 selectable NBA arenas in practice and training, persisted venue selection, schedule-driven league home/road venues, team-specific previews, home/away uniforms, and PVP venue isolation.');
