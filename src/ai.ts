@@ -450,6 +450,14 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number, output?:
   }
   if (!mark) return intent;
   const guardingBall = mark.hasBall;
+  // A successful pump fake can bait the on-ball defender into a mistimed contest.
+  if (guardingBall && mark.pumpFakeTimer > 0 && mark.pumpFakeSucceeded &&
+      distanceSquared2D(actor.x, actor.y, mark.x, mark.y) < (145 * COURT_SCALE) ** 2 && actor.cooldown <= 0) {
+    if (gameRandom() < 0.34 + ctx.skill * 0.28) {
+      intent.action = 'block';
+      return intent;
+    }
+  }
   // Low-skill defenders leave more breathing room instead of shadowing perfectly.
   const sag = guardingBall ? 0.13 + (1 - ctx.skill) * 0.06 : 0.38;
   const offset = (guardingBall ? 31 + (1 - ctx.skill) * 16 : 42 + (1 - ctx.skill) * 14) * COURT_SCALE;
