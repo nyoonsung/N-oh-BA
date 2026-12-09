@@ -559,28 +559,7 @@ export class GameEngine {
       else {
         // Opponent movement scales with its selected AI skill in every mode.
         const movementMultiplier = actor.team === 1 && !this.networkMode ? 0.88 + this.cpuSkill * 0.12 : 1;
-        const moveStartX = actor.x;
-        const moveStartY = actor.y;
         moveActor(actor, moveX, moveY, dt, turbo, this.onFireTeam === actor.team, movementMultiplier);
-        if (actor.dribbleGathered) {
-          const movedX = actor.x - moveStartX;
-          const movedY = actor.y - moveStartY;
-          const movedDistance = Math.hypot(movedX, movedY);
-          const allowedDistance = Math.min(movedDistance, actor.pumpFakeStepDistanceRemaining);
-          if (movedDistance > allowedDistance && movedDistance > 0) {
-            const ratio = allowedDistance / movedDistance;
-            actor.x = moveStartX + movedX * ratio;
-            actor.y = moveStartY + movedY * ratio;
-          }
-          actor.pumpFakeStepDistanceRemaining = Math.max(0, actor.pumpFakeStepDistanceRemaining - allowedDistance);
-          actor.pumpFakeStepsRemaining = Math.min(2, Math.ceil(actor.pumpFakeStepDistanceRemaining / PUMP_FAKE_STEP_LENGTH - 1e-8));
-          if (actor.pumpFakeStepDistanceRemaining <= 1e-6) {
-            actor.pumpFakeStepDistanceRemaining = 0;
-            actor.pumpFakeStepsRemaining = 0;
-            actor.vx = 0;
-            actor.vy = 0;
-          }
-        }
       }
     }
     separateActors(this.actors);
