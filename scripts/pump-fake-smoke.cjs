@@ -52,7 +52,8 @@ assert.match(game, /actor\.shootInputPending = true/, 'A shot press must first e
 assert.match(game, /actor\.shootInputElapsed >= PUMP_FAKE_TAP_THRESHOLD_SECONDS/, 'A held press must transition to a real shot.');
 assert.match(game, /if \(wasShortTap\) this\.beginPumpFake\(actor\)/, 'A short press must start a pump fake.');
 assert.match(game, /actor\.pumpFakeStepsRemaining = 2/, 'A pump fake must grant exactly two steps.');
-assert.match(game, /actor\.pumpFakeStepDistanceRemaining = PUMP_FAKE_STEP_LENGTH \* 2/, 'The two-step distance budget must be enforced.');
+assert.match(game, /actor\.pumpFakeStepDistanceRemaining = PUMP_FAKE_STEP_LENGTH \* 2/, 'The two-step distance budget must be initialized.');
+assert.match(physics, /const allowedDistance = Math\.min\(movedDistance, actor\.pumpFakeStepDistanceRemaining\)/, 'Shared physics must enforce the two-step cap in both authoritative and predicted movement.');
 assert.match(game, /carrier\.pumpFakeStealShield > 0/, 'A successful fake must be able to spoil a steal attempt.');
 assert.match(game, /shooter\.pumpFakeBlockShield > 0/, 'A successful fake must be able to spoil a gather block.');
 assert.match(game, /flightShooter\.pumpFakeBlockShield > 0/, 'The block shield must also protect the early ball-flight window.');
