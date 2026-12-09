@@ -1376,7 +1376,6 @@ function drawNetAndFrontRim(ctx: CanvasRenderingContext2D, hoop: typeof HOOPS.le
     ctx.drawImage(getRimGlowSprite(), rim.x - 28, cy - 15);
     ctx.restore();
   }
-  const bottomR = rx * 0.55;
   for (let i = 0; i <= NET_DIVISIONS; i += 1) {
     const angle = Math.PI * i / NET_DIVISIONS;
     const wobble = Math.sin(game.gameTime * 22 + i) * sway * 2;
