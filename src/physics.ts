@@ -1,7 +1,7 @@
 import { gameRandom } from './random';
 import {
-  BACKBOARD_HALF_WIDTH, BACKBOARD_OFFSET, BACKBOARD_Z_MAX, BACKBOARD_Z_MIN, BALL_RADIUS, GRAVITY, HOOPS,
-  PLAYER_RADIUS, RIM_RADIUS, RIM_TUBE, WORLD_HEIGHT, WORLD_WIDTH, clamp, distance2D, type TeamId
+  BACKBOARD_HALF_WIDTH, BACKBOARD_OFFSET, BACKBOARD_Z_MAX, BACKBOARD_Z_MIN, BALL_RADIUS, COURT_SCREEN_WIDTH, GRAVITY, HOOPS,
+  PLAYER_RADIUS, RIM_RADIUS, RIM_TUBE, WORLD_HEIGHT, WORLD_WIDTH, Z_SCALE, clamp, distance2D, type TeamId
 } from './constants';
 import type { PlayerProfile } from './players';
 import type { DunkStyle } from './dunking';
@@ -200,8 +200,8 @@ export function attachBall(ball: Ball, actor: Actor): void {
 }
 
 /** World offsets that keep a carried ball glued to the sprite's hand. */
-const X_PER_PX = 1 / 0.71;
-const Z_PER_PX = 1 / 0.78;
+const X_PER_PX = WORLD_WIDTH / COURT_SCREEN_WIDTH;
+const Z_PER_PX = 1 / Z_SCALE;
 
 export function updateHeldBall(ball: Ball, owner: Actor): void {
   const side = owner.view === 'side';

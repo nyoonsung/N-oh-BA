@@ -8,12 +8,23 @@ const main = fs.readFileSync('src/main.ts', 'utf8');
 const worker = fs.readFileSync('worker/index.ts', 'utf8');
 const arenas = fs.readFileSync('src/franchise-arenas.ts', 'utf8');
 const league = fs.readFileSync('src/league.ts', 'utf8');
+const constants = fs.readFileSync('src/constants.ts', 'utf8');
+const physics = fs.readFileSync('src/physics.ts', 'utf8');
 
 const themeIds = ['arena', 'beach', 'city', 'worn', 'retro'];
 for (const id of themeIds) {
   assert.match(renderer, new RegExp("id: '" + id + "'"), 'renderer should define the ' + id + ' environment');
 }
 assert.match(renderer, /export type CourtThemeId/, 'court themes should use a closed TypeScript union');
+assert.match(constants, /COURT_SCREEN_LEFT = 26/, 'the widened court should retain a visible left scene margin.');
+assert.match(constants, /COURT_SCREEN_WIDTH = 907/, 'the court should receive an approximately eight-percent proportional width increase.');
+assert.match(constants, /COURT_SCREEN_TOP = 102/, 'the enlarged court should remain below the arena fascia.');
+assert.match(constants, /COURT_SCREEN_SPAN = 231/, 'the court depth should grow proportionally with its width.');
+assert.match(constants, /Z_SCALE = 0\.84/, 'vertical object projection should stay aligned with the enlarged floor.');
+assert.match(renderer, /const left = COURT_SCREEN_LEFT - 14 \* depth/, 'court projection should use the enlarged screen-space footprint.');
+assert.match(renderer, /const right = COURT_SCREEN_LEFT \+ COURT_SCREEN_WIDTH \+ 14 \* depth/, 'court projection should preserve symmetric perspective expansion.');
+assert.match(physics, /const X_PER_PX = WORLD_WIDTH \/ COURT_SCREEN_WIDTH/, 'held-ball hand offsets should track the updated court projection.');
+assert.match(physics, /const Z_PER_PX = 1 \/ Z_SCALE/, 'held-ball height offsets should track the updated vertical projection.');
 assert.match(renderer, /const COURT_PALETTES: Record<CourtThemeId, CourtPalette>/, 'each court should have its own surface and color palette');
 assert.match(renderer, /const courtLayers = new Map<CourtThemeId, HTMLCanvasElement>/, 'static themed court layers should be cached');
 assert.match(renderer, /function drawCourtLayer\(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, arena\?: FranchiseArena\)/, 'franchise court rendering should be isolated from game simulation.');

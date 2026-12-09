@@ -1,6 +1,6 @@
 import {
-  BACKBOARD_HALF_WIDTH, BACKBOARD_OFFSET, BACKBOARD_Z_MAX, BACKBOARD_Z_MIN, BALL_RADIUS, COURT_SCREEN_SPAN,
-  COURT_SCREEN_TOP, HOOPS, LANE_HALF_WIDTH, LANE_LENGTH, RIM_RADIUS, RIM_Z, SCENE_WIDTH, TEAM_COLORS, THREE_POINT_CORNER_Y,
+  BACKBOARD_HALF_WIDTH, BACKBOARD_OFFSET, BACKBOARD_Z_MAX, BACKBOARD_Z_MIN, BALL_RADIUS, COURT_SCREEN_LEFT,
+  COURT_SCREEN_SPAN, COURT_SCREEN_TOP, COURT_SCREEN_WIDTH, HOOPS, LANE_HALF_WIDTH, LANE_LENGTH, RIM_RADIUS, RIM_Z, SCENE_WIDTH, TEAM_COLORS, THREE_POINT_CORNER_Y,
   THREE_POINT_RADIUS, VIEW_HEIGHT, VIEW_WIDTH, WORLD_HEIGHT, WORLD_WIDTH, Z_SCALE, clamp, formatClock
 } from './constants';
 import { drawPixelText } from './pixel-font';
@@ -24,8 +24,8 @@ function depthFactor(y: number): number {
 
 export function worldX(x: number, y = WORLD_HEIGHT / 2): number {
   const depth = depthFactor(y);
-  const left = 60 - 14 * depth;
-  const right = 900 + 14 * depth;
+  const left = COURT_SCREEN_LEFT - 14 * depth;
+  const right = COURT_SCREEN_LEFT + COURT_SCREEN_WIDTH + 14 * depth;
   return left + (x / WORLD_WIDTH) * (right - left);
 }
 
@@ -1852,7 +1852,7 @@ function drawBackboardAndBackRim(ctx: CanvasRenderingContext2D, hoop: typeof HOO
   ctx.beginPath(); ctx.moveTo(bracket.x, bracket.y + shake); ctx.lineTo(rimBack.x, rimBack.y + shake); ctx.stroke();
   // Back half of the rim.
   const rim = pt(hoop.x, 300, RIM_Z);
-  const rx = RIM_RADIUS * 0.69;
+  const rx = RIM_RADIUS * COURT_SCREEN_WIDTH / WORLD_WIDTH;
   const ry = RIM_RADIUS * COURT_SCREEN_SPAN / WORLD_HEIGHT;
   ctx.strokeStyle = '#8f2f22';
   ctx.lineWidth = 3;
@@ -1870,7 +1870,7 @@ function drawNetAndFrontRim(ctx: CanvasRenderingContext2D, hoop: typeof HOOPS.le
   const rim = pt(hoop.x, 300, RIM_Z);
   const shake = Math.sin(game.gameTime * 60) * (game.rimShake[hoop.x] ?? 0) * 1.5;
   const sway = game.netSway[hoop.x] ?? 0;
-  const rx = RIM_RADIUS * 0.69;
+  const rx = RIM_RADIUS * COURT_SCREEN_WIDTH / WORLD_WIDTH;
   const ry = RIM_RADIUS * COURT_SCREEN_SPAN / WORLD_HEIGHT;
   const cy = rim.y + shake;
   const depth = 19 + sway * 6;

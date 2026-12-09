@@ -26,10 +26,12 @@ export const LANE_LENGTH = 190;
 export const LANE_HALF_WIDTH = 80;
 export const PLAYER_RADIUS = 13;
 
-/** Screen projection of the court. */
-export const COURT_SCREEN_TOP = 112;
-export const COURT_SCREEN_SPAN = 214;
-export const Z_SCALE = 0.78;
+/** Screen-space court footprint: proportionally enlarged while game-world physics stays unchanged. */
+export const COURT_SCREEN_LEFT = 26;
+export const COURT_SCREEN_WIDTH = 907;
+export const COURT_SCREEN_TOP = 102;
+export const COURT_SCREEN_SPAN = 231;
+export const Z_SCALE = 0.84;
 
 export const HOOPS = {
   left: { x: HOOP_X_OFFSET, y: 300, z: RIM_Z, facing: 1 as const },
