@@ -33,6 +33,15 @@ assert.match(renderer, /const stanchionLayers = new Map<string, HTMLCanvasElemen
 assert.match(renderer, /getStanchionLayer\(activeArenaTeamId\)/, 'selected venue branding should be applied to the basket supports.');
 
 assert.match(renderer, /arena\.centerMark/, 'each NBA arena should render its franchise center mark.');
+assert.match(renderer, /function drawCourtsideBillboards\(/, 'both sidelines should have venue-branded LED advertising boards.');
+assert.match(renderer, /function drawCourtsideBench\(/, 'the playable court should be framed by visible home and away benches.');
+assert.match(renderer, /function drawCourtsideCamera\(/, 'courtside broadcast camera rigs should be part of the static arena scene.');
+assert.match(renderer, /Soft arena floodlight pools/, 'arena floor should receive cached overhead light pools and edge shading.');
+assert.match(renderer, /drawCourtsideBillboards\(ctx, theme, arena\)/, 'billboards should follow both classic and franchise venue palettes.');
+assert.match(renderer, /drawCourtsideBench\(ctx, 390, WORLD_HEIGHT \+ 33/, 'home and away benches should stay outside the playable boundary.');
+assert.match(renderer, /drawCourtsideCamera\(ctx, 235, WORLD_HEIGHT \+ 42/, 'broadcast camera props should be outside the playable court.');
+assert.match(renderer, /const tableTop = 350;/, 'the lower presentation fascia should leave room for court-side scene elements.');
+
 assert.equal((arenas.match(/arenaName: '/g) || []).length, 30, 'All thirty NBA franchises need their own arena metadata.');
 assert.match(renderer, /export function drawCourtPreview\(/, 'the picker should use actual rendered court previews');
 assert.match(renderer, /export function drawArenaCourtPreview\(/, 'each NBA franchise needs its own arena preview.');
