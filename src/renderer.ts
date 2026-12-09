@@ -715,6 +715,18 @@ export function drawCourtPreview(canvas: HTMLCanvasElement, themeId: CourtThemeI
   ctx.drawImage(getCourtLayer(themeId), 0, 0, SCENE_WIDTH, VIEW_HEIGHT, 0, backdropHeight, canvas.width, canvas.height - backdropHeight);
 }
 
+/** Paint a compact, true-to-render preview of one NBA franchise's court and arena bowl. */
+export function drawArenaCourtPreview(canvas: HTMLCanvasElement, teamId: string): void {
+  const arena = getFranchiseArena(teamId);
+  const ctx = canvas.getContext('2d');
+  if (!ctx || !arena) return;
+  ctx.imageSmoothingEnabled = false;
+  const backdropHeight = Math.max(12, Math.round(canvas.height * 0.25));
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(getFranchiseBackdropLayer(arena), 0, 0, BACKDROP_WIDTH, 100, 0, 0, canvas.width, backdropHeight);
+  ctx.drawImage(getFranchiseCourtLayer(teamId), 0, 0, SCENE_WIDTH, VIEW_HEIGHT, 0, backdropHeight, canvas.width, canvas.height - backdropHeight);
+}
+
 function drawCrowd(ctx: CanvasRenderingContext2D, time: number, excitement: number, camX: number, lowCost = false, themeId: CourtThemeId = activeCourtTheme, arenaTeamId: string | null = activeArenaTeamId): void {
   const offset = Math.round(camX * 0.8);
   const arena = getFranchiseArena(arenaTeamId);
