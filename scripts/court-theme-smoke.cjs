@@ -7,6 +7,7 @@ const renderer = fs.readFileSync('src/renderer.ts', 'utf8');
 const main = fs.readFileSync('src/main.ts', 'utf8');
 const worker = fs.readFileSync('worker/index.ts', 'utf8');
 const arenas = fs.readFileSync('src/franchise-arenas.ts', 'utf8');
+const league = fs.readFileSync('src/league.ts', 'utf8');
 
 const themeIds = ['arena', 'beach', 'city', 'worn', 'retro'];
 for (const id of themeIds) {
@@ -35,6 +36,9 @@ assert.match(main, /const isRoadGame = venueTeamId !== home\.id/, 'league road g
 assert.match(main, /getTeamRoster\(home\.id, isRoadGame \? 'icon' : 'association'\)/, 'the user franchise should wear its away kit on road games.');
 assert.match(main, /getTeamRoster\(away\.id, isRoadGame \? 'association' : 'icon'\)/, 'the opponent should wear its home kit when hosting.');
 assert.match(main, /setArenaTeam\(venueTeamId\)/, 'the renderer should use the actual home team arena instead of the lobby court preference.');
+assert.match(league, /fixtures:opponents\.map\(\(opponent,index\)=>\(\{[\s\S]*?isHome:/, 'regular-season fixtures must store home and road venues.');
+assert.match(league, /fixtures: season\.fixtures\.map\(\(fixture, index\) => \(\{[\s\S]*?isHome: typeof fixture\.isHome === 'boolean'/, 'existing league saves must be upgraded to a balanced home and road schedule.');
+assert.match(league, /const teamBHosts = series\.bestOf === 3[\s\S]*?gamesPlayed === 1[\s\S]*?gamesPlayed === 2 \|\| gamesPlayed === 3/, 'postseason venues must follow a 2-1 or 2-2-1 home-court rotation.');
 
 assert.match(worker, /VALID_COURT_THEMES = new Set\(\['arena', 'beach', 'city', 'worn', 'retro'\]\)/, 'server should validate supported venue IDs');
 assert.match(worker, /courtTheme: home\.courtTheme/, 'server should synchronize the host venue to both PVP clients');
