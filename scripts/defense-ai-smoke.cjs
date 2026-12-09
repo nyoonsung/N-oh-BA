@@ -73,7 +73,14 @@ assert.match(gameSource, /0\.88 \+ this\.cpuSkill \* 0\.12/);
 assert.match(gameSource, /chanceBase -= \(1 - this\.cpuSkill\) \* 0\.18/);
 assert.match(gameSource, /boostAiDifficulty\(Math\.max\(0\.08, Math\.min\(1, Number\.isFinite\(cpuSkill\) \? cpuSkill : CPU_SKILL\)\)\)/);
 assert.match(gameSource, /this\.cpuSkill = boostAiDifficulty\(0\.52\)/);
-assert.match(aiSource, /const threshold = 1\.02 - ctx\.skill \* 0\.12/);
+assert.match(aiSource, /const threshold = 0\.94 - ctx\.skill \* 0\.12/);
+assert.match(aiSource, /screener\.aiMode = 'screen'/, 'AI must coordinate a high screen.');
+assert.match(aiSource, /actor\.aiMode = 'use-screen'/, 'Ball handlers must use teammate screens.');
+assert.match(aiSource, /actor\.aiMode = 'roll'/, 'Screeners must roll toward the rim.');
+assert.match(aiSource, /actor\.aiMode = 'cut'/, 'Wings must make back-door cuts.');
+assert.match(aiSource, /helpDefenders >= 2/, 'Ball handlers must recognize help defense and kick out.');
+assert.match(aiSource, /receiver\.aiMode === 'cut' \|\| receiver\.aiMode === 'roll'/, 'AI must recognize cutting and rolling pass targets.');
+assert.match(aiSource, /shooterSkill >= 6/, 'AI must use the improved perimeter-shooting threshold.');
 assert.match(gameSource, /blockGatherReach\(userControlled\)/);
 assert.match(gameSource, /getShooterBlockChanceMultiplier\(shooter\.profile\.appearance\.heightScale, shooter\.profile\.stats\.speed\)/,
   "Gather blocks must be reduced by the shooter's height and agility.");
