@@ -50,7 +50,8 @@ assert.equal((arenas.match(/arenaName: '/g) || []).length, 30, 'All thirty NBA f
 assert.match(renderer, /export function drawCourtPreview\(/, 'the picker should use actual rendered court previews');
 assert.match(renderer, /export function drawArenaCourtPreview\(/, 'each NBA franchise needs its own arena preview.');
 assert.match(renderer, /drawCrowd\(ctx, game\.gameTime, Math\.min\(1, excitement\), camX, game\.networkMode, activeCourtTheme, activeArenaTeamId\)/, 'the selected franchise venue should be applied to every league render.');
-assert.match(renderer, /themeId !== 'arena' && themeId !== 'retro'/, 'outdoor venues should not draw indoor spectators');
+assert.match(renderer, /const indoor = !!arena \|\| themeId === 'arena' \|\| themeId === 'retro'/, 'only indoor venues should use the cached spectator layer; outdoor themes should show their scenery only.');
+assert.match(renderer, /: getBackdropLayer\(themeId\)/, 'outdoor themes should reuse their scenery background without an indoor crowd.');
 
 assert.equal((main.match(/class="court-theme-options"/g) || []).length, 2, 'the five original themes should be selectable in both practice and training.');
 assert.equal((main.match(/class="court-arena-options"/g) || []).length, 2, 'NBA arena selectors should be available in both practice and training.');
