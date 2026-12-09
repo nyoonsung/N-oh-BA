@@ -20,6 +20,12 @@ assert.match(main,/PVP_MAX_LOCAL_PREDICTION_FRAMES = 18/,'local movement predict
 assert.match(main,/moveActor\(predicted, input\.moveX, input\.moveY, FIXED_DT, input\.turbo/,'prediction must use the same movement physics as authoritative play.');
 assert.match(main,/renderGame\(context!, game, getPvpPredictedLocalActor\(\)\)/,'PVP rendering should draw the predicted local actor.');
 assert.match(renderer,/predictedLocalActor/,'renderer should use the predicted local actor for the sprite, shadow, camera and held ball.');
+assert.match(renderer, /getSoftShadowSprite\(\)/, 'player and ball shadows should share a pre-rendered soft shadow sprite.');
+assert.match(renderer, /getBallGlowSprite\(\)/, 'live shots and passes should use a cached ball light sprite.');
+assert.match(renderer, /getScoreFlashSprite\(\)/, 'score flashes should use a cached soft light overlay instead of a full white fill.');
+assert.match(renderer, /getFranchiseCrowdLayer\(arena\)/, 'offline franchise games should reuse the cached crowd image.');
+assert.match(renderer, /getPvpCrowdLayer\(themeId\)/, 'indoor classic themes should reuse a cached crowd image.');
+assert.match(renderer, /SCOREBOARD_TEAM_INDICES/, 'scoreboard drawing should not allocate a team-index array each frame.');
 assert.match(renderer, /function drawArenaScoreboard\(/, 'center-hung arena scores should update using current match state.');
 assert.ok(main.includes('getPvpFrameReleaseTime('),'the simulation should use a shared server-clock frame timeline.');
 assert.match(main,/estimateServerClockOffsetMs/,'clients should estimate the room-clock offset.');
@@ -38,7 +44,7 @@ assert.match(main, /type: 'input-batch', frames/, 'client should send batched in
 assert.match(main, /message\.type === 'frames'/, 'client should accept batched authoritative frames');
 assert.match(main, /PVP_RENDER_INTERVAL = 1000 \/ 60/, 'PVP rendering should be capped at 60 FPS');
 assert.match(main, /PVP_REDUCED_RENDER_INTERVAL = 1000 \/ 30/, 'PVP should reduce draw submissions during sustained device overload');
-assert.match(main, /function observePvpRenderLoad\(elapsed: number\)/, 'PVP draw rate should adapt to sustained frame pressure');
+assert.match(main, /function observePvpRenderLoad\(elapsed: number, renderCostMs = 0\)/, 'PVP draw rate should adapt using measured render cost');
 
 assert.ok(main.includes('function startFrameLoop(): void'), 'the game loop should start only when gameplay becomes active.');
 assert.ok(main.includes('function stopFrameLoop(): void'), 'the game loop should be stoppable when gameplay is idle.');
@@ -55,7 +61,7 @@ assert.ok(quarterContinueStart >= 0 && main.slice(quarterContinueStart, quarterC
 assert.ok(main.includes("      renderGame(context!, game);\n    }\n    stopFrameLoop();\n    return;\n  }\n  accumulator +="), 'non-network matches should stop rendering while waiting at the quarter break.');
 
 assert.match(main, /pvpStableFrameSeconds >= 3/, 'full draw rate should recover only after sustained stable frames');
-assert.match(main, /observePvpRenderLoad\(elapsed\)/, 'PVP frame pressure should be sampled in the main loop');
+assert.match(main, /observePvpRenderLoad\(elapsed, renderCostMs\)/, 'PVP frame pressure should include measured drawing cost');
 assert.match(main, /GAME_RENDER_INTERVAL = 1000 \/ 60/, 'all other game modes should render at no more than 60 FPS');
 assert.match(main, /timestamp - lastGameRenderTimestamp < GAME_RENDER_INTERVAL/, 'non-PVP render work should be skipped between display frames');
 assert.ok(main.indexOf('while (accumulator >= FIXED_DT)') < main.indexOf('timestamp - lastGameRenderTimestamp < GAME_RENDER_INTERVAL'), 'fixed-step simulation should continue before the render cap check');
