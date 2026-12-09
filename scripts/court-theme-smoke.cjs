@@ -34,6 +34,8 @@ assert.match(renderer, /getStanchionLayer\(activeArenaTeamId\)/, 'selected venue
 
 assert.match(renderer, /arena\.centerMark/, 'each NBA arena should render its franchise center mark.');
 assert.match(renderer, /function drawCourtsideBillboards\(/, 'both sidelines should have venue-branded LED advertising boards.');
+assert.match(renderer, /function drawArenaScoreboard\(/, 'arena center-hung scoreboard should show the live match score.');
+assert.match(renderer, /drawArenaScoreboard\(ctx, game, camX\)/, 'the live arena scoreboard should follow arena parallax without changing the match camera.');
 assert.match(renderer, /function drawCourtsideBench\(/, 'the playable court should be framed by visible home and away benches.');
 assert.match(renderer, /function drawCourtsideCamera\(/, 'courtside broadcast camera rigs should be part of the static arena scene.');
 assert.match(renderer, /Soft arena floodlight pools/, 'arena floor should receive cached overhead light pools and edge shading.');
