@@ -417,7 +417,7 @@ function drawCourtsideBillboards(
   arena?: FranchiseArena
 ): void {
   const labels = arena
-    ? [arena.teamId, arena.city, arena.arenaName.toUpperCase(), 'HOME COURT', arena.teamId, arena.city, arena.arenaName.toUpperCase()]
+    ? [arena.teamId, arena.city.slice(0, 11), arena.centerMark.slice(0, 11), 'HOME COURT', arena.teamId, arena.city.slice(0, 11), arena.arenaName.toUpperCase().slice(0, 11)]
     : ['N-OH-BA', 'HOME COURT', '3 ON 3', 'N-OH-BA', 'HOME COURT', 'ARENA LIVE', 'N-OH-BA'];
   const rows = [-18, WORLD_HEIGHT + 18];
 
@@ -459,7 +459,7 @@ function drawCourtsideBillboards(
       drawPixelText(ctx, labels[panel], centerX, centerY, '#ffffff', {
         align: 'center',
         shadow: '#05080f',
-        scale: panel === 2 || labels[panel].length > 11 ? 1 : 1
+        scale: 1
       });
     }
   }
@@ -777,10 +777,10 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, ar
   drawCourtsideBillboards(ctx, theme, arena);
   const homeColor = arena?.primary ?? theme.wallAccent;
   const awayColor = arena?.secondary ?? theme.apronStripe;
-  drawCourtsideBench(ctx, 390, WORLD_HEIGHT + 33, homeColor, awayColor, 'HOME');
-  drawCourtsideBench(ctx, 810, WORLD_HEIGHT + 33, awayColor, homeColor, 'AWAY');
-  drawCourtsideCamera(ctx, 235, WORLD_HEIGHT + 42, awayColor);
-  drawCourtsideCamera(ctx, 965, WORLD_HEIGHT + 42, homeColor);
+  drawCourtsideBench(ctx, 390, WORLD_HEIGHT + 40, homeColor, awayColor, 'HOME');
+  drawCourtsideBench(ctx, 810, WORLD_HEIGHT + 40, awayColor, homeColor, 'AWAY');
+  drawCourtsideCamera(ctx, 235, WORLD_HEIGHT + 35, awayColor);
+  drawCourtsideCamera(ctx, 965, WORLD_HEIGHT + 35, homeColor);
 
 
 
