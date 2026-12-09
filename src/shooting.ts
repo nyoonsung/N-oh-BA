@@ -37,7 +37,7 @@ export function getLayupChanceBase(distance: number, dunkSkill: number): number 
   const safeDunkSkill = Number.isFinite(dunkSkill) ? Math.max(1, Math.min(10, dunkSkill)) : 1;
   const proximity = Math.max(0, Math.min(1, (100 - safeDistance) / 100));
   // Paint finishes start from a much stronger base and become near-automatic at the rim.
-  return Math.max(0.3, Math.min(0.995, 0.86 + proximity * 0.11 + safeDunkSkill * 0.006));
+  return Math.max(0.3, Math.min(0.995, 0.83 + proximity * 0.15 + safeDunkSkill * 0.006));
 }
 
 /** Extra post-balance accuracy for close two-point shots taken in the paint. */
