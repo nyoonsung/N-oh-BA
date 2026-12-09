@@ -848,7 +848,13 @@ export function getLeagueVenueTeamId(career: LeagueCareer): string | null {
     const series = season.series.find((item) =>
       (item.teamAId === season.teamId || item.teamBId === season.teamId) && !item.winnerId
     );
-    return series?.teamAId ?? season.teamId;
+    if (!series) return season.teamId;
+    const gamesPlayed = series.winsA + series.winsB;
+    // Higher seed / team A receives the standard 2-1 or 2-2-1 home-court order.
+    const teamBHosts = series.bestOf === 3
+      ? gamesPlayed === 1
+      : gamesPlayed === 2 || gamesPlayed === 3;
+    return teamBHosts ? series.teamBId : series.teamAId;
   }
   return season.teamId;
 }
