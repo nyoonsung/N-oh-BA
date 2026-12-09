@@ -30,7 +30,8 @@ assert.match(renderer, /themeId !== 'arena' && themeId !== 'retro'/, 'outdoor ve
 assert.equal((main.match(/class="court-theme-options"/g) || []).length, 2, 'the five original themes should be selectable in both practice and training.');
 assert.equal((main.match(/class="court-arena-options"/g) || []).length, 2, 'NBA arena selectors should be available in both practice and training.');
 assert.ok(main.includes('data-arena-team='), 'NBA teams should be rendered as selectable arena cards.');
-assert.ok(main.includes('drawArenaCourtPreview(canvas, canvas.dataset.arenaPreview'), 'the picker should render a preview for each franchise arena.');
+assert.ok(main.includes('drawArenaCourtPreview(canvas, teamId)'), 'the picker should render a preview for each franchise arena.');
+assert.ok(main.includes('const arenaPreviewSources = new Map<string, HTMLCanvasElement>()'), 'practice and training should reuse identical arena preview canvases.');
 assert.ok(main.includes("COURT_ARENA_STORAGE_KEY = 'n-oh-ba-practice-arena'"), 'the selected arena should persist across visits.');
 assert.ok(main.includes('function chooseArenaTeam(teamId: string)'), 'selecting an arena should update the active court.');
 assert.ok(main.includes("mode === 'practice' ? selectedArenaTeamId : null"), 'practice games should use the selected franchise arena, but PVP should not override its synchronized court.');
