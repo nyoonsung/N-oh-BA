@@ -2,8 +2,11 @@ export const VIEW_WIDTH = 640;
 export const VIEW_HEIGHT = 360;
 /** Full width of the rendered arena scene; the camera scrolls across it. */
 export const SCENE_WIDTH = 960;
-export const WORLD_WIDTH = 1200;
-export const WORLD_HEIGHT = 600;
+export const COURT_SCALE = 1.1;
+export const WORLD_WIDTH = 1200 * COURT_SCALE;
+export const WORLD_HEIGHT = 600 * COURT_SCALE;
+export const COURT_CENTER_X = WORLD_WIDTH / 2;
+export const COURT_CENTER_Y = WORLD_HEIGHT / 2;
 export const FIXED_DT = 1 / 60;
 export const GRAVITY = 980;
 export const RIM_Z = 104;
@@ -15,18 +18,18 @@ export const QUARTER_SECONDS = 120;
 export const SHOT_CLOCK_SECONDS = 24;
 
 /** Hoop geometry shared by physics, rules and rendering. */
-export const HOOP_X_OFFSET = 70;
+export const HOOP_X_OFFSET = 70 * COURT_SCALE;
 export const BACKBOARD_OFFSET = 26;
 export const BACKBOARD_HALF_WIDTH = 46;
 export const BACKBOARD_Z_MIN = 96;
 export const BACKBOARD_Z_MAX = 162;
-export const THREE_POINT_RADIUS = 300;
-export const THREE_POINT_CORNER_Y = 262;
-export const LANE_LENGTH = 190;
-export const LANE_HALF_WIDTH = 80;
+export const THREE_POINT_RADIUS = 300 * COURT_SCALE;
+export const THREE_POINT_CORNER_Y = 262 * COURT_SCALE;
+export const LANE_LENGTH = 190 * COURT_SCALE;
+export const LANE_HALF_WIDTH = 80 * COURT_SCALE;
 export const PLAYER_RADIUS = 13;
 
-/** Screen-space court footprint: proportionally enlarged while game-world physics stays unchanged. */
+/** Screen-space footprint of the full court; the simulation floor itself is also expanded. */
 export const COURT_SCREEN_LEFT = 26;
 export const COURT_SCREEN_WIDTH = 907;
 export const COURT_SCREEN_TOP = 102;
@@ -34,8 +37,8 @@ export const COURT_SCREEN_SPAN = 231;
 export const Z_SCALE = 0.84;
 
 export const HOOPS = {
-  left: { x: HOOP_X_OFFSET, y: 300, z: RIM_Z, facing: 1 as const },
-  right: { x: 1200 - HOOP_X_OFFSET, y: 300, z: RIM_Z, facing: -1 as const }
+  left: { x: HOOP_X_OFFSET, y: COURT_CENTER_Y, z: RIM_Z, facing: 1 as const },
+  right: { x: WORLD_WIDTH - HOOP_X_OFFSET, y: COURT_CENTER_Y, z: RIM_Z, facing: -1 as const }
 };
 
 export type HoopSpec = (typeof HOOPS)['left'] | (typeof HOOPS)['right'];
@@ -49,7 +52,7 @@ export const BACKCOURT_THREE_POINT_CHANCE_CAP = 0.002;
 
 /** Monotonic accuracy curve: shots near the rim keep their skill/timing edge, long shots lose it. */
 export function getShotDistanceMultiplier(distance: number): number {
-  const safeDistance = Number.isFinite(distance) ? Math.max(0, distance) : 1000;
+  const safeDistance = (Number.isFinite(distance) ? Math.max(0, distance) : 1000) / COURT_SCALE;
   return clamp(1.12 - Math.max(0, safeDistance - 50) * 0.001, 0.35, 1.12);
 }
 
@@ -81,7 +84,7 @@ export function applyShotChanceBalance(
 }
 
 /** True when a shot from (x, y) at the given hoop is worth three points. */
-export function isThreePointSpot(x: number, y: number, hoopX: number, hoopY = 300): boolean {
+export function isThreePointSpot(x: number, y: number, hoopX: number, hoopY = COURT_CENTER_Y): boolean {
   const dx = Math.abs(x - hoopX);
   const dy = Math.abs(y - hoopY);
   const cornerDepth = Math.sqrt(THREE_POINT_RADIUS ** 2 - THREE_POINT_CORNER_Y ** 2);

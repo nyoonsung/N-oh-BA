@@ -1,3 +1,4 @@
+import { COURT_SCALE } from './constants';
 import type { PlayerProfile } from './players';
 
 export type ShotStyle =
@@ -26,14 +27,14 @@ export function getThreePointSkillBonus(skill: number): number {
 
 /** Additional accuracy for two-point jumpers as they move inside the arc. */
 export function getTwoPointCloseRangeBonus(distance: number): number {
-  const safeDistance = Number.isFinite(distance) ? Math.max(0, distance) : 1000;
+  const safeDistance = (Number.isFinite(distance) ? Math.max(0, distance) : 1000) / COURT_SCALE;
   const proximity = Math.max(0, Math.min(1, (300 - safeDistance) / 200));
   return proximity * 0.08;
 }
 
 /** A smooth layup base chance: getting closer and having better finishing both help. */
 export function getLayupChanceBase(distance: number, dunkSkill: number): number {
-  const safeDistance = Number.isFinite(distance) ? Math.max(0, distance) : 1000;
+  const safeDistance = (Number.isFinite(distance) ? Math.max(0, distance) : 1000) / COURT_SCALE;
   const safeDunkSkill = Number.isFinite(dunkSkill) ? Math.max(1, Math.min(10, dunkSkill)) : 1;
   const proximity = Math.max(0, Math.min(1, (100 - safeDistance) / 100));
   // Paint finishes start from a much stronger base and become near-automatic at the rim.
@@ -42,14 +43,14 @@ export function getLayupChanceBase(distance: number, dunkSkill: number): number 
 
 /** Extra post-balance accuracy for close two-point shots taken in the paint. */
 export function getPaintShotBonus(distance: number): number {
-  const safeDistance = Number.isFinite(distance) ? Math.max(0, distance) : 1000;
+  const safeDistance = (Number.isFinite(distance) ? Math.max(0, distance) : 1000) / COURT_SCALE;
   const proximity = Math.max(0, Math.min(1, (200 - safeDistance) / 200));
   return proximity * 0.19;
 }
 
 /** Small, monotonic close-rim advantage for dunks, separate from defender pressure. */
 export function getDunkCloseRangeBonus(distance: number): number {
-  const safeDistance = Number.isFinite(distance) ? Math.max(0, distance) : 1000;
+  const safeDistance = (Number.isFinite(distance) ? Math.max(0, distance) : 1000) / COURT_SCALE;
   const proximity = Math.max(0, Math.min(1, (100 - safeDistance) / 100));
   return proximity * 0.06;
 }

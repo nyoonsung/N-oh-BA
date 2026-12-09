@@ -10,18 +10,29 @@ const arenas = fs.readFileSync('src/franchise-arenas.ts', 'utf8');
 const league = fs.readFileSync('src/league.ts', 'utf8');
 const constants = fs.readFileSync('src/constants.ts', 'utf8');
 const physics = fs.readFileSync('src/physics.ts', 'utf8');
+const ai = fs.readFileSync('src/ai.ts', 'utf8');
+const game = fs.readFileSync('src/game.ts', 'utf8');
 
 const themeIds = ['arena', 'beach', 'city', 'worn', 'retro'];
 for (const id of themeIds) {
   assert.match(renderer, new RegExp("id: '" + id + "'"), 'renderer should define the ' + id + ' environment');
 }
 assert.match(renderer, /export type CourtThemeId/, 'court themes should use a closed TypeScript union');
+assert.match(constants, /COURT_SCALE = 1\.1/, 'the actual simulation court should expand by ten percent.');
+assert.match(constants, /WORLD_WIDTH = 1200 \* COURT_SCALE/, 'playable court length should use the expanded world width.');
+assert.match(constants, /WORLD_HEIGHT = 600 \* COURT_SCALE/, 'playable court width should use the expanded world height.');
+assert.match(constants, /COURT_CENTER_Y = WORLD_HEIGHT \/ 2/, 'court center should be derived from the expanded height.');
+assert.match(constants, /THREE_POINT_RADIUS = 300 \* COURT_SCALE/, 'the three-point line should retain its proportions on the larger court.');
+assert.match(constants, /HOOP_X_OFFSET = 70 \* COURT_SCALE/, 'the baskets should remain aligned with the expanded baselines.');
 assert.match(constants, /COURT_SCREEN_LEFT = 26/, 'the widened court should retain a visible left scene margin.');
 assert.match(constants, /COURT_SCREEN_WIDTH = 907/, 'the court should receive an approximately eight-percent proportional width increase.');
 assert.match(constants, /COURT_SCREEN_TOP = 102/, 'the enlarged court should remain below the arena fascia.');
 assert.match(constants, /COURT_SCREEN_SPAN = 231/, 'the court depth should grow proportionally with its width.');
 assert.match(constants, /Z_SCALE = 0\.84/, 'vertical object projection should stay aligned with the enlarged floor.');
 assert.match(renderer, /const left = COURT_SCREEN_LEFT - 14 \* depth/, 'court projection should use the enlarged screen-space footprint.');
+assert.match(renderer, /COURT_CENTER_Y/, 'court markings and basket hardware should share the dynamic court center.');
+assert.match(ai, /COURT_CENTER_Y/, 'AI spacing should use the expanded court center.');
+assert.match(game, /COURT_SCALE/, 'match formations and training spawns should scale with the expanded floor.');
 assert.match(renderer, /const right = COURT_SCREEN_LEFT \+ COURT_SCREEN_WIDTH \+ 14 \* depth/, 'court projection should preserve symmetric perspective expansion.');
 assert.match(physics, /const X_PER_PX = WORLD_WIDTH \/ COURT_SCREEN_WIDTH/, 'held-ball hand offsets should track the updated court projection.');
 assert.match(physics, /const Z_PER_PX = 1 \/ Z_SCALE/, 'held-ball height offsets should track the updated vertical projection.');

@@ -1,5 +1,5 @@
 import {
-  BACKBOARD_HALF_WIDTH, BACKBOARD_OFFSET, BACKBOARD_Z_MAX, BACKBOARD_Z_MIN, BALL_RADIUS, COURT_SCREEN_LEFT,
+  BACKBOARD_HALF_WIDTH, BACKBOARD_OFFSET, BACKBOARD_Z_MAX, BACKBOARD_Z_MIN, BALL_RADIUS, COURT_CENTER_X, COURT_CENTER_Y, COURT_SCALE, COURT_SCREEN_LEFT,
   COURT_SCREEN_SPAN, COURT_SCREEN_TOP, COURT_SCREEN_WIDTH, HOOPS, LANE_HALF_WIDTH, LANE_LENGTH, RIM_RADIUS, RIM_Z, SCENE_WIDTH, TEAM_COLORS, THREE_POINT_CORNER_Y,
   THREE_POINT_RADIUS, VIEW_HEIGHT, VIEW_WIDTH, WORLD_HEIGHT, WORLD_WIDTH, Z_SCALE, clamp, formatClock
 } from './constants';
@@ -386,8 +386,8 @@ function drawCourtPresentation(ctx: CanvasRenderingContext2D, theme: CourtPalett
   ctx.save();
   ctx.globalCompositeOperation = 'screen';
   if (theme.surface === 'wood' || theme.surface === 'retro') {
-    for (const worldXPosition of [190, 600, 1010]) {
-      const center = pt(worldXPosition, 300);
+    for (const worldXPosition of [COURT_CENTER_X - 410 * COURT_SCALE, COURT_CENTER_X, COURT_CENTER_X + 410 * COURT_SCALE]) {
+      const center = pt(worldXPosition, COURT_CENTER_Y);
       const light = ctx.createRadialGradient(center.x, center.y, 3, center.x, center.y, 136);
       light.addColorStop(0, 'rgba(255,247,222,0.17)');
       light.addColorStop(0.34, 'rgba(255,239,205,0.085)');
@@ -1194,8 +1194,8 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, ar
     // court bitmap. This adds depth without introducing per-frame lighting work.
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
-    for (const lightX of [worldX(300, 300), worldX(600, 300), worldX(900, 300)]) {
-      const lightY = worldY(300) - 18;
+    for (const lightX of [worldX(COURT_CENTER_X - COURT_CENTER_Y * COURT_SCALE, COURT_CENTER_Y), worldX(COURT_CENTER_X, COURT_CENTER_Y), worldX(COURT_CENTER_X + COURT_CENTER_Y * COURT_SCALE, COURT_CENTER_Y)]) {
+      const lightY = worldY(COURT_CENTER_Y) - 18;
       const light = ctx.createRadialGradient(lightX, lightY, 4, lightX, lightY, 188);
       light.addColorStop(0, 'rgba(255,247,225,0.11)');
       light.addColorStop(0.36, 'rgba(231,239,250,0.045)');
@@ -1233,8 +1233,8 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, ar
     const laneEnd = hoop.x + f * (LANE_LENGTH - HOOP_TO_BASELINE + 0);
     const ftX = baseX + f * LANE_LENGTH;
     void laneEnd;
-    polygon(ctx, [[baseX, 300 - LANE_HALF_WIDTH], [ftX, 300 - LANE_HALF_WIDTH], [ftX, 300 + LANE_HALF_WIDTH], [baseX, 300 + LANE_HALF_WIDTH]]);
-    const laneCenter = pt((baseX + ftX) / 2, 300);
+    polygon(ctx, [[baseX, COURT_CENTER_Y - LANE_HALF_WIDTH], [ftX, COURT_CENTER_Y - LANE_HALF_WIDTH], [ftX, COURT_CENTER_Y + LANE_HALF_WIDTH], [baseX, COURT_CENTER_Y + LANE_HALF_WIDTH]]);
+    const laneCenter = pt((baseX + ftX) / 2, COURT_CENTER_Y);
     const laneColor = hoop === HOOPS.left ? theme.laneHome : theme.laneAway;
     const laneGlow = ctx.createRadialGradient(laneCenter.x, laneCenter.y, 5, laneCenter.x, laneCenter.y, 96);
     laneGlow.addColorStop(0, laneColor);
@@ -1242,38 +1242,38 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, ar
     laneGlow.addColorStop(1, rgbaFromHex(arena?.primary ?? theme.wallAccent, 0.12));
     ctx.fillStyle = laneGlow;
     ctx.fill();
-    polygon(ctx, [[baseX, 300 - LANE_HALF_WIDTH + 6], [ftX - f * 6, 300 - LANE_HALF_WIDTH + 6], [ftX - f * 6, 300 + LANE_HALF_WIDTH - 6], [baseX, 300 + LANE_HALF_WIDTH - 6]]);
+    polygon(ctx, [[baseX, COURT_CENTER_Y - LANE_HALF_WIDTH + 6], [ftX - f * 6, COURT_CENTER_Y - LANE_HALF_WIDTH + 6], [ftX - f * 6, COURT_CENTER_Y + LANE_HALF_WIDTH - 6], [baseX, COURT_CENTER_Y + LANE_HALF_WIDTH - 6]]);
     ctx.fillStyle = 'rgba(0,0,0,0.08)';
     ctx.fill();
-    strokeLine([[baseX, 300 - LANE_HALF_WIDTH], [ftX, 300 - LANE_HALF_WIDTH], [ftX, 300 + LANE_HALF_WIDTH], [baseX, 300 + LANE_HALF_WIDTH]]);
-    strokeLine(arcPoints(ftX, 300, 60, f > 0 ? -Math.PI / 2 : Math.PI / 2, f > 0 ? Math.PI / 2 : Math.PI * 1.5, 30));
+    strokeLine([[baseX, COURT_CENTER_Y - LANE_HALF_WIDTH], [ftX, COURT_CENTER_Y - LANE_HALF_WIDTH], [ftX, COURT_CENTER_Y + LANE_HALF_WIDTH], [baseX, COURT_CENTER_Y + LANE_HALF_WIDTH]]);
+    strokeLine(arcPoints(ftX, COURT_CENTER_Y, 60 * COURT_SCALE, f > 0 ? -Math.PI / 2 : Math.PI / 2, f > 0 ? Math.PI / 2 : Math.PI * 1.5, 30));
     ctx.setLineDash([5, 5]);
-    strokeLine(arcPoints(ftX, 300, 60, f > 0 ? Math.PI / 2 : -Math.PI / 2, f > 0 ? Math.PI * 1.5 : Math.PI / 2, 30), 1.5);
+    strokeLine(arcPoints(ftX, COURT_CENTER_Y, 60, f > 0 ? Math.PI / 2 : -Math.PI / 2, f > 0 ? Math.PI * 1.5 : Math.PI / 2, 30), 1.5);
     ctx.setLineDash([]);
-    for (const off of [50, 82, 114]) {
+    for (const off of [50, 82, 114].map((value) => value * COURT_SCALE)) {
       const hx = baseX + f * off;
-      strokeLine([[hx, 300 - LANE_HALF_WIDTH], [hx, 300 - LANE_HALF_WIDTH - 9]], 2);
-      strokeLine([[hx, 300 + LANE_HALF_WIDTH], [hx, 300 + LANE_HALF_WIDTH + 9]], 2);
+      strokeLine([[hx, COURT_CENTER_Y - LANE_HALF_WIDTH], [hx, COURT_CENTER_Y - LANE_HALF_WIDTH - 9]], 2);
+      strokeLine([[hx, COURT_CENTER_Y + LANE_HALF_WIDTH], [hx, COURT_CENTER_Y + LANE_HALF_WIDTH + 9]], 2);
     }
-    strokeLine(arcPoints(hoop.x, 300, 40, f > 0 ? -Math.PI / 2 : Math.PI / 2, f > 0 ? Math.PI / 2 : Math.PI * 1.5, 20), 1.5);
+    strokeLine(arcPoints(hoop.x, COURT_CENTER_Y, 40 * COURT_SCALE, f > 0 ? -Math.PI / 2 : Math.PI / 2, f > 0 ? Math.PI / 2 : Math.PI * 1.5, 20), 1.5);
     const cornerDepth = Math.sqrt(THREE_POINT_RADIUS ** 2 - THREE_POINT_CORNER_Y ** 2);
     const angle = Math.atan2(THREE_POINT_CORNER_Y, cornerDepth);
-    const arc = arcPoints(hoop.x, 300, THREE_POINT_RADIUS, f > 0 ? -angle : Math.PI + angle, f > 0 ? angle : Math.PI - angle, 56);
-    strokeLine([[baseX, 300 - THREE_POINT_CORNER_Y], [hoop.x + f * cornerDepth, 300 - THREE_POINT_CORNER_Y]], 2.2);
-    strokeLine([[baseX, 300 + THREE_POINT_CORNER_Y], [hoop.x + f * cornerDepth, 300 + THREE_POINT_CORNER_Y]], 2.2);
+    const arc = arcPoints(hoop.x, COURT_CENTER_Y, THREE_POINT_RADIUS, f > 0 ? -angle : Math.PI + angle, f > 0 ? angle : Math.PI - angle, 56);
+    strokeLine([[baseX, COURT_CENTER_Y - THREE_POINT_CORNER_Y], [hoop.x + f * cornerDepth, COURT_CENTER_Y - THREE_POINT_CORNER_Y]], 2.2);
+    strokeLine([[baseX, COURT_CENTER_Y + THREE_POINT_CORNER_Y], [hoop.x + f * cornerDepth, COURT_CENTER_Y + THREE_POINT_CORNER_Y]], 2.2);
     strokeLine(arc, 2.2);
   }
 
   // Midcourt markings are deliberately identical for every surface.
   strokeLine([[WORLD_WIDTH / 2, 0], [WORLD_WIDTH / 2, WORLD_HEIGHT]]);
-  polygon(ctx, arcPoints(WORLD_WIDTH / 2, 300, 72, 0, Math.PI * 2, 48));
+  polygon(ctx, arcPoints(WORLD_WIDTH / 2, COURT_CENTER_Y, 72 * COURT_SCALE, 0, Math.PI * 2, 48));
   ctx.fillStyle = theme.centerFill;
   ctx.fill();
-  strokeLine(arcPoints(WORLD_WIDTH / 2, 300, 72, 0, Math.PI * 2, 48));
-  strokeLine(arcPoints(WORLD_WIDTH / 2, 300, 24, 0, Math.PI * 2, 24), 1.5);
-  const c = pt(WORLD_WIDTH / 2, 300);
+  strokeLine(arcPoints(WORLD_WIDTH / 2, COURT_CENTER_Y, 72, 0, Math.PI * 2, 48));
+  strokeLine(arcPoints(WORLD_WIDTH / 2, COURT_CENTER_Y, 24 * COURT_SCALE, 0, Math.PI * 2, 24), 1.5);
+  const c = pt(WORLD_WIDTH / 2, COURT_CENTER_Y);
   if (arena) {
-    const markRadius = 48;
+    const markRadius = 48 * COURT_SCALE;
     ctx.strokeStyle = arena.primary;
     ctx.lineWidth = arena.style === 'halo' || arena.style === 'neon' ? 5 : 3;
     ctx.beginPath(); ctx.arc(c.x, c.y, markRadius, 0, Math.PI * 2); ctx.stroke();
@@ -1316,12 +1316,12 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, ar
   drawCourtsideBillboards(ctx, theme, arena);
   const homeColor = arena?.primary ?? theme.wallAccent;
   const awayColor = arena?.secondary ?? theme.apronStripe;
-  drawCourtsideBench(ctx, 390, WORLD_HEIGHT + 40, homeColor, awayColor, 'HOME');
-  drawCourtsideBench(ctx, 810, WORLD_HEIGHT + 40, awayColor, homeColor, 'AWAY');
-  drawCourtsideEquipment(ctx, 332, WORLD_HEIGHT + 43, homeColor);
-  drawCourtsideEquipment(ctx, 868, WORLD_HEIGHT + 43, awayColor);
-  drawCourtsideCamera(ctx, 235, WORLD_HEIGHT + 35, awayColor);
-  drawCourtsideCamera(ctx, 965, WORLD_HEIGHT + 35, homeColor);
+  drawCourtsideBench(ctx, COURT_CENTER_X - 210 * COURT_SCALE, WORLD_HEIGHT + 40 * COURT_SCALE, homeColor, awayColor, 'HOME');
+  drawCourtsideBench(ctx, COURT_CENTER_X + 210 * COURT_SCALE, WORLD_HEIGHT + 40 * COURT_SCALE, awayColor, homeColor, 'AWAY');
+  drawCourtsideEquipment(ctx, COURT_CENTER_X - 268 * COURT_SCALE, WORLD_HEIGHT + 43 * COURT_SCALE, homeColor);
+  drawCourtsideEquipment(ctx, COURT_CENTER_X + 268 * COURT_SCALE, WORLD_HEIGHT + 43 * COURT_SCALE, awayColor);
+  drawCourtsideCamera(ctx, COURT_CENTER_X - 365 * COURT_SCALE, WORLD_HEIGHT + 35 * COURT_SCALE, awayColor);
+  drawCourtsideCamera(ctx, COURT_CENTER_X + 365 * COURT_SCALE, WORLD_HEIGHT + 35 * COURT_SCALE, homeColor);
 
 
 
@@ -1709,9 +1709,9 @@ function drawStanchion(
   const f = hoop.facing;
   const boardX = hoop.x - f * BACKBOARD_OFFSET;
   const baseX = hoop.x - f * (HOOP_TO_BASELINE + 34);
-  const base = pt(baseX, 300);
-  const poleTop = pt(baseX, 300, 172);
-  const armEnd = pt(boardX - f * 4, 300, 150);
+  const base = pt(baseX, COURT_CENTER_Y);
+  const poleTop = pt(baseX, COURT_CENTER_Y, 172);
+  const armEnd = pt(boardX - f * 4, COURT_CENTER_Y, 150);
   const primary = arena?.primary ?? TEAM_COLORS[hoop === HOOPS.left ? 0 : 1].jersey;
   const secondary = arena?.secondary ?? TEAM_COLORS[hoop === HOOPS.left ? 0 : 1].trim;
 
@@ -1753,8 +1753,8 @@ function drawStanchion(
   ctx.lineTo(armEnd.x + 1, armEnd.y);
   ctx.stroke();
 
-  const braceStart = pt(baseX, 300, 48);
-  const braceEnd = pt(boardX - f * 30, 300, 126);
+  const braceStart = pt(baseX, COURT_CENTER_Y, 48);
+  const braceEnd = pt(boardX - f * 30, COURT_CENTER_Y, 126);
   ctx.strokeStyle = '#23344b';
   ctx.lineWidth = 5;
   ctx.beginPath(); ctx.moveTo(braceStart.x, braceStart.y); ctx.lineTo(braceEnd.x, braceEnd.y); ctx.stroke();
@@ -1763,7 +1763,7 @@ function drawStanchion(
   ctx.beginPath(); ctx.moveTo(braceStart.x - 1, braceStart.y); ctx.lineTo(braceEnd.x - 1, braceEnd.y); ctx.stroke();
 
   // Compact shot-clock housing above the glass, including a red LED 24 readout.
-  const clock = pt(boardX - f * 4, 300, 178);
+  const clock = pt(boardX - f * 4, COURT_CENTER_Y, 178);
   rect(ctx, clock.x - 13, clock.y - 5, 26, 13, '#050a12');
   rect(ctx, clock.x - 12, clock.y - 4, 24, 11, '#1c2a3c');
   rect(ctx, clock.x - 11, clock.y - 3, 22, 1, '#8c9aac');
@@ -1799,12 +1799,12 @@ function drawBackboardAndBackRim(ctx: CanvasRenderingContext2D, hoop: typeof HOO
   const boardX = hoop.x - f * BACKBOARD_OFFSET;
   const shake = Math.sin(game.gameTime * 60) * (game.rimShake[hoop.x] ?? 0) * 1.5;
   // The board is cheated a little toward the camera so it reads as a panel, not an edge.
-  const skew = (y: number): number => boardX - f * (y - 300) * 0.26;
+  const skew = (y: number): number => boardX - f * (y - COURT_CENTER_Y) * 0.26;
   const corners = [
-    pt(skew(300 - BACKBOARD_HALF_WIDTH), 300 - BACKBOARD_HALF_WIDTH, BACKBOARD_Z_MAX),
-    pt(skew(300 + BACKBOARD_HALF_WIDTH), 300 + BACKBOARD_HALF_WIDTH, BACKBOARD_Z_MAX),
-    pt(skew(300 + BACKBOARD_HALF_WIDTH), 300 + BACKBOARD_HALF_WIDTH, BACKBOARD_Z_MIN),
-    pt(skew(300 - BACKBOARD_HALF_WIDTH), 300 - BACKBOARD_HALF_WIDTH, BACKBOARD_Z_MIN)
+    pt(skew(COURT_CENTER_Y - BACKBOARD_HALF_WIDTH), COURT_CENTER_Y - BACKBOARD_HALF_WIDTH, BACKBOARD_Z_MAX),
+    pt(skew(COURT_CENTER_Y + BACKBOARD_HALF_WIDTH), COURT_CENTER_Y + BACKBOARD_HALF_WIDTH, BACKBOARD_Z_MAX),
+    pt(skew(COURT_CENTER_Y + BACKBOARD_HALF_WIDTH), COURT_CENTER_Y + BACKBOARD_HALF_WIDTH, BACKBOARD_Z_MIN),
+    pt(skew(COURT_CENTER_Y - BACKBOARD_HALF_WIDTH), COURT_CENTER_Y - BACKBOARD_HALF_WIDTH, BACKBOARD_Z_MIN)
   ].map((p) => ({ x: p.x, y: p.y + shake * 0.4 }));
   ctx.beginPath();
   corners.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
@@ -1830,13 +1830,15 @@ function drawBackboardAndBackRim(ctx: CanvasRenderingContext2D, hoop: typeof HOO
   }
   ctx.strokeStyle = 'rgba(255,255,255,0.55)';
   ctx.lineWidth = 1;
-  const g0 = pt(skew(300 - BACKBOARD_HALF_WIDTH + 12), 300 - BACKBOARD_HALF_WIDTH + 12, BACKBOARD_Z_MAX - 8);
-  const g1 = pt(skew(300 - BACKBOARD_HALF_WIDTH + 34), 300 - BACKBOARD_HALF_WIDTH + 34, BACKBOARD_Z_MIN + 12);
+  const g0 = pt(skew(COURT_CENTER_Y - BACKBOARD_HALF_WIDTH + 12), COURT_CENTER_Y - BACKBOARD_HALF_WIDTH + 12, BACKBOARD_Z_MAX - 8);
+  const g1 = pt(skew(COURT_CENTER_Y - BACKBOARD_HALF_WIDTH + 34), COURT_CENTER_Y - BACKBOARD_HALF_WIDTH + 34, BACKBOARD_Z_MIN + 12);
   ctx.beginPath(); ctx.moveTo(g0.x, g0.y); ctx.lineTo(g1.x, g1.y); ctx.stroke();
   // Shooter's square.
+  const squareNear = COURT_CENTER_Y - 18 * COURT_SCALE;
+  const squareFar = COURT_CENTER_Y + 18 * COURT_SCALE;
   const s = [
-    pt(skew(282), 282, RIM_Z + 34), pt(skew(318), 318, RIM_Z + 34),
-    pt(skew(318), 318, RIM_Z + 4), pt(skew(282), 282, RIM_Z + 4)
+    pt(skew(squareNear), squareNear, RIM_Z + 34), pt(skew(squareFar), squareFar, RIM_Z + 34),
+    pt(skew(squareFar), squareFar, RIM_Z + 4), pt(skew(squareNear), squareNear, RIM_Z + 4)
   ];
   ctx.beginPath();
   s.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y + shake * 0.4) : ctx.moveTo(p.x, p.y + shake * 0.4)));
@@ -1845,13 +1847,13 @@ function drawBackboardAndBackRim(ctx: CanvasRenderingContext2D, hoop: typeof HOO
   ctx.lineWidth = 2;
   ctx.stroke();
   // Bracket.
-  const bracket = pt(boardX, 300, RIM_Z - 2);
-  const rimBack = pt(hoop.x - f * RIM_RADIUS, 300, RIM_Z);
+  const bracket = pt(boardX, COURT_CENTER_Y, RIM_Z - 2);
+  const rimBack = pt(hoop.x - f * RIM_RADIUS, COURT_CENTER_Y, RIM_Z);
   ctx.strokeStyle = '#1b2436';
   ctx.lineWidth = 4;
   ctx.beginPath(); ctx.moveTo(bracket.x, bracket.y + shake); ctx.lineTo(rimBack.x, rimBack.y + shake); ctx.stroke();
   // Back half of the rim.
-  const rim = pt(hoop.x, 300, RIM_Z);
+  const rim = pt(hoop.x, COURT_CENTER_Y, RIM_Z);
   const rx = RIM_RADIUS * COURT_SCREEN_WIDTH / WORLD_WIDTH;
   const ry = RIM_RADIUS * COURT_SCREEN_SPAN / WORLD_HEIGHT;
   ctx.strokeStyle = '#8f2f22';
@@ -1867,7 +1869,7 @@ const netBottomX = new Float32Array(NET_DIVISIONS + 1);
 const netBottomY = new Float32Array(NET_DIVISIONS + 1);
 
 function drawNetAndFrontRim(ctx: CanvasRenderingContext2D, hoop: typeof HOOPS.left | typeof HOOPS.right, game: GameEngine): void {
-  const rim = pt(hoop.x, 300, RIM_Z);
+  const rim = pt(hoop.x, COURT_CENTER_Y, RIM_Z);
   const shake = Math.sin(game.gameTime * 60) * (game.rimShake[hoop.x] ?? 0) * 1.5;
   const sway = game.netSway[hoop.x] ?? 0;
   const rx = RIM_RADIUS * COURT_SCREEN_WIDTH / WORLD_WIDTH;
@@ -2307,7 +2309,7 @@ function updateCamera(game: GameEngine, predictedLocalActor?: Actor): number {
     focusX = worldX(ball.x + ballOffsetX, ball.y + ballOffsetY);
     if (carrier) {
       const hoop = game.hoopFor(carrier.team);
-      focusX += (worldX(hoop.x, 300) - focusX) * 0.25;
+      focusX += (worldX(hoop.x, COURT_CENTER_Y) - focusX) * 0.25;
     } else if (ball.mode === 'loose') {
       let nearest: Actor | null = null;
       let nearestDistanceSquared = Number.POSITIVE_INFINITY;
@@ -2475,13 +2477,13 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine, pred
     addSceneDrawable('actor', renderActor.y, renderActor);
   }
   for (const hoop of SCENE_HOOPS) {
-    addSceneDrawable('backboard', 300 - BACKBOARD_HALF_WIDTH, undefined, hoop);
-    addSceneDrawable('rim', 300 + 0.5, undefined, hoop);
+    addSceneDrawable('backboard', COURT_CENTER_Y - BACKBOARD_HALF_WIDTH, undefined, hoop);
+    addSceneDrawable('rim', COURT_CENTER_Y + 0.5, undefined, hoop);
   }
   if (game.ball) {
     const ball = game.ball;
     const nearHoop = Math.abs(ball.x - HOOPS.left.x) < RIM_RADIUS + 4 || Math.abs(ball.x - HOOPS.right.x) < RIM_RADIUS + 4;
-    const by = nearHoop && Math.abs(ball.y - 300) < RIM_RADIUS && ball.z < RIM_Z + 12 && ball.z > RIM_Z - 30 ? 300.2 : ball.y + 0.1;
+    const by = nearHoop && Math.abs(ball.y - COURT_CENTER_Y) < RIM_RADIUS && ball.z < RIM_Z + 12 && ball.z > RIM_Z - 30 ? COURT_CENTER_Y + 0.2 : ball.y + 0.1;
     addSceneDrawable('ball', by);
   }
   sortSceneDrawablesInPlace();

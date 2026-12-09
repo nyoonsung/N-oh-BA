@@ -18,49 +18,57 @@ const {
   BACKCOURT_SHOT_CHANCE_MULTIPLIER,
   BACKCOURT_THREE_POINT_CHANCE_CAP,
   SHOT_CHANCE_MULTIPLIER,
+  COURT_CENTER_X,
+  COURT_CENTER_Y,
+  COURT_SCALE,
+  HOOPS,
+  WORLD_WIDTH,
   applyBackcourtShotPenalty,
   applyShotChanceBalance,
   isBackcourtShot,
   getShotDistanceMultiplier
 } = require(process.argv[2]);
+const leftHoopX = HOOPS.left.x;
+const rightHoopX = HOOPS.right.x;
+const midcourtX = WORLD_WIDTH / 2;
 
 assert.equal(BACKCOURT_SHOT_CHANCE_MULTIPLIER, 0.00001, 'Backcourt heaves should retain only 0.001 percent of adjusted chance.');
 assert.equal(SHOT_CHANCE_MULTIPLIER, 0.9, 'All user and AI shot outcomes should receive the same 10-percent reduction.');
 assert.equal(BACKCOURT_THREE_POINT_CHANCE_CAP, 0.002, 'Backcourt threes must be capped at 0.2 percent.');
 
 // Team attacks the right basket: its own half is left of midcourt.
-assert.equal(isBackcourtShot(300, 1130), true);
-assert.equal(isBackcourtShot(900, 1130), false);
-assert.ok(Math.abs(applyBackcourtShotPenalty(0.8, 300, 1130) - 0.000008) < 1e-15);
-assert.ok(applyShotChanceBalance(0.8, 300, 1130, 3) <= BACKCOURT_THREE_POINT_CHANCE_CAP,
+assert.equal(isBackcourtShot(midcourtX * 0.25, rightHoopX), true);
+assert.equal(isBackcourtShot(midcourtX * 1.5, rightHoopX), false);
+assert.ok(Math.abs(applyBackcourtShotPenalty(0.8, midcourtX * 0.25, rightHoopX) - 0.000008) < 1e-15);
+assert.ok(applyShotChanceBalance(0.8, midcourtX * 0.25, rightHoopX, 3) <= BACKCOURT_THREE_POINT_CHANCE_CAP,
   'A three from the shooter\'s own half must remain below the hard cap.');
-assert.ok(applyShotChanceBalance(0.8, 300, 1130, 3) < 0.001,
+assert.ok(applyShotChanceBalance(0.8, midcourtX * 0.25, rightHoopX, 3) < 0.001,
   'A backcourt three must have a virtually zero make chance.');
-assert.ok(Math.abs(applyShotChanceBalance(0.8, 900, 1130, 3) - 0.72) < 1e-12,
+assert.ok(Math.abs(applyShotChanceBalance(0.8, midcourtX * 1.5, rightHoopX, 3) - 0.72) < 1e-12,
   'Open-frontcourt shots must receive only the shared 10-percent reduction.');
-assert.equal(applyBackcourtShotPenalty(0.8, 900, 1130), 0.8);
+assert.equal(applyBackcourtShotPenalty(0.8, midcourtX * 1.5, rightHoopX), 0.8);
 
 // Team attacks the left basket: its own half is right of midcourt.
-assert.equal(isBackcourtShot(900, 70), true);
-assert.equal(isBackcourtShot(300, 70), false);
-assert.ok(Math.abs(applyBackcourtShotPenalty(0.8, 900, 70) - 0.000008) < 1e-15);
-assert.ok(applyShotChanceBalance(0.8, 900, 70, 3) <= BACKCOURT_THREE_POINT_CHANCE_CAP,
+assert.equal(isBackcourtShot(midcourtX * 1.5, leftHoopX), true);
+assert.equal(isBackcourtShot(midcourtX * 0.25, leftHoopX), false);
+assert.ok(Math.abs(applyBackcourtShotPenalty(0.8, midcourtX * 1.5, leftHoopX) - 0.000008) < 1e-15);
+assert.ok(applyShotChanceBalance(0.8, midcourtX * 1.5, leftHoopX, 3) <= BACKCOURT_THREE_POINT_CHANCE_CAP,
   'The opposite attacking direction must apply the same backcourt-three cap.');
-assert.ok(Math.abs(applyShotChanceBalance(0.8, 300, 70, 3) - 0.72) < 1e-12);
-assert.equal(applyBackcourtShotPenalty(0.8, 300, 70), 0.8);
+assert.ok(Math.abs(applyShotChanceBalance(0.8, midcourtX * 0.25, leftHoopX, 3) - 0.72) < 1e-12);
+assert.equal(applyBackcourtShotPenalty(0.8, midcourtX * 0.25, leftHoopX), 0.8);
 
 // The halfway line itself is neutral regardless of attack direction.
-assert.equal(isBackcourtShot(600, 70), false);
-assert.equal(isBackcourtShot(600, 1130), false);
+assert.equal(isBackcourtShot(midcourtX, leftHoopX), false);
+assert.equal(isBackcourtShot(midcourtX, rightHoopX), false);
 
 assert.ok(getShotDistanceMultiplier(70) > getShotDistanceMultiplier(300));
 assert.ok(getShotDistanceMultiplier(300) > getShotDistanceMultiplier(650));
 
 const shooting = loadTypeScript('src/shooting.ts');
-for (const shooter of [{ x: 0, y: 300 }, { x: 1200, y: 300 }, { x: 600, y: 50 }]) {
+for (const shooter of [{ x: 0, y: COURT_CENTER_Y }, { x: WORLD_WIDTH, y: COURT_CENTER_Y }, { x: COURT_CENTER_X, y: 50 * COURT_SCALE }]) {
   for (const sign of [1, -1]) for (const lateral of [-0.4, 0, 0.4]) {
-    const aim = shooting.getMissShotAim(shooter.x, shooter.y, 600, 300, 21, sign, lateral);
-    assert.ok(Math.hypot(aim.x - 600, aim.y - 300) >= 21 - 1e-9,
+    const aim = shooting.getMissShotAim(shooter.x, shooter.y, COURT_CENTER_X, COURT_CENTER_Y, 21, sign, lateral);
+    assert.ok(Math.hypot(aim.x - COURT_CENTER_X, aim.y - COURT_CENTER_Y) >= 21 - 1e-9,
       'A miss target must remain outside the requested minimum rim offset.');
   }
 }

@@ -6,7 +6,7 @@ import {
   aiBlockReactionDelay, aiBlockTriggerChance, aiBlockTriggerReach,
   aiStealTriggerChance, aiStealTriggerReach
 } from './defense';
-import { HOOPS, PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH, applyShotChanceBalance, clamp, distance2D, getShotDistanceMultiplier, isBackcourtShot, isThreePointSpot } from './constants';
+import { COURT_CENTER_Y, COURT_SCALE, HOOPS, PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH, applyShotChanceBalance, clamp, distance2D, getShotDistanceMultiplier, isBackcourtShot, isThreePointSpot } from './constants';
 import type { Actor, Ball } from './physics';
 
 export interface AIIntent {
@@ -66,18 +66,18 @@ function setIntentToward(actor: Actor, intent: AIIntent, x: number, y: number, d
 
 /** Rough shot probability used by AI decisions (mirrors the engine's formula). */
 export function estimateShotChance(shooter: Actor, opponents: Actor[], hoopX: number, onFire: boolean, applyBackcourtPenalty = true): { chance: number; value: 2 | 3; distance: number; nearestDefender: number } {
-  const distance = distance2D(shooter.x, shooter.y, hoopX, 300);
+  const distance = distance2D(shooter.x, shooter.y, hoopX, COURT_CENTER_Y);
   const value: 2 | 3 = isThreePointSpot(shooter.x, shooter.y, hoopX) ? 3 : 2;
   const stats = shooter.profile.stats;
   const fire = onFire ? 2 : 0;
   const threePointSkill = Math.min(10, stats.threePoint + fire);
   let chance: number;
-  if (distance < 100) {
+  if (distance < 100 * COURT_SCALE) {
     chance = getLayupChanceBase(distance, Math.min(10, stats.dunk + fire));
   } else {
     const skill = value === 3 ? threePointSkill : Math.min(10, (stats.threePoint + stats.dunk) / 2 + 1 + fire);
     const skillImpact = value === 3 ? 0.04 : 0.025;
-    chance = 0.62 - distance * 0.0011 + (skill - 5) * skillImpact;
+    chance = 0.62 - (distance / COURT_SCALE) * 0.0011 + (skill - 5) * skillImpact;
   }
   let nearestDefenderSquared = 999 * 999;
   for (const opponent of opponents) {
@@ -90,11 +90,11 @@ export function estimateShotChance(shooter: Actor, opponents: Actor[], hoopX: nu
   if (applyBackcourtPenalty) {
     chance *= getShotDistanceMultiplier(distance);
     if (value === 3) chance = chance * 0.65 + getThreePointSkillBonus(threePointSkill);
-    else if (distance >= 100) chance += getTwoPointCloseRangeBonus(distance);
+    else if (distance >= 100 * COURT_SCALE) chance += getTwoPointCloseRangeBonus(distance);
     chance = applyShotChanceBalance(chance, shooter.x, hoopX, value);
     if (value === 2 && !inBackcourt) {
       chance += getPaintShotBonus(distance);
-      chance += distance < 100 ? 0.06 : 0.055;
+      chance += distance < 100 * COURT_SCALE ? 0.06 : 0.055;
     }
   }
   return { chance: clamp(chance, applyBackcourtPenalty && inBackcourt ? 0.000001 : 0.04, 0.95), value, distance, nearestDefender: contest };
@@ -156,16 +156,16 @@ function spacingSpot(actor: Actor, goalX: number, carrier: Actor | null, time: n
   const pos = actor.profile.position;
   const cut = Math.sin(time * 0.7 + actor.index * 2.1) > 0.82;
   let spot: { x: number; y: number };
-  if (pos === 'C' || pos === 'PF') spot = { x: goalX + dir * 95, y: 300 + (actor.index % 2 ? 72 : -72) };
-  else if (pos === 'PG') spot = { x: goalX + dir * 330, y: 300 + (actor.index % 2 ? 40 : -40) };
-  else spot = { x: goalX + dir * 210, y: actor.index % 2 ? 520 : 80 };
-  if (cut) spot = { x: goalX + dir * 60, y: 300 + (actor.index % 2 ? 30 : -30) };
+  if (pos === 'C' || pos === 'PF') spot = { x: goalX + dir * 95 * COURT_SCALE, y: COURT_CENTER_Y + (actor.index % 2 ? 72 : -72) * COURT_SCALE };
+  else if (pos === 'PG') spot = { x: goalX + dir * 330 * COURT_SCALE, y: COURT_CENTER_Y + (actor.index % 2 ? 40 : -40) * COURT_SCALE };
+  else spot = { x: goalX + dir * 210 * COURT_SCALE, y: COURT_CENTER_Y + (actor.index % 2 ? 220 : -220) * COURT_SCALE };
+  if (cut) spot = { x: goalX + dir * 60 * COURT_SCALE, y: COURT_CENTER_Y + (actor.index % 2 ? 30 : -30) * COURT_SCALE };
   if (carrier) {
     // Don't crowd the ball handler: slide away along the perimeter.
     const d = distance2D(spot.x, spot.y, carrier.x, carrier.y);
-    if (d < 130) {
-      spot.y += (spot.y >= carrier.y ? 1 : -1) * (130 - d);
-      spot.x += dir * 30;
+    if (d < 130 * COURT_SCALE) {
+      spot.y += (spot.y >= carrier.y ? 1 : -1) * (130 * COURT_SCALE - d);
+      spot.x += dir * 30 * COURT_SCALE;
     }
   }
   return { x: clamp(spot.x, 40, WORLD_WIDTH - 40), y: clamp(spot.y, 50, WORLD_HEIGHT - 50) };
@@ -207,7 +207,7 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number, output?:
       // Predict where the ball comes down (rebound area or loose-ball landing).
       const fallT = ball.vz > 0 ? (ball.vz / 980) * 1.6 : 0.25;
       const px = clamp(ball.mode === 'shot' ? hoopX + (WORLD_WIDTH / 2 - hoopX) * 0.12 : ball.x + ball.vx * fallT, 20, WORLD_WIDTH - 20);
-      const py = clamp(ball.mode === 'shot' ? 300 + (actor.index - 1) * 50 : ball.y + ball.vy * fallT, 30, WORLD_HEIGHT - 30);
+      const py = clamp(ball.mode === 'shot' ? COURT_CENTER_Y + (actor.index - 1) * 50 * COURT_SCALE : ball.y + ball.vy * fallT, 30, WORLD_HEIGHT - 30);
       const ownDistanceSquared = distanceSquared2D(actor.x, actor.y, px, py);
       // Team rosters stay in home-then-away order; actor.index is stable within a team.
       const actorOrder = actor.team === 0 ? actor.index : actors.length - teammates.length + actor.index;
@@ -226,7 +226,7 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number, output?:
         if (ball.mode === 'loose' && d < 40 && ball.z > 30 && ball.z < 120 && ball.vz < 80) intent.action = 'rebound';
       } else {
         // Get back on defense / spacing.
-        setIntentToward(actor, intent, ownGoalX + (goalX > ownGoalX ? 1 : -1) * 260, 300 + (actor.index - 1) * 110, 20);
+        setIntentToward(actor, intent, ownGoalX + (goalX > ownGoalX ? 1 : -1) * 260 * COURT_SCALE, COURT_CENTER_Y + (actor.index - 1) * 110 * COURT_SCALE, 20);
       }
       return intent;
     }
@@ -244,8 +244,8 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number, output?:
       intent.turbo = d > 40 && gameRandom() < 0.30 + ctx.skill * 0.58;
       return intent;
     }
-    if (actor.team === offenseTeam) setIntentToward(actor, intent, attackX + dir * (320 + actor.index * 40), 160 + actor.index * 140, 20);
-    else setIntentToward(actor, intent, attackX + dir * (180 + actor.index * 30), 180 + actor.index * 120, 20);
+    if (actor.team === offenseTeam) setIntentToward(actor, intent, attackX + dir * (320 + actor.index * 40) * COURT_SCALE, COURT_CENTER_Y + (actor.index - 1) * 140 * COURT_SCALE, 20);
+    else setIntentToward(actor, intent, attackX + dir * (180 + actor.index * 30) * COURT_SCALE, COURT_CENTER_Y + (actor.index - 1) * 120 * COURT_SCALE, 20);
     return intent;
   }
 
@@ -257,7 +257,7 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number, output?:
     const ev = est.chance * est.value;
     const nearestDefender = est.nearestDefender;
     const shooterSkill = est.value === 3 ? actor.profile.stats.threePoint : actor.profile.stats.dunk;
-    if (est.distance < 75 && actor.cooldown <= 0) { intent.action = 'shoot'; return intent; }
+    if (est.distance < 75 * COURT_SCALE && actor.cooldown <= 0) { intent.action = 'shoot'; return intent; }
     if (ctx.shotClock < 2.6) { intent.action = 'shoot'; return intent; }
     const threshold = 1.02 - ctx.skill * 0.12 - (ctx.shotClock < 8 ? 0.2 : 0);
     if (ev > threshold && nearestDefender > 49 && actor.aiTimer <= 0 && (est.value === 3 ? shooterSkill >= 7 : true)) {
@@ -276,24 +276,24 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number, output?:
       if (target && passIsSafe(actor, target, opponents)) { intent.action = 'pass'; return intent; }
     }
     // Drive: aim at the rim, steering around the defender in front.
-    let tx = goalX + (goalX > WORLD_WIDTH / 2 ? -40 : 40);
-    let ty = 300;
+    let tx = goalX + (goalX > WORLD_WIDTH / 2 ? -40 : 40) * COURT_SCALE;
+    let ty = COURT_CENTER_Y;
     const blocker = opponents.find((foe) => {
       const ahead = (foe.x - actor.x) * Math.sign(goalX - actor.x);
-      return ahead > 0 && ahead < 90 && Math.abs(foe.y - actor.y) < 40;
+      return ahead > 0 && ahead < 90 * COURT_SCALE && Math.abs(foe.y - actor.y) < 40 * COURT_SCALE;
     });
     if (blocker) {
-      ty = actor.y + (actor.y >= blocker.y ? 1 : -1) * 120;
+      ty = actor.y + (actor.y >= blocker.y ? 1 : -1) * 120 * COURT_SCALE;
       // Walled off: pull up if it's a decent look, otherwise kick it out.
-      if (actor.aiTimer <= 0 && est.distance < 330) {
+      if (actor.aiTimer <= 0 && est.distance < 330 * COURT_SCALE) {
         actor.aiTimer = 0.5;
         if (est.chance > 0.33 && gameRandom() < 0.16 + ctx.skill * 0.24) { intent.action = 'shoot'; return intent; }
         const target = choosePassTarget(actor, teammates, opponents, goalX);
         if (target && passIsSafe(actor, target, opponents) && gameRandom() < 0.24 + ctx.skill * 0.30) { intent.action = 'pass'; return intent; }
       }
     }
-    const d = setIntentToward(actor, intent, tx, clamp(ty, 80, WORLD_HEIGHT - 80), 4);
-    intent.turbo = d > 140 && actor.stamina > 30 && !blocker && gameRandom() < 0.30 + ctx.skill * 0.60;
+    const d = setIntentToward(actor, intent, tx, clamp(ty, 80 * COURT_SCALE, WORLD_HEIGHT - 80 * COURT_SCALE), 4);
+    intent.turbo = d > 140 * COURT_SCALE && actor.stamina > 30 && !blocker && gameRandom() < 0.30 + ctx.skill * 0.60;
     return intent;
   }
 
@@ -307,7 +307,7 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number, output?:
       actor.aiTimer = 0.5 + gameRandom() * 0.4;
     }
     const d = setIntentToward(actor, intent, actor.aiTargetX, actor.aiTargetY, 14);
-    intent.turbo = d > 200 && gameRandom() < 0.30 + ctx.skill * 0.58;
+    intent.turbo = d > 200 * COURT_SCALE && gameRandom() < 0.30 + ctx.skill * 0.58;
     return intent;
   }
 
@@ -326,8 +326,8 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number, output?:
   const guardingBall = mark.hasBall;
   // Low-skill defenders leave more breathing room instead of shadowing perfectly.
   const sag = guardingBall ? 0.13 + (1 - ctx.skill) * 0.06 : 0.38;
-  const offset = guardingBall ? 31 + (1 - ctx.skill) * 16 : 42 + (1 - ctx.skill) * 14;
-  const hx = ownGoalX, hy = 300;
+  const offset = (guardingBall ? 31 + (1 - ctx.skill) * 16 : 42 + (1 - ctx.skill) * 14) * COURT_SCALE;
+  const hx = ownGoalX, hy = COURT_CENTER_Y;
   const toHoopX = hx - mark.x, toHoopY = hy - mark.y;
   const len = Math.max(1, Math.hypot(toHoopX, toHoopY));
   let tx = mark.x + toHoopX / len * offset + toHoopX * sag * 0.3;

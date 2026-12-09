@@ -1,5 +1,5 @@
 import {
-  BALL_RADIUS, HOOPS, QUARTER_SECONDS, RIM_RADIUS, RIM_Z, SHOT_CLOCK_SECONDS, WORLD_HEIGHT, WORLD_WIDTH,
+  BALL_RADIUS, COURT_CENTER_X, COURT_CENTER_Y, COURT_SCALE, HOOPS, QUARTER_SECONDS, RIM_RADIUS, RIM_Z, SHOT_CLOCK_SECONDS, WORLD_HEIGHT, WORLD_WIDTH,
   applyShotChanceBalance, BACKCOURT_THREE_POINT_CHANCE_CAP, SHOT_CHANCE_MULTIPLIER, clamp, distance2D, getShotDistanceMultiplier, isBackcourtShot, isThreePointSpot, type TeamId
 } from './constants';
 import type { PlayerProfile } from './players';
@@ -211,8 +211,8 @@ export class GameEngine {
     this.autoSwitchCooldown = 0;
     this.remoteAutoSwitchCooldown = 0;
 
-    userRoster.forEach((profile, i) => this.actors.push(createActor(profile, 0, i, 320, 300)));
-    opponentRoster.forEach((profile, i) => this.actors.push(createActor(profile, 1, i, 830, 300)));
+    userRoster.forEach((profile, i) => this.actors.push(createActor(profile, 0, i, COURT_CENTER_X - 280 * COURT_SCALE, COURT_CENTER_Y)));
+    opponentRoster.forEach((profile, i) => this.actors.push(createActor(profile, 1, i, COURT_CENTER_X + 230 * COURT_SCALE, COURT_CENTER_Y)));
     this.rebuildActorIndex();
     this.controlledId = this.actors[0].id;
     this.ball = createBall(this.actors[0]);
@@ -261,8 +261,8 @@ export class GameEngine {
     this.lastShotTeam = null;
     this.lastScoreTeam = null;
 
-    const playerX = mode === 'shoot' ? 500 : mode === 'block' ? 350 : 720;
-    const trainee = createActor(player, 0, 0, playerX, 300);
+    const playerX = COURT_CENTER_X + (mode === 'shoot' ? -100 : mode === 'block' ? -250 : 120) * COURT_SCALE;
+    const trainee = createActor(player, 0, 0, playerX, COURT_CENTER_Y);
     this.actors.push(trainee);
     this.controlledId = trainee.id;
 
@@ -272,7 +272,7 @@ export class GameEngine {
       this.announcement = '슛 연습 시작! 자유롭게 움직이며 슛을 쏘세요.';
     } else {
       if (!opponent) throw new Error('수비 훈련에는 상대 선수가 필요합니다.');
-      const attacker = createActor(opponent, 1, 0, 950, 300);
+      const attacker = createActor(opponent, 1, 0, COURT_CENTER_X + 350 * COURT_SCALE, COURT_CENTER_Y);
       this.actors.push(attacker);
       this.possession = 1;
       this.ball = createBall(attacker);
@@ -760,10 +760,10 @@ export class GameEngine {
     const trainee = this.actors.find((actor) => actor.team === 0);
     const attacker = this.actors.find((actor) => actor.team === 1);
     if (!trainee || !attacker) return;
-    const playerX = this.trainingMode === 'block' ? 350 : 720;
+    const playerX = COURT_CENTER_X + (this.trainingMode === 'block' ? -250 : 120) * COURT_SCALE;
     for (const actor of this.actors) {
-      actor.x = actor.team === 0 ? playerX : 950;
-      actor.y = 300;
+      actor.x = actor.team === 0 ? playerX : COURT_CENTER_X + 350 * COURT_SCALE;
+      actor.y = COURT_CENTER_Y;
       actor.vx = 0; actor.vy = 0; actor.vz = 0; actor.z = 0;
       actor.stamina = 100;
       actor.hasBall = false;
@@ -818,11 +818,11 @@ export class GameEngine {
     this.hitStop = Math.max(this.hitStop, outcome === 'made' ? 0.1 : 0.06);
     if (outcome === 'made') {
       this.announce('버저비터 성공!', 1.7);
-      this.emit(this.ball?.x ?? HOOPS.left.x, this.ball?.y ?? 300, this.ball?.z ?? RIM_Z, '#ffe28a', 30, 250);
-      this.emit(this.ball?.x ?? HOOPS.left.x, this.ball?.y ?? 300, this.ball?.z ?? RIM_Z, '#ffffff', 14, 180);
+      this.emit(this.ball?.x ?? HOOPS.left.x, this.ball?.y ?? COURT_CENTER_Y, this.ball?.z ?? RIM_Z, '#ffe28a', 30, 250);
+      this.emit(this.ball?.x ?? HOOPS.left.x, this.ball?.y ?? COURT_CENTER_Y, this.ball?.z ?? RIM_Z, '#ffffff', 14, 180);
     } else {
       this.announce('버저비터 실패!', 1.7);
-      this.emit(this.ball?.x ?? HOOPS.left.x, this.ball?.y ?? 300, this.ball?.z ?? RIM_Z, '#ffad75', 18, 170);
+      this.emit(this.ball?.x ?? HOOPS.left.x, this.ball?.y ?? COURT_CENTER_Y, this.ball?.z ?? RIM_Z, '#ffad75', 18, 170);
     }
   }
 
@@ -955,16 +955,16 @@ export class GameEngine {
     const est = estimateShotChance(actor, opponents, hoop.x, fire > 0, false);
     const nearestFoe = opponents.reduce((best, foe) =>
       Math.min(best, distance2D(actor.x, actor.y, foe.x, foe.y)), 999);
-    const onFrontSide = (actor.x - hoop.x) * hoop.facing > -6;
+    const onFrontSide = (actor.x - hoop.x) * hoop.facing > -6 * COURT_SCALE;
     // Human-controlled players retain the existing dunk window. Automatic AI
     // finishers need elite dunk skill, more space and a lower stamina floor.
-    const dunkRange = manual ? 38 + dunkRating * 6.5 : 50 + Math.max(0, dunkRating - 8) * 4;
+    const dunkRange = (manual ? 38 + dunkRating * 6.5 : 50 + Math.max(0, dunkRating - 8) * 4) * COURT_SCALE;
     const canDunk = manual
       ? dunkRating >= 5 && actor.stamina >= 22
-      : dunkRating >= 8 && actor.stamina >= 35 && nearestFoe >= 58 && dist <= dunkRange;
+      : dunkRating >= 8 && actor.stamina >= 35 && nearestFoe >= 58 * COURT_SCALE && dist <= dunkRange;
     let kind: 'jumper' | 'layup' | 'dunk' = 'jumper';
     if (onFrontSide && dist < dunkRange && canDunk) kind = 'dunk';
-    else if (dist < 100) kind = 'layup';
+    else if (dist < 100 * COURT_SCALE) kind = 'layup';
     const value: 2 | 3 = kind === 'jumper' && isThreePointSpot(actor.x, actor.y, hoop.x) ? 3 : 2;
     const dunkStyle = kind === 'dunk' && actor.profile.stats.dunk >= 7
       ? chooseDunkStyle(actor.profile.stats.dunk, gameRandom, actor.lastDunkStyle)
@@ -991,7 +991,7 @@ export class GameEngine {
       chanceBase, value, hoopX: hoop.x,
       startX: actor.x, startY: actor.y,
       targetX: hoop.x + hoop.facing * 15,
-      targetY: 300 + clamp(actor.y - 300, -18, 18)
+      targetY: COURT_CENTER_Y + clamp(actor.y - COURT_CENTER_Y, -18 * COURT_SCALE, 18 * COURT_SCALE)
     };
     actor.dunkStyle = dunkStyle;
     actor.action = kind === 'dunk' ? 'dunk' : 'shoot';
@@ -1003,7 +1003,7 @@ export class GameEngine {
       actor.z = 0.01;
     } else if (kind === 'layup') {
       const towardX = hoop.x + hoop.facing * 18 - actor.x;
-      const towardY = 300 - actor.y;
+      const towardY = COURT_CENTER_Y - actor.y;
       const l = Math.max(1, Math.hypot(towardX, towardY));
       actor.vx = towardX / l * 170; actor.vy = towardY / l * 120;
       actor.vz = 360;
@@ -1373,7 +1373,7 @@ export class GameEngine {
     if (!target) return;
     const dist = distance2D(inbounder.x, inbounder.y, target.x, target.y);
     // Short, clear lanes get a crisp chest pass; anything else is lobbed over the defense.
-    const lob = dist > 260 || !passIsSafe(inbounder, target, opponents);
+    const lob = dist > 260 * COURT_SCALE || !passIsSafe(inbounder, target, opponents);
     ball.mode = 'held';
     passBall(ball, inbounder, target, false, 0, lob, 9);
     this.inboundProtectionTimer = 0.65;
@@ -1522,12 +1522,12 @@ export class GameEngine {
     } else {
       this.announce(ball.isDunk ? '파워 덩크! +2' : value === 3 ? '3점슛! +3' : swish ? '스위시! +2' : '득점! +2', 1.1);
     }
-    if (shooter) this.popText({ x: hoopX, y: 300 }, '+' + value, team === 0 ? '#ff9a8f' : '#9cc8ff', RIM_Z + 30);
+    if (shooter) this.popText({ x: hoopX, y: COURT_CENTER_Y }, '+' + value, team === 0 ? '#ff9a8f' : '#9cc8ff', RIM_Z + 30);
     this.scoreFlash = 0.3;
     this.cameraShake = ball.isDunk ? 0.26 : 0.1;
     this.cameraZoomPulse = Math.max(this.cameraZoomPulse, ball.isDunk ? 0.14 : value === 3 ? 0.08 : 0.04);
     this.hitStop = Math.max(this.hitStop, ball.isDunk ? 0.08 : 0.03);
-    this.emit(hoopX, 300, RIM_Z - 8, '#fff1b6', 16, 170);
+    this.emit(hoopX, COURT_CENTER_Y, RIM_Z - 8, '#fff1b6', 16, 170);
     playSfx(ball.isDunk ? 'dunk' : value === 3 ? 'score' : 'swish', value === 3 ? 1.25 : 1);
     if (this.trainingMode) {
       if (this.trainingMode === 'shoot' && team === 0) this.trainingStats.makes += 1;
@@ -1569,10 +1569,10 @@ export class GameEngine {
   private setFormation(offenseTeam: TeamId): void {
     const attackX = goalXForTeam(offenseTeam, this.quarter);
     const dir = attackX > WORLD_WIDTH / 2 ? 1 : -1;
-    const ySlots = [300, 190, 410];
+    const ySlots = [COURT_CENTER_Y, COURT_CENTER_Y - 110 * COURT_SCALE, COURT_CENTER_Y + 110 * COURT_SCALE];
     for (const actor of this.actors) {
       const isOffense = actor.team === offenseTeam;
-      actor.x = WORLD_WIDTH / 2 + dir * (isOffense ? -110 - actor.index * 50 : 110 + actor.index * 40);
+      actor.x = COURT_CENTER_X + dir * (isOffense ? -110 - actor.index * 50 : 110 + actor.index * 40) * COURT_SCALE;
       actor.y = ySlots[actor.index];
       actor.z = 0; actor.vx = 0; actor.vy = 0; actor.vz = 0;
       actor.hasBall = false; actor.shot = null;
@@ -1593,9 +1593,9 @@ export class GameEngine {
     const ownHoop = this.hoopFor((1 - team) as TeamId); // the basket this team defends
     const baseHoop = scoredHoopX !== null ? (scoredHoopX < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right) : ownHoop;
     const teamActors = this.actors.filter((a) => a.team === team);
-    const inbounder = teamActors.slice().sort((a, b) => distance2D(a.x, a.y, baseHoop.x, 300) - distance2D(b.x, b.y, baseHoop.x, 300))[0];
-    inbounder.x = baseHoop.x - baseHoop.facing * 48;
-    inbounder.y = 300 + (inbounder.index - 1) * 50 + 40;
+    const inbounder = teamActors.slice().sort((a, b) => distance2D(a.x, a.y, baseHoop.x, COURT_CENTER_Y) - distance2D(b.x, b.y, baseHoop.x, COURT_CENTER_Y))[0];
+    inbounder.x = baseHoop.x - baseHoop.facing * 48 * COURT_SCALE;
+    inbounder.y = COURT_CENTER_Y + (inbounder.index - 1) * 50 * COURT_SCALE + 40 * COURT_SCALE;
     inbounder.vx = 0; inbounder.vy = 0; inbounder.z = 0;
     inbounder.facing = baseHoop.facing as 1 | -1;
     inbounder.view = 'side';
@@ -1608,8 +1608,8 @@ export class GameEngine {
     this.inboundProtectionTimer = 0;
     this.inboundPlan = helper ? {
       receiverId: helper.id,
-      x: clamp(inbounder.x + baseHoop.facing * 150, 60, WORLD_WIDTH - 60),
-      y: clamp(inbounder.y + (inbounder.y >= 300 ? 80 : -80), 90, WORLD_HEIGHT - 90)
+      x: clamp(inbounder.x + baseHoop.facing * 150 * COURT_SCALE, 60 * COURT_SCALE, WORLD_WIDTH - 60 * COURT_SCALE),
+      y: clamp(inbounder.y + (inbounder.y >= COURT_CENTER_Y ? 80 : -80) * COURT_SCALE, 90 * COURT_SCALE, WORLD_HEIGHT - 90 * COURT_SCALE)
     } : null;
     ball.mode = 'inbound';
     ball.shotTeam = null;
