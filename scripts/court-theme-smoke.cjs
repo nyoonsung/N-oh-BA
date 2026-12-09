@@ -20,6 +20,7 @@ assert.match(renderer, /function drawCourtLayer\(ctx: CanvasRenderingContext2D, 
 assert.match(renderer, /export function setArenaTeam\(/, 'the active league venue should be selectable by franchise.');
 assert.match(renderer, /function getFranchiseCourtLayer\(/, 'team court layers should be rendered and cached individually.');
 assert.match(renderer, /function getFranchiseBackdropLayer\(/, 'team-specific arena bowls and scoreboards should be rendered.');
+assert.match(renderer, /function drawCrowd\([\s\S]*?getFranchiseCrowdLayer\(arena\)/, 'normal gameplay should draw a cached crowd layer, not repaint every spectator each frame.');
 assert.match(renderer, /const CROWD_ROWS = 6/, 'arena crowd should fill a wider and denser set of seating rows.');
 assert.match(renderer, /const CROWD_COLS = 80/, 'arena crowd should use a consistent dense seating layout.');
 assert.match(renderer, /function drawSpectator\(/, 'crowd figures should share a richer, reusable sprite renderer.');
