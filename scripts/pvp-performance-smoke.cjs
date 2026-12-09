@@ -20,6 +20,7 @@ assert.match(main,/PVP_MAX_LOCAL_PREDICTION_FRAMES = 18/,'local movement predict
 assert.match(main,/moveActor\(predicted, input\.moveX, input\.moveY, FIXED_DT, input\.turbo/,'prediction must use the same movement physics as authoritative play.');
 assert.match(main,/renderGame\(context!, game, getPvpPredictedLocalActor\(\)\)/,'PVP rendering should draw the predicted local actor.');
 assert.match(renderer,/predictedLocalActor/,'renderer should use the predicted local actor for the sprite, shadow, camera and held ball.');
+assert.match(renderer, /function drawArenaScoreboard\(/, 'center-hung arena scores should update using current match state.');
 assert.ok(main.includes('getPvpFrameReleaseTime('),'the simulation should use a shared server-clock frame timeline.');
 assert.match(main,/estimateServerClockOffsetMs/,'clients should estimate the room-clock offset.');
 assert.match(main,/message.type === 'clock-pong'/,'clients should process server clock synchronization replies.');
