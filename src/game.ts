@@ -467,9 +467,11 @@ export class GameEngine {
           if (!this.anyShotInProgress()) this.finishQuarter();
         }
       }
-      if (ball.mode !== 'shot' && !this.pendingQuarterEnd) {
+      if (!this.pendingQuarterEnd) {
+        // The 24-second clock keeps running during flight; a released shot is
+        // allowed to finish before an expired clock can trigger a turnover.
         this.shotClock = Math.max(0, this.shotClock - dt);
-        if (this.shotClock <= 0 && !this.anyShotInProgress()) {
+        if (this.shotClock <= 0 && ball.mode !== 'shot' && !this.anyShotInProgress()) {
           this.announce('공격 제한 시간 위반!', 1.2);
           this.stats.violations += 1;
           playSfx('buzzer', 0.5);
