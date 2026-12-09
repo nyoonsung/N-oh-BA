@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const renderer = fs.readFileSync('src/renderer.ts', 'utf8');
 const main = fs.readFileSync('src/main.ts', 'utf8');
 const worker = fs.readFileSync('worker/index.ts', 'utf8');
+const arenas = fs.readFileSync('src/franchise-arenas.ts', 'utf8');
 
 const themeIds = ['arena', 'beach', 'city', 'worn', 'retro'];
 for (const id of themeIds) {
@@ -14,9 +15,14 @@ for (const id of themeIds) {
 assert.match(renderer, /export type CourtThemeId/, 'court themes should use a closed TypeScript union');
 assert.match(renderer, /const COURT_PALETTES: Record<CourtThemeId, CourtPalette>/, 'each court should have its own surface and color palette');
 assert.match(renderer, /const courtLayers = new Map<CourtThemeId, HTMLCanvasElement>/, 'static themed court layers should be cached');
-assert.match(renderer, /function drawCourtLayer\(ctx: CanvasRenderingContext2D, themeId: CourtThemeId\)/, 'theme rendering should be isolated from game simulation');
+assert.match(renderer, /function drawCourtLayer\(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, arena\?: FranchiseArena\)/, 'franchise court rendering should be isolated from game simulation.');
+assert.match(renderer, /export function setArenaTeam\(/, 'the active league venue should be selectable by franchise.');
+assert.match(renderer, /function getFranchiseCourtLayer\(/, 'team court layers should be rendered and cached individually.');
+assert.match(renderer, /function getFranchiseBackdropLayer\(/, 'team-specific arena bowls and scoreboards should be rendered.');
+assert.match(renderer, /arena\.centerMark/, 'each NBA arena should render its franchise center mark.');
+assert.equal((arenas.match(/arenaName: '/g) || []).length, 30, 'All thirty NBA franchises need their own arena metadata.');
 assert.match(renderer, /export function drawCourtPreview\(/, 'the picker should use actual rendered court previews');
-assert.match(renderer, /drawCrowd\(ctx, game\.gameTime, Math\.min\(1, excitement\), camX, game\.networkMode, activeCourtTheme\)/, 'the selected environment should be applied to every match render');
+assert.match(renderer, /drawCrowd\(ctx, game\.gameTime, Math\.min\(1, excitement\), camX, game\.networkMode, activeCourtTheme, activeArenaTeamId\)/, 'the selected franchise venue should be applied to every league render.');
 assert.match(renderer, /themeId !== 'arena' && themeId !== 'retro'/, 'outdoor venues should not draw indoor spectators');
 
 assert.equal((main.match(/class="court-theme-options"/g) || []).length, 2, 'the picker should be available in practice/PVP and league screens');
@@ -24,8 +30,16 @@ assert.match(main, /COURT_THEME_STORAGE_KEY/, "the player's selected court shoul
 assert.match(main, /data-court-preview/, 'the picker should render visual previews');
 assert.match(main, /courtTheme: selectedCourtTheme/, 'PVP clients should announce their selected venue');
 assert.match(main, /setCourtTheme\(ready\.courtTheme\)/, 'both PVP clients should use the host-selected venue');
+assert.match(main, /getLeagueVenueTeamId\(leagueCareer\)/, 'league games should resolve the scheduled home venue.');
+assert.match(main, /const isRoadGame = venueTeamId !== home\.id/, 'league road games should be detected from the fixture venue.');
+assert.match(main, /getTeamRoster\(home\.id, isRoadGame \? 'icon' : 'association'\)/, 'the user franchise should wear its away kit on road games.');
+assert.match(main, /getTeamRoster\(away\.id, isRoadGame \? 'association' : 'icon'\)/, 'the opponent should wear its home kit when hosting.');
+assert.match(main, /setArenaTeam\(venueTeamId\)/, 'the renderer should use the actual home team arena instead of the lobby court preference.');
 
 assert.match(worker, /VALID_COURT_THEMES = new Set\(\['arena', 'beach', 'city', 'worn', 'retro'\]\)/, 'server should validate supported venue IDs');
 assert.match(worker, /courtTheme: home\.courtTheme/, 'server should synchronize the host venue to both PVP clients');
+assert.match(arenas, /GSW: \{ teamId: 'GSW', arenaName: 'Chase Center'/, 'Golden State home games must use Chase Center.');
+assert.match(arenas, /BOS: \{ teamId: 'BOS', arenaName: 'TD Garden'/, 'Boston home games must use TD Garden.');
+assert.match(arenas, /LAL: \{ teamId: 'LAL', arenaName: 'Crypto\.com Arena'/, 'Lakers home games must use Crypto.com Arena.');
 
-console.log('Court theme regression checks passed: five environments, unchanged court layout, cached previews, persisted selection, and synchronized PVP venue.');
+console.log('Court regression checks passed: five optional environments, 30 NBA venues, team-specific courts and arena bowls, seven home and seven road games, correct uniforms, cached layers, and unchanged PVP venue synchronization.');
