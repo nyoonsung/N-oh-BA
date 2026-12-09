@@ -329,8 +329,8 @@ function getBackdropLayer(themeId: CourtThemeId = activeCourtTheme): HTMLCanvasE
     rect(ctx, 422, 9, 96, 26, retro ? '#251b18' : '#091523');
     rect(ctx, 422, 9, 96, 2, retro ? '#c79b63' : '#d7e3f2');
     rect(ctx, 422, 33, 96, 2, retro ? '#85563c' : '#587ba5');
-    drawPixelText(ctx, 'HOME', 403, 19, '#f5f7fb', { align: 'center' });
-    drawPixelText(ctx, 'AWAY', 537, 19, '#f5f7fb', { align: 'center' });
+    drawPixelText(ctx, 'H 00', 403, 19, '#f5f7fb', { align: 'center' });
+    drawPixelText(ctx, 'A 00', 537, 19, '#f5f7fb', { align: 'center' });
     drawPixelText(ctx, 'N-OH-BA', 470, 18, retro ? '#f3d4a5' : '#ffffff', { align: 'center' });
     drawPixelText(ctx, retro ? 'CLASSIC NIGHT' : 'ARENA LIVE', 470, 27, retro ? '#d9ad7a' : '#83dbe5', { align: 'center' });
     rect(ctx, 0, 89, BACKDROP_WIDTH, 2, retro ? '#704b35' : '#0a111d');
@@ -1012,8 +1012,8 @@ function getFranchiseBackdropLayer(arena: FranchiseArena): HTMLCanvasElement {
   rect(ctx, 413, 34, 114, 2, arena.primary);
   rect(ctx, 374, 11, 36, 2, arena.primary);
   rect(ctx, 532, 11, 36, 2, arena.secondary);
-  drawPixelText(ctx, 'HOME', 392, 19, '#f5f7fb', { align: 'center', scale: 1 });
-  drawPixelText(ctx, 'AWAY', 550, 19, '#f5f7fb', { align: 'center', scale: 1 });
+  drawPixelText(ctx, 'H 00', 392, 19, '#f5f7fb', { align: 'center', scale: 1 });
+  drawPixelText(ctx, 'A 00', 550, 19, '#f5f7fb', { align: 'center', scale: 1 });
   drawPixelText(ctx, arena.city, 470, 16, '#ffffff', { align: 'center', scale: 1 });
   const venueWords = arena.arenaName.toUpperCase().split(' ');
   let venueLineA = '';
@@ -1736,6 +1736,20 @@ function updateCamera(game: GameEngine, predictedLocalActor?: Actor): number {
 
 
 
+function drawArenaScoreboard(ctx: CanvasRenderingContext2D, game: GameEngine, camX: number): void {
+  if (!activeArenaTeamId && activeCourtTheme !== 'arena' && activeCourtTheme !== 'retro') return;
+  // The center-hung board follows the same parallax offset as the seating bowl.
+  ctx.save();
+  ctx.translate(-Math.round(camX * 0.8), 0);
+  const leftX = activeArenaTeamId ? 392 : 403;
+  const rightX = activeArenaTeamId ? 550 : 537;
+  const home = String(game.score[0]).padStart(2, '0');
+  const away = String(game.score[1]).padStart(2, '0');
+  drawPixelText(ctx, 'H ' + home, leftX, 19, '#ffffff', { align: 'center', scale: 1, shadow: '#03070d' });
+  drawPixelText(ctx, 'A ' + away, rightX, 19, '#ffffff', { align: 'center', scale: 1, shadow: '#03070d' });
+  ctx.restore();
+}
+
 function drawBuzzerImpact(ctx: CanvasRenderingContext2D, game: GameEngine, camX: number): void {
   const replay = game.buzzerReplay;
   const ball = game.ball;
@@ -1842,6 +1856,7 @@ export function renderGame(ctx: CanvasRenderingContext2D, game: GameEngine, pred
   }
   const excitement = Math.max(game.scoreFlash * 3, game.onFireTeam !== null ? 0.3 : 0);
   drawCrowd(ctx, game.gameTime, Math.min(1, excitement), camX, game.networkMode, activeCourtTheme, activeArenaTeamId);
+  drawArenaScoreboard(ctx, game, camX);
   ctx.translate(-camX, 0);
   ctx.drawImage(
     activeArenaTeamId ? getFranchiseCourtLayer(activeArenaTeamId) : getCourtLayer(),
