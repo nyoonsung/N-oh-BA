@@ -3482,7 +3482,34 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 9px;
 }
-.court-theme-card {
+.court-selector-group { margin-top: 14px; }
+.court-selector-group-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 0 2px;
+}
+.court-selector-group-heading strong {
+  color: #b9dce8;
+  font: 900 9px monospace;
+  letter-spacing: .12em;
+}
+.court-selector-group-heading span {
+  color: #8297b0;
+  font: 9px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+.court-arena-options {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 460px;
+  overflow: auto;
+  padding: 2px 5px 5px 2px;
+  scrollbar-color: #526c89 #111c2d;
+}
+.court-theme-card, .court-arena-card {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -3497,9 +3524,9 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   cursor: pointer;
   transition: border-color .16s ease, background .16s ease, transform .16s ease, box-shadow .16s ease;
 }
-.court-theme-card:hover { transform: translateY(-2px); border-color: rgba(120, 207, 220, .65); }
-.court-theme-card:focus-visible { outline: 2px solid #8ee5e8; outline-offset: 2px; }
-.court-theme-card.active {
+.court-theme-card:hover, .court-arena-card:hover:not(:disabled) { transform: translateY(-2px); border-color: rgba(120, 207, 220, .65); }
+.court-theme-card:focus-visible, .court-arena-card:focus-visible { outline: 2px solid #8ee5e8; outline-offset: 2px; }
+.court-theme-card.active, .court-arena-card.active {
   border-color: #68d0dc;
   background: linear-gradient(180deg, rgba(31, 75, 88, .88), rgba(17, 42, 57, .98));
   box-shadow: 0 0 0 1px rgba(104, 208, 220, .18), 0 7px 18px rgba(0, 0, 0, .18);
@@ -3544,10 +3571,46 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   transform: scale(.75);
   transition: opacity .16s ease, transform .16s ease;
 }
-.court-theme-card.active .court-theme-check { opacity: 1; transform: scale(1); }
+.court-theme-card.active .court-theme-check, .court-arena-card.active .court-theme-check { opacity: 1; transform: scale(1); }
+.court-arena-card {
+  border-top: 2px solid var(--arena-primary, #52728f);
+}
+.court-arena-card.active {
+  border-color: var(--arena-secondary, #68d0dc);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--arena-primary, #1f4b58) 38%, #1c2a3f), rgba(17, 42, 57, .98));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--arena-secondary, #68d0dc) 28%, transparent), 0 7px 18px rgba(0,0,0,.18);
+}
+.court-arena-card:disabled { opacity: .48; cursor: not-allowed; transform: none; }
+.court-arena-card .court-theme-preview { aspect-ratio: 180 / 76; }
+.court-arena-card .court-theme-card-copy strong { font-size: 9px; }
+.court-arena-card .court-theme-card-copy small { min-height: 26px; font-size: 8px; }
+.court-selector-footnote {
+  margin: 10px 2px 0;
+  color: #8195ad;
+  font: 9px/1.5 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+.league-venue-info {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  margin:12px 0 18px;
+  padding:14px 16px;
+  border:1px solid rgba(111,156,201,.24);
+  border-radius:12px;
+  background:linear-gradient(135deg,rgba(15,27,46,.97),rgba(20,31,51,.94));
+}
+.league-venue-info p { margin:0 0 4px; color:#73d5e7; font:800 9px monospace; letter-spacing:.14em; }
+.league-venue-info h3 { margin:0; color:#f5f0e5; font:900 14px "Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+.league-venue-info small { display:block; margin-top:4px; color:#96a9bf; font:10px/1.5 "Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+.league-venue-info>span { flex:0 0 auto; color:#9edee4; font:900 9px monospace; letter-spacing:.08em; }
 .league-court-theme-picker { margin: 12px 0 18px; }
+@media (max-width: 1100px) {
+  .court-arena-options { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 @media (max-width: 900px) {
   .court-theme-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .court-arena-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
   .court-theme-picker { padding: 12px; border-radius: 12px; }
@@ -3556,12 +3619,15 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .court-theme-current { min-width: 104px; padding: 7px 8px; }
   .court-theme-current strong { font-size: 9px; }
   .court-theme-options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-  .court-theme-card { padding: 6px; gap: 6px; }
+  .court-arena-options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; max-height: 390px; }
+  .court-selector-group-heading { align-items: flex-start; flex-direction: column; gap: 3px; }
+  .court-theme-card, .court-arena-card { padding: 6px; gap: 6px; }
   .court-theme-card-copy strong { font-size: 9px; }
   .court-theme-card-copy small { font-size: 8px; min-height: 22px; }
 }
 @media (max-width: 380px) {
   .court-theme-picker-heading { flex-direction: column; }
+  .league-venue-info { align-items:flex-start; flex-direction:column; }
   .court-theme-current { min-width: 0; width: 100%; text-align: left; }
 }
 
