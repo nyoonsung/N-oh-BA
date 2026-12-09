@@ -411,6 +411,115 @@ function getBackdropLayer(themeId: CourtThemeId = activeCourtTheme): HTMLCanvasE
   return canvas;
 }
 
+function drawCourtsideBillboards(
+  ctx: CanvasRenderingContext2D,
+  theme: CourtPalette,
+  arena?: FranchiseArena
+): void {
+  const labels = arena
+    ? [arena.teamId, arena.city, arena.arenaName.toUpperCase(), 'HOME COURT', arena.teamId, arena.city, arena.arenaName.toUpperCase()]
+    : ['N-OH-BA', 'HOME COURT', '3 ON 3', 'N-OH-BA', 'HOME COURT', 'ARENA LIVE', 'N-OH-BA'];
+  const rows = [-18, WORLD_HEIGHT + 18];
+
+  for (let row = 0; row < rows.length; row += 1) {
+    const worldYPosition = rows[row];
+    const panelHeight = row === 0 ? 6 : 8;
+    for (let panel = 0; panel < 7; panel += 1) {
+      const x0 = 132 + panel * 134;
+      const x1 = x0 + 126;
+      const left = pt(x0, worldYPosition);
+      const right = pt(x1, worldYPosition);
+      const color = arena
+        ? (panel % 2 === 0 ? arena.primary : arena.secondary)
+        : (panel % 2 === 0 ? theme.ledA : theme.ledB);
+      const yTopLeft = left.y - panelHeight;
+      const yTopRight = right.y - panelHeight;
+
+      ctx.beginPath();
+      ctx.moveTo(left.x, left.y);
+      ctx.lineTo(right.x, right.y);
+      ctx.lineTo(right.x, yTopRight);
+      ctx.lineTo(left.x, yTopLeft);
+      ctx.closePath();
+      ctx.fillStyle = '#08101b';
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(left.x + 1, yTopLeft + 1);
+      ctx.lineTo(right.x - 1, yTopRight + 1);
+      ctx.strokeStyle = rgbaFromHex(color, 0.9);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      const centerX = Math.round((left.x + right.x) / 2);
+      const centerY = Math.round((left.y + right.y) / 2 - panelHeight / 2 - 1);
+      drawPixelText(ctx, labels[panel], centerX, centerY, '#ffffff', {
+        align: 'center',
+        shadow: '#05080f',
+        scale: panel === 2 || labels[panel].length > 11 ? 1 : 1
+      });
+    }
+  }
+}
+
+function drawCourtsideBench(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  primary: string,
+  secondary: string,
+  label: string
+): void {
+  const anchor = pt(x, y);
+  const left = Math.round(anchor.x - 25);
+  const top = Math.round(anchor.y - 4);
+
+  // Low padded bench, metal feet and a small team-name fascia.
+  rect(ctx, left - 2, top + 5, 54, 2, '#080f18');
+  rect(ctx, left, top + 1, 50, 5, '#182536');
+  rect(ctx, left, top, 50, 2, '#8795a6');
+  rect(ctx, left + 2, top + 2, 46, 3, primary);
+  rect(ctx, left + 2, top + 2, 46, 1, 'rgba(255,255,255,0.30)');
+  for (let seat = 0; seat < 4; seat += 1) {
+    const sx = left + 4 + seat * 11;
+    rect(ctx, sx, top - 5, 6, 5, secondary);
+    rect(ctx, sx + 1, top - 7, 4, 3, '#c99d78');
+    rect(ctx, sx + 1, top - 8, 4, 2, '#241d1b');
+  }
+  drawPixelText(ctx, label, left + 25, top + 3, '#ffffff', { align: 'center', scale: 1, shadow: '#07101a' });
+  rect(ctx, left + 3, top + 7, 2, 2, '#8392a5');
+  rect(ctx, left + 45, top + 7, 2, 2, '#8392a5');
+}
+
+function drawCourtsideCamera(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  accent: string
+): void {
+  const anchor = pt(x, y);
+  const sx = Math.round(anchor.x);
+  const sy = Math.round(anchor.y);
+  // A compact broadcast camera and its three-legged floor tripod.
+  rect(ctx, sx - 5, sy - 10, 10, 5, '#111b2a');
+  rect(ctx, sx - 4, sy - 12, 7, 3, '#34475e');
+  rect(ctx, sx + 3, sy - 11, 5, 2, accent);
+  rect(ctx, sx - 2, sy - 5, 4, 3, '#c79b78');
+  rect(ctx, sx - 3, sy - 2, 6, 2, '#25344a');
+  ctx.strokeStyle = '#101a29';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(sx, sy - 1); ctx.lineTo(sx - 5, sy + 7);
+  ctx.moveTo(sx, sy - 1); ctx.lineTo(sx + 5, sy + 7);
+  ctx.moveTo(sx, sy - 1); ctx.lineTo(sx, sy + 7);
+  ctx.stroke();
+  ctx.fillStyle = accent;
+  ctx.fillRect(sx - 1, sy - 13, 3, 1);
+}
+
 function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, arena?: FranchiseArena): void {
   const theme = arena ? franchiseCourtPalette(arena) : COURT_PALETTES[themeId];
   const themeName = arena?.arenaName ?? ({
@@ -551,6 +660,31 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, ar
     ctx.fill();
   }
 
+  if (arena) {
+    // Soft arena floodlight pools and a restrained edge vignette are baked into the
+    // court bitmap. This adds depth without introducing per-frame lighting work.
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    for (const lightX of [worldX(300, 300), worldX(600, 300), worldX(900, 300)]) {
+      const lightY = worldY(300) - 18;
+      const light = ctx.createRadialGradient(lightX, lightY, 4, lightX, lightY, 188);
+      light.addColorStop(0, 'rgba(255,247,225,0.11)');
+      light.addColorStop(0.36, 'rgba(231,239,250,0.045)');
+      light.addColorStop(1, 'rgba(231,239,250,0)');
+      ctx.fillStyle = light;
+      ctx.fillRect(lightX - 188, worldY(0), 376, worldY(WORLD_HEIGHT) - worldY(0));
+    }
+    ctx.restore();
+    const edgeShade = ctx.createLinearGradient(0, 0, SCENE_WIDTH, 0);
+    edgeShade.addColorStop(0, 'rgba(5,9,16,0.14)');
+    edgeShade.addColorStop(0.16, 'rgba(5,9,16,0.02)');
+    edgeShade.addColorStop(0.84, 'rgba(5,9,16,0.02)');
+    edgeShade.addColorStop(1, 'rgba(5,9,16,0.14)');
+    polygon(ctx, [[0, 0], [WORLD_WIDTH, 0], [WORLD_WIDTH, WORLD_HEIGHT], [0, WORLD_HEIGHT]]);
+    ctx.fillStyle = edgeShade;
+    ctx.fill();
+  }
+
   const LINE = theme.lines;
   const strokeLine = (points: Array<[number, number]>, width = 2, color = LINE): void => {
     polyline(ctx, points);
@@ -639,8 +773,19 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, ar
 
   strokeLine([[0, 0], [WORLD_WIDTH, 0], [WORLD_WIDTH, WORLD_HEIGHT], [0, WORLD_HEIGHT], [0, 0]], 2.6);
 
+  // Courtside LED advertising boards live just beyond the painted boundary.
+  drawCourtsideBillboards(ctx, theme, arena);
+  const homeColor = arena?.primary ?? theme.wallAccent;
+  const awayColor = arena?.secondary ?? theme.apronStripe;
+  drawCourtsideBench(ctx, 390, WORLD_HEIGHT + 33, homeColor, awayColor, 'HOME');
+  drawCourtsideBench(ctx, 810, WORLD_HEIGHT + 33, awayColor, homeColor, 'AWAY');
+  drawCourtsideCamera(ctx, 235, WORLD_HEIGHT + 42, awayColor);
+  drawCourtsideCamera(ctx, 965, WORLD_HEIGHT + 42, homeColor);
+
+
+
   // Scorer's rail / display strip. Its position and dimensions also stay fixed.
-  const tableTop = Math.round(worldY(WORLD_HEIGHT + 30));
+  const tableTop = 350;
   rect(ctx, 0, tableTop, SCENE_WIDTH, VIEW_HEIGHT - tableTop, theme.table);
   rect(ctx, 0, tableTop, SCENE_WIDTH, 2, theme.tableAccent);
   rect(ctx, 0, tableTop + 2, SCENE_WIDTH, 1, theme.wallAccent);
