@@ -178,7 +178,7 @@ assert.match(gameSource, /getPaintShotBonus\(shotDistance\)/,
   'Live paint jumpers must receive the dedicated close-range scoring bonus.');
 assert.match(aiSource, /getPaintShotBonus\(distance\)/,
   'AI evaluations must include the same paint scoring bonus.');
-assert.match(aiSource, /distance < 100 \? 0\.06 : 0\.055/,
+assert.match(aiSource, /distance < 100 \* COURT_SCALE \? 0\.06 : 0\.055/,
   'AI estimates must apply the same close two-point finishing boost as live shots.');
 assert.match(aiSource, /getThreePointSkillBonus\(threePointSkill\)/, 'AI shot evaluation must use the same 3PT stat curve');
 assert.match(aiSource, /applyShotChanceBalance\(chance, shooter\.x, hoopX, value\)/,
