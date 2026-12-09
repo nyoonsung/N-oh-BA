@@ -7,6 +7,7 @@ import type { PlayerProfile } from './players';
 import type { DunkStyle } from './dunking';
 import { getDunkAnimationFrame } from './dunking';
 import { getDunkBallHandOffset, getShotBallHandOffset, type SpriteView } from './pixel-sprite';
+import { PUMP_FAKE_STEP_LENGTH } from './pump-fake';
 import { getShotMechanics, getShotProgress, getShotSpriteFrame } from './shooting';
 
 // Static court geometry: do not allocate a hoop array inside the ball substep loop.
@@ -574,6 +575,8 @@ export function stepBall(
 }
 
 export function moveActor(actor: Actor, moveX: number, moveY: number, dt: number, turbo: boolean, onFire = false, movementMultiplier = 1): void {
+  const startX = actor.x;
+  const startY = actor.y;
   const profile = getMovementProfile(actor.profile);
   const slowFactor = clamp(movementMultiplier, 0, 1);
   const carryPenalty = actor.hasBall ? 0.93 : 1;
@@ -615,6 +618,36 @@ export function moveActor(actor: Actor, moveX: number, moveY: number, dt: number
   }
   actor.x = clamp(actor.x + actor.vx * dt, 10, WORLD_WIDTH - 10);
   actor.y = clamp(actor.y + actor.vy * dt, 12, WORLD_HEIGHT - 12);
+  // Keep the gathered two-step movement in shared physics so server simulation
+  // and the PVP client's local movement prediction use the exact same limit.
+  if (actor.dribbleGathered) {
+    const movedX = actor.x - startX;
+    const movedY = actor.y - startY;
+    const movedDistance = Math.hypot(movedX, movedY);
+    const allowedDistance = Math.min(movedDistance, actor.pumpFakeStepDistanceRemaining);
+    if (movedDistance > allowedDistance && movedDistance > 0) {
+      const ratio = allowedDistance / movedDistance;
+      actor.x = startX + movedX * ratio;
+      actor.y = startY + movedY * ratio;
+    }
+    actor.pumpFakeStepDistanceRemaining = Math.max(0, actor.pumpFakeStepDistanceRemaining - allowedDistance);
+    actor.pumpFakeStepsRemaining = Math.min(2, Math.ceil(actor.pumpFakeStepDistanceRemaining / PUMP_FAKE_STEP_LENGTH - 1e-8));
+    const fromOriginX = actor.x - actor.pumpFakeOriginX;
+    const fromOriginY = actor.y - actor.pumpFakeOriginY;
+    const radius = Math.hypot(fromOriginX, fromOriginY);
+    const maximumRadius = PUMP_FAKE_STEP_LENGTH * 2;
+    if (radius > maximumRadius && radius > 0) {
+      const ratio = maximumRadius / radius;
+      actor.x = actor.pumpFakeOriginX + fromOriginX * ratio;
+      actor.y = actor.pumpFakeOriginY + fromOriginY * ratio;
+    }
+    if (actor.pumpFakeStepDistanceRemaining <= 1e-6) {
+      actor.pumpFakeStepDistanceRemaining = 0;
+      actor.pumpFakeStepsRemaining = 0;
+      actor.vx = 0;
+      actor.vy = 0;
+    }
+  }
   const speed = Math.hypot(actor.vx, actor.vy);
   actor.animTime += dt * (speed > 20 ? clamp(speed / 220, 0.7, 1.5) : 1);
   if (actor.hasBall && !actor.dribbleGathered) actor.dribblePhase += dt * (speed > 40 ? 9.5 : 7.2);
