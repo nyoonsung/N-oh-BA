@@ -95,6 +95,18 @@ export interface Actor {
   vz: number;
   stamina: number;
   hasBall: boolean;
+  /** The dribble has been gathered by a pump fake; no new dribble is allowed. */
+  dribbleGathered: boolean;
+  shootInputPending: boolean;
+  shootInputElapsed: number;
+  pumpFakeTimer: number;
+  pumpFakeSucceeded: boolean;
+  pumpFakeStepsRemaining: number;
+  pumpFakeStepDistanceRemaining: number;
+  pumpFakeOriginX: number;
+  pumpFakeOriginY: number;
+  pumpFakeBlockShield: number;
+  pumpFakeStealShield: number;
   facing: 1 | -1;
   view: SpriteView;
   viewHold: number;
@@ -159,7 +171,10 @@ export function createActor(profile: PlayerProfile, team: TeamId, index: number,
   return {
     id: profile.id + '-team' + team,
     profile, team, index, x, y, z: 0, vx: 0, vy: 0, vz: 0,
-    stamina: 100, hasBall: false, facing: team === 0 ? 1 : -1, view: 'side', viewHold: 0,
+    stamina: 100, hasBall: false, dribbleGathered: false, shootInputPending: false, shootInputElapsed: 0,
+    pumpFakeTimer: 0, pumpFakeSucceeded: false, pumpFakeStepsRemaining: 0, pumpFakeStepDistanceRemaining: 0,
+    pumpFakeOriginX: x, pumpFakeOriginY: y, pumpFakeBlockShield: 0, pumpFakeStealShield: 0,
+    facing: team === 0 ? 1 : -1, view: 'side', viewHold: 0,
     animTime: gameRandom() * 5, dribblePhase: 0, action: 'idle', actionTimer: 0, cooldown: 0, aiTimer: gameRandom() * 0.3,
     aiTargetX: x, aiTargetY: y, aiMode: '', shot: null, dunkStyle: null, lastDunkStyle: null, stunned: 0,
     box: { points: 0, rebounds: 0, assists: 0, steals: 0, blocks: 0 }
@@ -179,7 +194,18 @@ export function createBall(owner: Actor): Ball {
 export function releaseOwner(ball: Ball, actors: Actor[]): void {
   if (ball.ownerId) {
     const old = actors.find((actor) => actor.id === ball.ownerId);
-    if (old) old.hasBall = false;
+    if (old) {
+      old.hasBall = false;
+      old.dribbleGathered = false;
+      old.shootInputPending = false;
+      old.shootInputElapsed = 0;
+      old.pumpFakeTimer = 0;
+      old.pumpFakeSucceeded = false;
+      old.pumpFakeStepsRemaining = 0;
+      old.pumpFakeStepDistanceRemaining = 0;
+      old.pumpFakeBlockShield = 0;
+      old.pumpFakeStealShield = 0;
+    }
   }
   ball.ownerId = null;
 }
@@ -196,6 +222,15 @@ export function attachBall(ball: Ball, actor: Actor): void {
   ball.rimHits = 0;
   ball.scoredHoop = null;
   actor.dribblePhase = 0;
+  actor.dribbleGathered = false;
+  actor.shootInputPending = false;
+  actor.shootInputElapsed = 0;
+  actor.pumpFakeTimer = 0;
+  actor.pumpFakeSucceeded = false;
+  actor.pumpFakeStepsRemaining = 0;
+  actor.pumpFakeStepDistanceRemaining = 0;
+  actor.pumpFakeBlockShield = 0;
+  actor.pumpFakeStealShield = 0;
   updateHeldBall(ball, actor);
 }
 
@@ -223,6 +258,19 @@ export function updateHeldBall(ball: Ball, owner: Actor): void {
       ball.x = owner.x + handX * X_PER_PX;
       ball.y = owner.y + (owner.view === 'back' ? -2 : 2);
       ball.z = owner.z + hand.y * Z_PER_PX;
+    }
+  } else if (owner.dribbleGathered) {
+    if (owner.pumpFakeTimer > 0) {
+      const hand = getShotBallHandOffset(owner.profile, owner.view, getShotSpriteFrame(1));
+      const handX = side ? hand.x * dir : hand.x;
+      ball.x = owner.x + handX * X_PER_PX;
+      ball.y = owner.y + (owner.view === 'back' ? -2 : 2);
+      ball.z = owner.z + hand.y * Z_PER_PX;
+    } else {
+      const handX = (side ? 12 : 13) * X_PER_PX;
+      ball.x = owner.x + dir * handX;
+      ball.y = owner.y + (owner.view === 'back' ? -3 : 3);
+      ball.z = owner.z + BALL_RADIUS + 15 * Z_PER_PX;
     }
   } else {
     const handX = (side ? 10 : 13) * X_PER_PX;
@@ -257,6 +305,13 @@ export function launchShot(ball: Ball, actor: Actor, aimX: number, aimY: number,
   ball.mode = 'shot';
   ball.ownerId = null;
   actor.hasBall = false;
+  actor.dribbleGathered = false;
+  actor.shootInputPending = false;
+  actor.shootInputElapsed = 0;
+  actor.pumpFakeTimer = 0;
+  actor.pumpFakeSucceeded = false;
+  actor.pumpFakeStepsRemaining = 0;
+  actor.pumpFakeStepDistanceRemaining = 0;
   ball.shooterId = actor.id;
   ball.targetId = null;
   ball.targetX = aimX;
@@ -283,6 +338,15 @@ export function passBall(ball: Ball, from: Actor, target: Actor, alleyOop = fals
   const sx = from.x + from.facing * 10;
   const velocity = solveArc(sx, from.y, startZ, tx, ty, targetZ, travelTime);
   from.hasBall = false;
+  from.dribbleGathered = false;
+  from.shootInputPending = false;
+  from.shootInputElapsed = 0;
+  from.pumpFakeTimer = 0;
+  from.pumpFakeSucceeded = false;
+  from.pumpFakeStepsRemaining = 0;
+  from.pumpFakeStepDistanceRemaining = 0;
+  from.pumpFakeBlockShield = 0;
+  from.pumpFakeStealShield = 0;
   from.action = 'pass';
   from.actionTimer = 0.22;
   ball.x = sx;
@@ -553,7 +617,7 @@ export function moveActor(actor: Actor, moveX: number, moveY: number, dt: number
   actor.y = clamp(actor.y + actor.vy * dt, 12, WORLD_HEIGHT - 12);
   const speed = Math.hypot(actor.vx, actor.vy);
   actor.animTime += dt * (speed > 20 ? clamp(speed / 220, 0.7, 1.5) : 1);
-  if (actor.hasBall) actor.dribblePhase += dt * (speed > 40 ? 9.5 : 7.2);
+  if (actor.hasBall && !actor.dribbleGathered) actor.dribblePhase += dt * (speed > 40 ? 9.5 : 7.2);
   const moving = speed > 22;
   if (actor.z > 0 || actor.vz > 0) {
     actor.z += actor.vz * dt - 0.5 * GRAVITY * dt * dt;
