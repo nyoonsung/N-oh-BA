@@ -278,7 +278,7 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number, output?:
     }
     if (actor.aiTimer <= 0 && est.distance > 125 * COURT_SCALE &&
         est.distance < 420 * COURT_SCALE && nearestDefender > 65 * COURT_SCALE &&
-        nearestDefender < 190 * COURT_SCALE && gameRandom() < 0.10 + ctx.skill * 0.18) {
+        nearestDefender < 190 * COURT_SCALE && gameRandom() < 0.13 + ctx.skill * 0.20) {
       let screener: Actor | null = null;
       let bestScreenDistance = Infinity;
       for (const mate of teammates) {
