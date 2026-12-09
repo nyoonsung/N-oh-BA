@@ -23,6 +23,7 @@ import {
 } from './shooting';
 import { chooseDunkStyle } from './dunking';
 import { advanceBuzzerReplay, resolveBuzzerReplayState, type BuzzerReplay } from './buzzer-replay';
+import { PUMP_FAKE_ANIMATION_SECONDS, PUMP_FAKE_DEFENSE_WINDOW_SECONDS, PUMP_FAKE_STEP_LENGTH, PUMP_FAKE_TAP_THRESHOLD_SECONDS, getPumpFakeSuccessChance } from './pump-fake';
 
 export interface GameInput {
   moveX: number;
@@ -486,8 +487,8 @@ export class GameEngine {
     if (!this.pendingQuarterEnd && this.networkMode && remoteInput.switchPressed) this.switchControlledPlayer(1);
     const me = this.demoMode ? undefined : this.actorById.get(this.controlledId);
     const remote = this.networkMode ? this.actorById.get(this.remoteControlledId) : undefined;
-    if (me) this.applyHumanInput(me, input, ball);
-    if (remote) this.applyHumanInput(remote, remoteInput, ball);
+    if (me) this.applyHumanInput(me, input, ball, dt);
+    if (remote) this.applyHumanInput(remote, remoteInput, ball, dt);
 
     // ---------------- movement & AI ----------------
     // Team partitions are stable for the lifetime of a match.
@@ -529,6 +530,10 @@ export class GameEngine {
     for (let actorIndex = 0; actorIndex < this.actors.length; actorIndex += 1) {
       const actor = this.actors[actorIndex];
       actor.aiTimer = Math.max(0, actor.aiTimer - dt);
+      actor.pumpFakeTimer = Math.max(0, actor.pumpFakeTimer - dt);
+      actor.pumpFakeBlockShield = Math.max(0, actor.pumpFakeBlockShield - dt);
+      actor.pumpFakeStealShield = Math.max(0, actor.pumpFakeStealShield - dt);
+      if (actor.pumpFakeTimer === 0) actor.pumpFakeSucceeded = false;
       let moveX = 0;
       let moveY = 0;
       let turbo = false;
@@ -554,10 +559,46 @@ export class GameEngine {
       else {
         // Opponent movement scales with its selected AI skill in every mode.
         const movementMultiplier = actor.team === 1 && !this.networkMode ? 0.88 + this.cpuSkill * 0.12 : 1;
+        const moveStartX = actor.x;
+        const moveStartY = actor.y;
         moveActor(actor, moveX, moveY, dt, turbo, this.onFireTeam === actor.team, movementMultiplier);
+        if (actor.dribbleGathered) {
+          const movedX = actor.x - moveStartX;
+          const movedY = actor.y - moveStartY;
+          const movedDistance = Math.hypot(movedX, movedY);
+          const allowedDistance = Math.min(movedDistance, actor.pumpFakeStepDistanceRemaining);
+          if (movedDistance > allowedDistance && movedDistance > 0) {
+            const ratio = allowedDistance / movedDistance;
+            actor.x = moveStartX + movedX * ratio;
+            actor.y = moveStartY + movedY * ratio;
+          }
+          actor.pumpFakeStepDistanceRemaining = Math.max(0, actor.pumpFakeStepDistanceRemaining - allowedDistance);
+          actor.pumpFakeStepsRemaining = Math.min(2, Math.ceil(actor.pumpFakeStepDistanceRemaining / PUMP_FAKE_STEP_LENGTH - 1e-8));
+          if (actor.pumpFakeStepDistanceRemaining <= 1e-6) {
+            actor.pumpFakeStepDistanceRemaining = 0;
+            actor.pumpFakeStepsRemaining = 0;
+            actor.vx = 0;
+            actor.vy = 0;
+          }
+        }
       }
     }
     separateActors(this.actors);
+    // Body separation must not push a gathered ball-handler beyond their two-step radius.
+    for (const actor of this.actors) {
+      if (!actor.dribbleGathered) continue;
+      const dx = actor.x - actor.pumpFakeOriginX;
+      const dy = actor.y - actor.pumpFakeOriginY;
+      const radius = Math.hypot(dx, dy);
+      const maximumRadius = PUMP_FAKE_STEP_LENGTH * 2;
+      if (radius > maximumRadius && radius > 0) {
+        const ratio = maximumRadius / radius;
+        actor.x = actor.pumpFakeOriginX + dx * ratio;
+        actor.y = actor.pumpFakeOriginY + dy * ratio;
+        actor.vx = 0;
+        actor.vy = 0;
+      }
+    }
     for (const actor of this.actors) this.updateView(actor, dt, ballCarrier ?? undefined);
     if (!this.pendingQuarterEnd) {
       this.autoSwitchDefender(dt, 0, ballCarrier);
@@ -581,7 +622,7 @@ export class GameEngine {
     const owner = ball.ownerId ? this.actorById.get(ball.ownerId) : undefined;
     if ((ball.mode === 'held' || ball.mode === 'inbound') && owner) {
       updateHeldBall(ball, owner);
-      if (!owner.shot && ball.mode === 'held') {
+      if (!owner.shot && !owner.dribbleGathered && ball.mode === 'held') {
         const phase = Math.floor(owner.dribblePhase / Math.PI);
         if (phase !== this.dribbleSoundPhase) {
           this.dribbleSoundPhase = phase;
@@ -686,7 +727,7 @@ export class GameEngine {
   // ===================================================================
   // helpers
 
-  private applyHumanInput(actor: Actor, input: GameInput, ball: Ball): void {
+  private applyHumanInput(actor: Actor, input: GameInput, ball: Ball, dt: number): void {
     if (this.pendingQuarterEnd) return;
     if (input.passPressed && ball.mode === 'inbound' && actor.hasBall && this.inboundTimer <= 0) {
       this.throwInbound(actor);
@@ -694,11 +735,83 @@ export class GameEngine {
     if (this.inboundTimer <= 0 && this.deadTimer <= 0) {
       if (input.passPressed) this.handlePassOrSteal(actor, input.moveX, input.moveY);
       if (input.shootPressed) {
-        if (actor.hasBall && ball.mode === 'held' && !actor.shot && actor.z <= 0 && actor.cooldown <= 0) this.beginShot(actor, true);
-        else if (!actor.hasBall) this.jumpToBlock(actor);
+        if (actor.hasBall && ball.mode === 'held' && !actor.shot && actor.z <= 0 && actor.cooldown <= 0) {
+          actor.shootInputPending = true;
+          actor.shootInputElapsed = 0;
+        } else if (!actor.hasBall) {
+          actor.shootInputPending = false;
+          actor.shootInputElapsed = 0;
+          this.jumpToBlock(actor);
+        }
+      }
+
+      if (actor.shootInputPending) {
+        if (!actor.hasBall || ball.mode !== 'held' || actor.shot || actor.z > 0) {
+          actor.shootInputPending = false;
+          actor.shootInputElapsed = 0;
+        } else if (input.shootHeld && !input.shootReleased) {
+          actor.shootInputElapsed += dt;
+          if (actor.shootInputElapsed >= PUMP_FAKE_TAP_THRESHOLD_SECONDS) {
+            actor.shootInputPending = false;
+            actor.shootInputElapsed = 0;
+            this.beginShot(actor, true);
+          }
+        } else if (input.shootReleased) {
+          const wasShortTap = actor.shootInputElapsed < PUMP_FAKE_TAP_THRESHOLD_SECONDS;
+          actor.shootInputPending = false;
+          actor.shootInputElapsed = 0;
+          if (wasShortTap) this.beginPumpFake(actor);
+        } else if (!input.shootHeld) {
+          // A lost focus / cleared input is not interpreted as an intentional tap.
+          actor.shootInputPending = false;
+          actor.shootInputElapsed = 0;
+        }
       }
       if (actor.shot && actor.shot.manual && input.shootReleased && actor.shot.kind === 'jumper') this.releaseShot(actor);
+    } else {
+      actor.shootInputPending = false;
+      actor.shootInputElapsed = 0;
     }
+  }
+
+  private beginPumpFake(actor: Actor): void {
+    const ball = this.ball;
+    if (!ball || !actor.hasBall || ball.mode !== 'held' || actor.shot || actor.z > 0 ||
+        actor.dribbleGathered || actor.cooldown > 0) return;
+
+    const defenders = this.aiTeamActors[1 - actor.team];
+    let nearestDefender: Actor | null = null;
+    let nearestDistance = Infinity;
+    for (const defender of defenders) {
+      const distance = distance2D(actor.x, actor.y, defender.x, defender.y);
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearestDefender = defender;
+      }
+    }
+    const contestRange = PUMP_FAKE_STEP_LENGTH * 4;
+    const hasDefenderToFool = nearestDefender !== null && nearestDistance <= contestRange;
+    const defenderDefense = nearestDefender?.profile.stats.defense ?? 5;
+    const successChance = getPumpFakeSuccessChance(actor.profile.stats.threePoint, defenderDefense);
+    const succeeded = hasDefenderToFool && gameRandom() < successChance;
+
+    actor.dribbleGathered = true;
+    actor.shootInputPending = false;
+    actor.shootInputElapsed = 0;
+    actor.pumpFakeTimer = PUMP_FAKE_ANIMATION_SECONDS;
+    actor.pumpFakeSucceeded = succeeded;
+    actor.pumpFakeStepsRemaining = 2;
+    actor.pumpFakeStepDistanceRemaining = PUMP_FAKE_STEP_LENGTH * 2;
+    actor.pumpFakeOriginX = actor.x;
+    actor.pumpFakeOriginY = actor.y;
+    actor.pumpFakeBlockShield = succeeded ? PUMP_FAKE_DEFENSE_WINDOW_SECONDS : 0;
+    actor.pumpFakeStealShield = succeeded ? PUMP_FAKE_DEFENSE_WINDOW_SECONDS : 0;
+    actor.action = 'shoot';
+    actor.actionTimer = PUMP_FAKE_ANIMATION_SECONDS;
+    playSfx('dribble', 0.62);
+    this.announce(succeeded ? '슛 페이크 성공!' : '슛 페이크!', 0.55);
+    this.popText(actor, succeeded ? 'FAKE OUT!' : 'PUMP FAKE', '#ffe18a', 92);
+    this.emit(actor.x, actor.y, 28, '#ffe18a', succeeded ? 7 : 4, 85);
   }
 
   private scheduleTrainingReset(action: 'return' | 'rep', delay: number): void {
@@ -725,6 +838,15 @@ export class GameEngine {
     releaseOwner(ball, this.actors);
     for (const actor of this.actors) {
       actor.shot = null;
+      actor.dribbleGathered = false;
+      actor.shootInputPending = false;
+      actor.shootInputElapsed = 0;
+      actor.pumpFakeTimer = 0;
+      actor.pumpFakeSucceeded = false;
+      actor.pumpFakeStepsRemaining = 0;
+      actor.pumpFakeStepDistanceRemaining = 0;
+      actor.pumpFakeBlockShield = 0;
+      actor.pumpFakeStealShield = 0;
       if (actor.action === 'shoot' || actor.action === 'dunk') actor.action = 'idle';
     }
     const sx = clamp(Number.isFinite(ball.x) ? ball.x : trainee.x, 24, WORLD_WIDTH - 24);
@@ -769,6 +891,11 @@ export class GameEngine {
       actor.vx = 0; actor.vy = 0; actor.vz = 0; actor.z = 0;
       actor.stamina = 100;
       actor.hasBall = false;
+      actor.dribbleGathered = false;
+      actor.shootInputPending = false; actor.shootInputElapsed = 0;
+      actor.pumpFakeTimer = 0; actor.pumpFakeSucceeded = false;
+      actor.pumpFakeStepsRemaining = 0; actor.pumpFakeStepDistanceRemaining = 0;
+      actor.pumpFakeBlockShield = 0; actor.pumpFakeStealShield = 0;
       actor.shot = null;
       actor.action = 'idle'; actor.actionTimer = 0; actor.cooldown = 0;
       actor.stunned = 0; actor.aiTimer = 0;
@@ -1225,6 +1352,12 @@ export class GameEngine {
           const blockResistance = getShooterBlockChanceMultiplier(shooter.profile.appearance.heightScale, shooter.profile.stats.speed);
           const chance = blockGatherChance(def.profile.stats.defense, heightDifference, shotPlan.kind === 'dunk', userControlled) * blockResistance;
           def.action = 'jump';
+          if (shooter.pumpFakeBlockShield > 0) {
+            shooter.pumpFakeBlockShield = 0;
+            this.popText(shooter, 'FAKE OUT!', '#ffe18a');
+            this.announce('슛 페이크로 블록을 피했습니다!', 0.65);
+            return;
+          }
           if (gameRandom() < chance) {
             this.blockShot(def, shooter);
           } else {
@@ -1240,6 +1373,13 @@ export class GameEngine {
         if (d < blockFlightReach(userControlled) && ball.z < reachTop && ball.z > def.z + 40) {
           def.action = 'jump';
           const flightShooter = ball.shooterId ? this.actorById.get(ball.shooterId) : undefined;
+          if (flightShooter && flightShooter.pumpFakeBlockShield > 0) {
+            flightShooter.pumpFakeBlockShield = 0;
+            def.action = 'jump';
+            this.popText(flightShooter, 'FAKE OUT!', '#ffe18a');
+            this.announce('슛 페이크로 블록을 피했습니다!', 0.65);
+            return;
+          }
           const blockResistance = flightShooter
             ? getShooterBlockChanceMultiplier(flightShooter.profile.appearance.heightScale, flightShooter.profile.stats.speed)
             : 1;
@@ -1312,6 +1452,14 @@ export class GameEngine {
     actor.cooldown = stealAttemptCooldown(userControlled);
     actor.action = 'pass';
     actor.actionTimer = 0.18;
+    if (carrier.pumpFakeStealShield > 0) {
+      carrier.pumpFakeStealShield = 0;
+      actor.stunned = Math.max(actor.stunned, userControlled ? 0.22 : 0.28);
+      this.popText(carrier, 'FAKE OUT!', '#ffe18a');
+      this.announce('슛 페이크로 스틸을 피했습니다!', 0.65);
+      playSfx('dribble', 0.75);
+      return;
+    }
     const ballSide = distance2D(actor.x, actor.y, ball.x, ball.y) < d + 4;
     const fire = this.onFireTeam === actor.team;
     const chance = stealAttemptChance(actor.profile.stats.defense, carrier.profile.stats.speed, ballSide, fire, userControlled, d);
