@@ -737,6 +737,7 @@ function updateCourtThemeSelection(): void {
 }
 
 function renderCourtThemePickers(): void {
+  const arenaPreviewSources = new Map<string, HTMLCanvasElement>();
   document.querySelectorAll<HTMLElement>('.court-theme-options').forEach((container) => {
     container.innerHTML = COURT_THEMES.map((theme) => `
       <button class="court-theme-card" type="button" data-court-theme="${theme.id}" aria-pressed="false">
@@ -761,7 +762,18 @@ function renderCourtThemePickers(): void {
         </button>`;
     }).join('');
     container.querySelectorAll<HTMLCanvasElement>('[data-arena-preview]').forEach((canvas) => {
-      drawArenaCourtPreview(canvas, canvas.dataset.arenaPreview ?? '');
+      const teamId = canvas.dataset.arenaPreview ?? '';
+      const existingPreview = arenaPreviewSources.get(teamId);
+      if (existingPreview) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(existingPreview, 0, 0, canvas.width, canvas.height);
+        }
+        return;
+      }
+      drawArenaCourtPreview(canvas, teamId);
+      arenaPreviewSources.set(teamId, canvas);
     });
   });
   updateCourtThemeSelection();
