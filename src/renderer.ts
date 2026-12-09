@@ -537,7 +537,7 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, ar
   drawPixelText(ctx, arena ? arena.city + '  /  ' + arena.teamId : '3 ON 3 ARCADE', 640, 91, theme.wallAccent, { shadow: null });
 
   // Out-of-bounds apron. Its dimensions never change between themes.
-  polygon(ctx, [[-60, -26], [WORLD_WIDTH + 60, -26], [WORLD_WIDTH + 60, WORLD_HEIGHT + 34], [-60, WORLD_HEIGHT + 34]]);
+  polygon(ctx, [[-60, -26], [WORLD_WIDTH + 60, -26], [WORLD_WIDTH + 60, WORLD_HEIGHT + 60], [-60, WORLD_HEIGHT + 60]]);
   ctx.fillStyle = theme.apron;
   ctx.fill();
   polygon(ctx, [[-60, -26], [WORLD_WIDTH + 60, -26], [WORLD_WIDTH + 60, -18], [-60, -18]]);
