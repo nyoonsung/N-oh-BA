@@ -124,6 +124,12 @@ assert.match(gameSource, /kind === 'dunk' && actor\.profile\.stats\.dunk >= 7[\s
   'Every dunk by a player with a raw dunk rating of 7 or higher must select a signature animation; temporary boosts cannot substitute for the threshold');
 assert.match(gameSource, /actor\.lastDunkStyle = plan\.dunkStyle/,
   'The previous style should be retained to avoid consecutive repeats');
+assert.match(gameSource, /manual \? 38 \+ dunkRating \* 6\.5 : 50 \+ Math\.max\(0, dunkRating - 8\) \* 4/,
+  'Automatic AI finishers must use a much narrower dunk window than manually controlled players.');
+assert.match(gameSource, /dunkRating >= 8 && actor\.stamina >= 35 && nearestFoe >= 58/,
+  'AI dunks must require elite finishing, sufficient stamina and real separation from defenders.');
+assert.match(gameSource, /0\.92 \+ dunkRating \* 0\.006[\s\S]*?0\.78,[\s\S]*?0\.985/,
+  'Dunks should have a more forgiving base success rate without guaranteeing contested finishes.');
 assert.match(physicsSource, /getDunkBallHandOffset\(owner\.profile, owner\.view, frame, owner\.shot\.dunkStyle\)/,
   'The ball must follow the chosen dunk hand path');
 assert.match(rendererSource, /getDunkAnimationFrame\(actor\.shot\.elapsed, actor\.shot\.releaseAt\)/,
