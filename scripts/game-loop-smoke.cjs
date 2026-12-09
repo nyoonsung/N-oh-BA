@@ -104,3 +104,9 @@ assert.match(main, /frameLoop\.stop\(\)/);
 assert.doesNotMatch(main, /requestAnimationFrame\(frame\)/);
 
 console.log('Game-loop checks passed: single RAF ownership, cancellation, stale-generation rejection, reentrant restart and main-loop integration.');
+
+
+const gameSource = fs.readFileSync(path.resolve('src/game.ts'), 'utf8');
+assert.match(gameSource,
+  /this\.shotClock = Math\.max\(0, this\.shotClock - dt\);[\s\S]{0,260}this\.shotClock <= 0 && ball\.mode !== 'shot' && !this\.anyShotInProgress\(\)/,
+  'The 24-second clock must continue during shot flight but must not call a turnover until the airborne shot finishes.');
