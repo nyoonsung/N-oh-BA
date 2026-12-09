@@ -14,11 +14,12 @@ import { prewarmPlayerSprites, trimPlayerSpriteCache } from './pixel-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
 import { moveActor, type Actor } from './physics';
 import { swapGameRandomState, withSeededRandom, type RandomState } from './random';
-import { COURT_THEMES, drawCourtPreview, getCourtTheme, renderGame, setControlHintMode, setCourtTheme, setScoreboardTeams, type CourtThemeId, type ScoreboardTeamInfo } from './renderer';
+import { COURT_THEMES, drawCourtPreview, getCourtTheme, renderGame, setControlHintMode, setCourtTheme, setArenaTeam, setScoreboardTeams, type CourtThemeId, type ScoreboardTeamInfo } from './renderer';
 import { unlockAudio } from './audio';
+import { getFranchiseArena } from './franchise-arenas';
 import { ApiError, apiRequest, getProfile, getSessionToken, hasStoredToken, isLoggedIn, login, logout, register, restoreSession, serverAvailable } from './account';
 import { beginMatch, getLeagueCareer, saveLeagueCareer, useAccountSave, type SaveData } from './progress';
-import { AI_LEVELS, NBA_TEAMS, getTeam, getTeamRoster, getTeamUniform, getCurrentLeagueRound, getLeagueOpponent, startLeagueSeason, startNextLeagueSeason, applyLeagueResult, type LeagueCareer, type Conference, type LeagueAwardPlayer, type LeagueAwardTeam } from './league';
+import { AI_LEVELS, NBA_TEAMS, getTeam, getTeamRoster, getTeamUniform, getCurrentLeagueRound, getLeagueOpponent, startLeagueSeason, startNextLeagueSeason, applyLeagueResult, getLeagueVenueTeamId, type LeagueCareer, type Conference, type LeagueAwardPlayer, type LeagueAwardTeam } from './league';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('앱을 표시할 #app 요소를 찾을 수 없습니다.');
@@ -1804,6 +1805,9 @@ function launchMatch(
   void unlockAudio();
   matchMode = mode;
   if (mode !== 'pvp') setCourtTheme(selectedCourtTheme);
+  const venueTeamId = mode === 'league' ? getLeagueVenueTeamId(leagueCareer) : null;
+  setArenaTeam(venueTeamId);
+  const venueArena = getFranchiseArena(venueTeamId);
   pvpQuarterWaiting = false;
   pvpResumeAtFrame = null;
   quarterBreakOverlay.hidden = true;
@@ -1893,8 +1897,16 @@ function launchMatch(
   if (mode === 'league' && opponentId) {
     const home = getTeam(homeTeamId);
     const away = getTeam(opponentId);
-    if (title) title.textContent = (home?.name ?? '우리 팀') + ' vs ' + (away?.name ?? '상대 팀');
-    if (subtitle) subtitle.textContent = getCurrentLeagueRound(leagueCareer) + ' · ' + (AI_LEVELS[leagueCareer.aiLevel - 1]?.name ?? '초급 1') + ' AI · ' + getCourtThemeName();
+    if (title) {
+      const venue = getTeam(venueTeamId);
+      const visitor = getTeam(venueTeamId === homeTeamId ? awayTeamId : homeTeamId);
+      title.textContent = venue && visitor
+        ? visitor.name + ' @ ' + venue.name
+        : (home?.name ?? '우리 팀') + ' vs ' + (away?.name ?? '상대 팀');
+    }
+    if (subtitle) subtitle.textContent = getCurrentLeagueRound(leagueCareer) + ' · ' +
+      (venueArena?.arenaName ?? getCourtThemeName()) + (venueTeamId === homeTeamId ? ' · 홈 경기장' : ' · 원정 경기장') +
+      ' · ' + (AI_LEVELS[leagueCareer.aiLevel - 1]?.name ?? '초급 1') + ' AI';
   } else if (mode === 'pvp') {
     if (title) title.textContent = pvpHomeNickname + ' vs ' + pvpAwayNickname;
     if (subtitle) subtitle.textContent = '온라인 PVP · 실시간 3대3 · ' + getCourtThemeName() + ' · C키로 조작 선수 교체';
@@ -1930,6 +1942,7 @@ function startLeagueMatch(): void {
 
 function showLobby(mode: 'practice' | 'pvp' = 'practice'): void {
   disconnectPvp();
+  setArenaTeam(null);
   setCourtTheme(selectedCourtTheme);
   lobbyMode = mode;
   setPaused(false);
