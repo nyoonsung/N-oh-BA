@@ -1413,7 +1413,8 @@ html.immersive body {
 .league-fixture.lost { opacity:.7; }
 .league-fixture .fixture-number { color:#7f93ad; font:900 10px monospace; }
 .league-fixture > b { color:#f1d48d; font:900 10px monospace; }
-.league-fixture > strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#e7edf5; font:800 10px "Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+.league-fixture > strong { display:flex; min-width:0; flex-direction:column; overflow:hidden; color:#e7edf5; font:800 10px "Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+.league-fixture > strong > small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#91a8c4; font:700 8px "Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
 .league-fixture > span:nth-last-child(2) { color:#bccbdd; font:900 10px monospace; text-align:center; }
 .league-fixture em { color:#94a7bd; font:900 9px monospace; font-style:normal; text-align:right; }
 .league-fixture.next em { color:#f2d88f; }
