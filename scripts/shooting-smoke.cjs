@@ -29,6 +29,7 @@ function loadTypeScript(relativePath) {
 
 const playersModule = loadTypeScript('src/players.ts');
 const shooting = loadTypeScript('src/shooting.ts');
+const { COURT_SCALE } = loadTypeScript('src/constants.ts');
 const sprites = loadTypeScript('src/pixel-sprite.ts');
 const shotMeter = loadTypeScript('src/shot-meter.ts');
 const roster = [...playersModule.STARTER_PLAYERS, ...playersModule.PLAYERS];
@@ -83,7 +84,7 @@ for (const player of roster) {
 }
 
 assert.equal(styles.size, 7, 'Expected all seven signature shot families to be used');
-const twoPointProximityBonuses = [300, 250, 200, 150, 100].map((distance) => shooting.getTwoPointCloseRangeBonus(distance));
+const twoPointProximityBonuses = [300, 250, 200, 150, 100].map((distance) => shooting.getTwoPointCloseRangeBonus(distance * COURT_SCALE));
 for (let index = 1; index < twoPointProximityBonuses.length; index += 1) {
   assert.ok(twoPointProximityBonuses[index] > twoPointProximityBonuses[index - 1],
     'Two-point jumper accuracy must rise as distance to the hoop falls.');
@@ -92,7 +93,7 @@ assert.equal(twoPointProximityBonuses[0], 0, 'The three-point line edge must not
 assert.ok(Math.abs(twoPointProximityBonuses[4] - 0.08) < 1e-9,
   'A close two-point jumper must receive the full eight-point proximity bonus.');
 
-const layupChances = [100, 75, 50, 25, 0].map((distance) => shooting.getLayupChanceBase(distance, 7));
+const layupChances = [100, 75, 50, 25, 0].map((distance) => shooting.getLayupChanceBase(distance * COURT_SCALE, 7));
 for (let index = 1; index < layupChances.length; index += 1) {
   assert.ok(layupChances[index] > layupChances[index - 1],
     'Layup base chance must rise smoothly and monotonically closer to the rim.');
@@ -102,7 +103,7 @@ assert.ok(layupChances[4] - layupChances[0] >= 0.12,
 assert.ok(layupChances[0] >= 0.85 && layupChances[4] >= 0.98,
   'Layups must start with a high base chance and become near-automatic directly under the rim.');
 
-const dunkProximityBonuses = [100, 75, 50, 25, 0].map((distance) => shooting.getDunkCloseRangeBonus(distance));
+const dunkProximityBonuses = [100, 75, 50, 25, 0].map((distance) => shooting.getDunkCloseRangeBonus(distance * COURT_SCALE));
 for (let index = 1; index < dunkProximityBonuses.length; index += 1) {
   assert.ok(dunkProximityBonuses[index] > dunkProximityBonuses[index - 1],
     'Dunk base chance must rise as the attacker gets closer to the hoop.');
@@ -110,7 +111,7 @@ for (let index = 1; index < dunkProximityBonuses.length; index += 1) {
 assert.ok(Math.abs(dunkProximityBonuses[4] - 0.06) < 1e-9,
   'A dunk at the rim must receive the full six-point proximity bonus.');
 
-const paintBonuses = [220, 190, 160, 130, 100, 70, 0].map((distance) => shooting.getPaintShotBonus(distance));
+const paintBonuses = [220, 190, 160, 130, 100, 70, 0].map((distance) => shooting.getPaintShotBonus(distance * COURT_SCALE));
 for (let index = 1; index < paintBonuses.length; index += 1) {
   assert.ok(paintBonuses[index] > paintBonuses[index - 1], 'Paint shot accuracy must rise as the player gets closer to the rim.');
 }

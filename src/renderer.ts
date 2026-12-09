@@ -1194,7 +1194,7 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, ar
     // court bitmap. This adds depth without introducing per-frame lighting work.
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
-    for (const lightX of [worldX(COURT_CENTER_X - COURT_CENTER_Y * COURT_SCALE, COURT_CENTER_Y), worldX(COURT_CENTER_X, COURT_CENTER_Y), worldX(COURT_CENTER_X + COURT_CENTER_Y * COURT_SCALE, COURT_CENTER_Y)]) {
+    for (const lightX of [worldX(COURT_CENTER_X - 300 * COURT_SCALE, COURT_CENTER_Y), worldX(COURT_CENTER_X, COURT_CENTER_Y), worldX(COURT_CENTER_X + 300 * COURT_SCALE, COURT_CENTER_Y)]) {
       const lightY = worldY(COURT_CENTER_Y) - 18;
       const light = ctx.createRadialGradient(lightX, lightY, 4, lightX, lightY, 188);
       light.addColorStop(0, 'rgba(255,247,225,0.11)');
@@ -1248,7 +1248,7 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, ar
     strokeLine([[baseX, COURT_CENTER_Y - LANE_HALF_WIDTH], [ftX, COURT_CENTER_Y - LANE_HALF_WIDTH], [ftX, COURT_CENTER_Y + LANE_HALF_WIDTH], [baseX, COURT_CENTER_Y + LANE_HALF_WIDTH]]);
     strokeLine(arcPoints(ftX, COURT_CENTER_Y, 60 * COURT_SCALE, f > 0 ? -Math.PI / 2 : Math.PI / 2, f > 0 ? Math.PI / 2 : Math.PI * 1.5, 30));
     ctx.setLineDash([5, 5]);
-    strokeLine(arcPoints(ftX, COURT_CENTER_Y, 60, f > 0 ? Math.PI / 2 : -Math.PI / 2, f > 0 ? Math.PI * 1.5 : Math.PI / 2, 30), 1.5);
+    strokeLine(arcPoints(ftX, COURT_CENTER_Y, 60 * COURT_SCALE, f > 0 ? Math.PI / 2 : -Math.PI / 2, f > 0 ? Math.PI * 1.5 : Math.PI / 2, 30), 1.5);
     ctx.setLineDash([]);
     for (const off of [50, 82, 114].map((value) => value * COURT_SCALE)) {
       const hx = baseX + f * off;
@@ -1269,7 +1269,7 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, ar
   polygon(ctx, arcPoints(WORLD_WIDTH / 2, COURT_CENTER_Y, 72 * COURT_SCALE, 0, Math.PI * 2, 48));
   ctx.fillStyle = theme.centerFill;
   ctx.fill();
-  strokeLine(arcPoints(WORLD_WIDTH / 2, COURT_CENTER_Y, 72, 0, Math.PI * 2, 48));
+  strokeLine(arcPoints(WORLD_WIDTH / 2, COURT_CENTER_Y, 72 * COURT_SCALE, 0, Math.PI * 2, 48));
   strokeLine(arcPoints(WORLD_WIDTH / 2, COURT_CENTER_Y, 24 * COURT_SCALE, 0, Math.PI * 2, 24), 1.5);
   const c = pt(WORLD_WIDTH / 2, COURT_CENTER_Y);
   if (arena) {
