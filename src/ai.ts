@@ -127,6 +127,14 @@ export function choosePassTarget(actor: Actor, teammates: Actor[], opponents: Ac
     }
     const progress = Math.abs(actor.x - goalX) - Math.abs(mate.x - goalX);
     let score = Math.min(openness, 160) * 0.7 + progress * 0.2 - distance * 0.08 - laneRisk;
+    // Reward intentional off-ball movement so cuts and rolls become real passing options.
+    if (mate.aiMode === 'cut') score += 150;
+    else if (mate.aiMode === 'roll') score += 105;
+    // Prefer kick-out targets who can punish a collapsed paint defense.
+    if (distance > 210 * COURT_SCALE &&
+        (mate.profile.position === 'PG' || mate.profile.position === 'SG' || mate.profile.position === 'SF')) {
+      score += (mate.profile.stats.threePoint - 5) * 16;
+    }
     if (preferX || preferY) {
       const dirLen = Math.hypot(preferX, preferY) || 1;
       const cos = ((mate.x - actor.x) * preferX + (mate.y - actor.y) * preferY) / (dirLen * Math.max(1, distance));
@@ -257,12 +265,82 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number, output?:
     const ev = est.chance * est.value;
     const nearestDefender = est.nearestDefender;
     const shooterSkill = est.value === 3 ? actor.profile.stats.threePoint : actor.profile.stats.dunk;
+    const attackDirection = goalX > WORLD_WIDTH / 2 ? -1 : 1;
+
+    // Use a high screen instead of repeatedly driving straight into a set defender.
+    if (actor.aiMode === 'use-screen') {
+      const screenRun = setIntentToward(actor, intent, actor.aiTargetX, actor.aiTargetY, 8);
+      if (screenRun > 42 && actor.aiTimer > 0) {
+        intent.turbo = screenRun > 58 && actor.stamina > 28;
+        return intent;
+      }
+      actor.aiMode = '';
+    }
+    if (actor.aiTimer <= 0 && est.distance > 125 * COURT_SCALE &&
+        est.distance < 420 * COURT_SCALE && nearestDefender > 65 * COURT_SCALE &&
+        nearestDefender < 190 * COURT_SCALE && gameRandom() < 0.10 + ctx.skill * 0.18) {
+      let screener: Actor | null = null;
+      let bestScreenDistance = Infinity;
+      for (const mate of teammates) {
+        if (mate.id === actor.id || mate.hasBall || mate.shot ||
+            (mate.profile.position !== 'C' && mate.profile.position !== 'PF')) continue;
+        const d2 = distanceSquared2D(actor.x, actor.y, mate.x, mate.y);
+        if (d2 < bestScreenDistance) { bestScreenDistance = d2; screener = mate; }
+      }
+      if (screener && bestScreenDistance < (270 * COURT_SCALE) ** 2) {
+        let nearestMark: Actor | null = null;
+        let nearestMarkSquared = Infinity;
+        for (const foe of opponents) {
+          const d2 = distanceSquared2D(actor.x, actor.y, foe.x, foe.y);
+          if (d2 < nearestMarkSquared) { nearestMarkSquared = d2; nearestMark = foe; }
+        }
+        const screenSide = nearestMark && nearestMark.y >= actor.y ? -1 : 1;
+        screener.aiMode = 'screen';
+        screener.aiTargetX = clamp(actor.x + attackDirection * 68 * COURT_SCALE, 40, WORLD_WIDTH - 40);
+        screener.aiTargetY = clamp(actor.y, 50, WORLD_HEIGHT - 50);
+        screener.aiTimer = 0.68 + ctx.skill * 0.12;
+        actor.aiMode = 'use-screen';
+        actor.aiTargetX = clamp(goalX + attackDirection * 92 * COURT_SCALE, 40, WORLD_WIDTH - 40);
+        actor.aiTargetY = clamp(actor.y + screenSide * 105 * COURT_SCALE, 50, WORLD_HEIGHT - 50);
+        actor.aiTimer = 0.95 + ctx.skill * 0.2;
+        const run = setIntentToward(actor, intent, actor.aiTargetX, actor.aiTargetY, 8);
+        intent.turbo = run > 45 && actor.stamina > 28;
+        return intent;
+      }
+    }
+
+    // A rolling big or a back-door cutter is a higher-value option than a forced shot.
+    if (actor.aiTimer <= 0 && ctx.shotClock > 3) {
+      const receiver = choosePassTarget(actor, teammates, opponents, goalX);
+      if (receiver && (receiver.aiMode === 'cut' || receiver.aiMode === 'roll') &&
+          passIsSafe(actor, receiver, opponents) && gameRandom() < 0.30 + ctx.skill * 0.30) {
+        actor.aiTimer = 0.42;
+        intent.action = 'pass';
+        return intent;
+      }
+    }
+
+    // Read help defense: when two defenders collapse toward the ball, kick the ball out.
+    let helpDefenders = 0;
+    for (const foe of opponents) {
+      if (distanceSquared2D(actor.x, actor.y, foe.x, foe.y) < (128 * COURT_SCALE) ** 2) helpDefenders += 1;
+    }
+    if (helpDefenders >= 2 && est.distance > 110 * COURT_SCALE &&
+        nearestDefender < 150 * COURT_SCALE && actor.aiTimer <= 0 && ctx.shotClock > 4) {
+      actor.aiTimer = 0.48;
+      const outlet = choosePassTarget(actor, teammates, opponents, goalX);
+      if (outlet && passIsSafe(actor, outlet, opponents) && gameRandom() < 0.34 + ctx.skill * 0.28) {
+        intent.action = 'pass';
+        return intent;
+      }
+    }
+
     if (est.distance < 75 * COURT_SCALE && actor.cooldown <= 0) { intent.action = 'shoot'; return intent; }
     if (ctx.shotClock < 2.6) { intent.action = 'shoot'; return intent; }
-    const threshold = 1.02 - ctx.skill * 0.12 - (ctx.shotClock < 8 ? 0.2 : 0);
-    if (ev > threshold && nearestDefender > 49 && actor.aiTimer <= 0 && (est.value === 3 ? shooterSkill >= 7 : true)) {
+    const threshold = 0.94 - ctx.skill * 0.12 - (ctx.shotClock < 8 ? 0.2 : 0);
+    if (ev > threshold && nearestDefender > 49 && actor.aiTimer <= 0 && (est.value === 3 ? shooterSkill >= 6 : true)) {
       actor.aiTimer = 0.35;
-      if (gameRandom() < 0.36 + ctx.skill * 0.42) { intent.action = 'shoot'; return intent; }
+      if (gameRandom() < 0.48 + ctx.skill * 0.42) { intent.action = 'shoot'; return intent; }
     }
     // Pressure: pass out to an open teammate.
     if (nearestDefender < 46 && actor.cooldown <= 0 && actor.aiTimer <= 0) {
@@ -301,13 +379,61 @@ export function getAIIntent(actor: Actor, ctx: AIContext, time: number, output?:
 
   // ---------------- off-ball offense ----------------
   if (offense) {
+    // Hold the screen briefly, then roll hard toward the front of the rim.
+    if (actor.aiMode === 'screen') {
+      if (actor.aiTimer <= 0) {
+        const dir = goalX > WORLD_WIDTH / 2 ? -1 : 1;
+        actor.aiMode = 'roll';
+        actor.aiTargetX = clamp(goalX + dir * 66 * COURT_SCALE, 40, WORLD_WIDTH - 40);
+        actor.aiTargetY = clamp(COURT_CENTER_Y + (actor.index % 2 ? 24 : -24) * COURT_SCALE, 50, WORLD_HEIGHT - 50);
+        actor.aiTimer = 0.95 + ctx.skill * 0.3;
+      } else {
+        const d = setIntentToward(actor, intent, actor.aiTargetX, actor.aiTargetY, 10);
+        intent.turbo = d > 65 && actor.stamina > 28;
+        return intent;
+      }
+    }
+    if (actor.aiMode === 'roll') {
+      if (actor.aiTimer > 0) {
+        const d = setIntentToward(actor, intent, actor.aiTargetX, actor.aiTargetY, 10);
+        intent.turbo = d > 60 && actor.stamina > 28;
+        return intent;
+      }
+      actor.aiMode = '';
+    }
+    if (actor.aiMode === 'cut') {
+      if (actor.aiTimer > 0) {
+        const d = setIntentToward(actor, intent, actor.aiTargetX, actor.aiTargetY, 10);
+        intent.turbo = d > 55 && actor.stamina > 28;
+        return intent;
+      }
+      actor.aiMode = '';
+    }
     if (actor.aiTimer <= 0) {
-      const spot = spacingSpot(actor, goalX, carrier, time);
-      actor.aiTargetX = spot.x; actor.aiTargetY = spot.y;
-      actor.aiTimer = 0.5 + gameRandom() * 0.4;
+      let nearestCutDefender = Infinity;
+      for (const foe of opponents) {
+        const d2 = distanceSquared2D(actor.x, actor.y, foe.x, foe.y);
+        if (d2 < nearestCutDefender) nearestCutDefender = d2;
+      }
+      const canBackdoorCut = actor.profile.position !== 'C' && actor.profile.position !== 'PF' &&
+        distance2D(actor.x, actor.y, carrier!.x, carrier!.y) < 350 * COURT_SCALE &&
+        nearestCutDefender > (72 * COURT_SCALE) ** 2;
+      if (canBackdoorCut && gameRandom() < 0.07 + ctx.skill * 0.16) {
+        const dir = goalX > WORLD_WIDTH / 2 ? -1 : 1;
+        const side = actor.y < COURT_CENTER_Y ? -1 : 1;
+        actor.aiMode = 'cut';
+        actor.aiTargetX = clamp(goalX + dir * 76 * COURT_SCALE, 40, WORLD_WIDTH - 40);
+        actor.aiTargetY = clamp(COURT_CENTER_Y + side * 30 * COURT_SCALE, 50, WORLD_HEIGHT - 50);
+        actor.aiTimer = 0.88 + ctx.skill * 0.42;
+      } else {
+        const spot = spacingSpot(actor, goalX, carrier, time);
+        actor.aiMode = 'spot';
+        actor.aiTargetX = spot.x; actor.aiTargetY = spot.y;
+        actor.aiTimer = 0.5 + gameRandom() * 0.4;
+      }
     }
     const d = setIntentToward(actor, intent, actor.aiTargetX, actor.aiTargetY, 14);
-    intent.turbo = d > 200 * COURT_SCALE && gameRandom() < 0.30 + ctx.skill * 0.58;
+    intent.turbo = d > 140 * COURT_SCALE && actor.stamina > 28 && gameRandom() < 0.30 + ctx.skill * 0.58;
     return intent;
   }
 
