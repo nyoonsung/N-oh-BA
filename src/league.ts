@@ -554,6 +554,12 @@ export function normalizeLeagueCareer(raw: unknown): LeagueCareer {
       : [];
     normalizedSeason = {
       ...season, teamId: getTeam(season.teamId)!.id, series,
+      fixtures: season.fixtures.map((fixture, index) => ({
+        ...fixture,
+        // Migrate existing saves: older schedules had no venue flag, so assign
+        // a balanced home/road pattern without losing played scores or results.
+        isHome: typeof fixture.isHome === 'boolean' ? fixture.isHome : index % 2 === 0
+      })),
       playerStats: Array.isArray(season.playerStats) ? season.playerStats : [],
       playoffStats: Array.isArray(season.playoffStats) ? season.playoffStats : [],
       finalsStats: Array.isArray(season.finalsStats) ? season.finalsStats : [],
