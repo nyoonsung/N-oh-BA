@@ -245,25 +245,106 @@ function getBackdropLayer(themeId: CourtThemeId = activeCourtTheme): HTMLCanvasE
   const ctx = canvas.getContext('2d')!;
   if (themeId === 'arena' || themeId === 'retro') {
     const retro = themeId === 'retro';
-    const g = ctx.createLinearGradient(0, 0, 0, 100);
-    g.addColorStop(0, retro ? '#241a1a' : '#080c18');
-    g.addColorStop(1, retro ? '#604132' : '#162038');
-    ctx.fillStyle = g;
+    const wall = ctx.createLinearGradient(0, 0, 0, 100);
+    wall.addColorStop(0, retro ? '#21191a' : '#050a14');
+    wall.addColorStop(0.52, retro ? '#49332b' : '#14223a');
+    wall.addColorStop(1, retro ? '#6b4935' : '#24344f');
+    ctx.fillStyle = wall;
     ctx.fillRect(0, 0, BACKDROP_WIDTH, 100);
-    for (let row = 0; row < 6; row += 1) {
-      const y = 6 + row * 15;
-      rect(ctx, 0, y + 12, BACKDROP_WIDTH, 3, retro ? (row % 2 ? '#654534' : '#79523c') : (row % 2 ? '#1b2642' : '#1f2b4a'));
-      rect(ctx, 0, y + 12, BACKDROP_WIDTH, 1, retro ? '#a77a54' : '#2c3b60');
+
+    // Exposed roof girders and lighting rails.
+    const roof = ctx.createLinearGradient(0, 0, 0, 22);
+    roof.addColorStop(0, '#03060d');
+    roof.addColorStop(1, retro ? '#493126' : '#19263b');
+    ctx.fillStyle = roof;
+    ctx.fillRect(0, 0, BACKDROP_WIDTH, 22);
+    ctx.strokeStyle = retro ? 'rgba(194,145,99,0.58)' : 'rgba(162,187,218,0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 5);
+    for (let x = 0; x <= BACKDROP_WIDTH; x += 78) {
+      ctx.lineTo(x + 39, 17);
+      ctx.lineTo(Math.min(BACKDROP_WIDTH, x + 78), 5);
     }
-    for (let x = 120; x < BACKDROP_WIDTH; x += 230) rect(ctx, x, 0, 8, 90, retro ? '#332321' : '#121a30');
+    ctx.stroke();
+    for (let x = 20; x < BACKDROP_WIDTH; x += 156) {
+      rect(ctx, x, 3, 3, 15, retro ? '#6b4935' : '#3a4c67');
+      rect(ctx, x + 3, 15, 72, 1, retro ? '#a77a54' : '#637a98');
+    }
+
+    // Upper concourse windows and repeated balcony fascia.
+    rect(ctx, 0, 17, BACKDROP_WIDTH, 10, retro ? '#2c201e' : '#0a1424');
+    rect(ctx, 0, 17, BACKDROP_WIDTH, 1, retro ? '#b98b5e' : '#74849c');
+    for (let x = 8; x < BACKDROP_WIDTH - 28; x += 46) {
+      rect(ctx, x, 19, 36, 6, retro ? '#6b4a34' : '#233a52');
+      rect(ctx, x + 2, 20, 32, 1, retro ? '#d0a06c' : '#91abc8');
+      rect(ctx, x + 3, 22, 30, 2, retro ? '#392922' : '#14283d');
+    }
+
+    // Six distinct seating levels, including chair backs, rails and access aisles.
+    for (let tier = 0; tier < 6; tier += 1) {
+      const y = 27 + tier * 10;
+      const tierFill = ctx.createLinearGradient(0, y, 0, y + 10);
+      tierFill.addColorStop(0, retro ? '#604333' : '#263750');
+      tierFill.addColorStop(1, retro ? '#33241f' : '#0b1524');
+      ctx.fillStyle = tierFill;
+      ctx.fillRect(0, y, BACKDROP_WIDTH, 10);
+      rect(ctx, 0, y, BACKDROP_WIDTH, 1, retro ? 'rgba(220,177,128,0.40)' : 'rgba(221,234,249,0.22)');
+      for (let x = 3; x < BACKDROP_WIDTH - 7; x += 9) {
+        if (x % 116 < 5) continue;
+        const variation = Math.floor(x * 3 + tier * 19) % 6;
+        const seat = retro
+          ? (variation < 2 ? '#8b5c3f' : ['#573b30','#694733','#79523a','#47322b'][variation % 4])
+          : (variation < 2 ? '#526987' : ['#34445d','#283a53','#43536a','#2b3d56'][variation % 4]);
+        rect(ctx, x, y + 2, 6, 4, seat);
+        rect(ctx, x + 1, y + 2, 4, 1, retro ? 'rgba(255,218,166,0.25)' : 'rgba(255,255,255,0.18)');
+        rect(ctx, x, y + 6, 1, 2, '#080f1a');
+      }
+      for (let aisle = 112; aisle < BACKDROP_WIDTH; aisle += 116) {
+        rect(ctx, aisle, y, 5, 9, retro ? '#261e1b' : '#09111d');
+        rect(ctx, aisle + 1, y, 1, 9, 'rgba(224,235,248,0.24)');
+      }
+      rect(ctx, 0, y + 8, BACKDROP_WIDTH, 1, retro ? '#a77a54' : '#526782');
+    }
+
+    // Roof floodlights create soft, static pools of light; no per-frame gradients.
+    for (const lightX of [105, 292, 648, 835]) {
+      const glow = ctx.createRadialGradient(lightX, 7, 1, lightX, 48, 92);
+      glow.addColorStop(0, retro ? 'rgba(255,220,174,0.21)' : 'rgba(255,247,222,0.22)');
+      glow.addColorStop(0.34, 'rgba(216,229,247,0.07)');
+      glow.addColorStop(1, 'rgba(216,229,247,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(lightX - 92, 0, 184, 96);
+      rect(ctx, lightX - 7, 5, 14, 3, retro ? '#e6c08c' : '#dce6f0');
+      rect(ctx, lightX - 4, 8, 8, 1, '#fff8dc');
+    }
+
+    // Center-hung scoreboard and lower LED fascia.
+    rect(ctx, 408, 0, 4, 8, retro ? '#a77a54' : '#899bb3');
+    rect(ctx, 528, 0, 4, 8, retro ? '#a77a54' : '#899bb3');
+    rect(ctx, 382, 5, 176, 34, '#03070d');
+    rect(ctx, 385, 8, 170, 28, retro ? '#37251f' : '#17243a');
+    rect(ctx, 387, 10, 32, 24, '#07111e');
+    rect(ctx, 521, 10, 32, 24, '#07111e');
+    rect(ctx, 422, 9, 96, 26, retro ? '#251b18' : '#091523');
+    rect(ctx, 422, 9, 96, 2, retro ? '#c79b63' : '#d7e3f2');
+    rect(ctx, 422, 33, 96, 2, retro ? '#85563c' : '#587ba5');
+    drawPixelText(ctx, 'HOME', 403, 19, '#f5f7fb', { align: 'center' });
+    drawPixelText(ctx, 'AWAY', 537, 19, '#f5f7fb', { align: 'center' });
+    drawPixelText(ctx, 'N-OH-BA', 470, 18, retro ? '#f3d4a5' : '#ffffff', { align: 'center' });
+    drawPixelText(ctx, retro ? 'CLASSIC NIGHT' : 'ARENA LIVE', 470, 27, retro ? '#d9ad7a' : '#83dbe5', { align: 'center' });
+    rect(ctx, 0, 89, BACKDROP_WIDTH, 2, retro ? '#704b35' : '#0a111d');
+    for (let x = 4; x < BACKDROP_WIDTH; x += 18) {
+      rect(ctx, x, 91, 12, 2, retro ? (x % 3 ? '#a77a54' : '#d2a06a') : (x % 3 ? '#d2ad63' : '#4b91c9'));
+    }
+    rect(ctx, 0, 97, BACKDROP_WIDTH, 3, '#050a12');
     if (retro) {
-      rect(ctx, 0, 3, BACKDROP_WIDTH, 3, '#ba8756');
       for (let x = 45; x < BACKDROP_WIDTH; x += 160) {
-        rect(ctx, x, 13, 38, 2, '#c99b63');
-        rect(ctx, x + 5, 17, 28, 1, '#81533a');
+        rect(ctx, x, 18, 38, 2, '#c99b63');
+        rect(ctx, x + 5, 21, 28, 1, '#81533a');
       }
     }
-  } else if (themeId === 'beach') {
+    } else if (themeId === 'beach') {
     const sky = ctx.createLinearGradient(0, 0, 0, 52);
     sky.addColorStop(0, '#43a6c1'); sky.addColorStop(1, '#b9d9c8');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, BACKDROP_WIDTH, 54);
@@ -614,7 +695,7 @@ function drawSpectator(
 ): void {
   const x = Math.round(person.x);
   // Keep the hanging center-hung display unobstructed.
-  if (arena && x > 382 && x < 558 && y < 42) return;
+  if (x > 368 && x < 572 && y < 43) return;
   const useHomeColor = !!arena && person.index % 5 < 2;
   const shirt = useHomeColor
     ? (person.index % 2 === 0 ? arena!.primary : arena!.secondary)
@@ -777,19 +858,28 @@ function getFranchiseBackdropLayer(arena: FranchiseArena): HTMLCanvasElement {
   // Center-hung four-sided video board with twin side displays and visible suspension.
   rect(ctx, 408, 0, 4, 10, '#8594a8');
   rect(ctx, 528, 0, 4, 10, '#8594a8');
-  rect(ctx, 378, 5, 184, 36, '#03070d');
-  rect(ctx, 381, 8, 178, 30, '#182337');
-  rect(ctx, 383, 10, 30, 25, '#07111e');
-  rect(ctx, 527, 10, 30, 25, '#07111e');
-  rect(ctx, 416, 9, 108, 27, '#0a1422');
-  rect(ctx, 416, 9, 108, 2, arena.secondary);
-  rect(ctx, 416, 34, 108, 2, arena.primary);
-  rect(ctx, 384, 11, 28, 2, arena.primary);
-  rect(ctx, 528, 11, 28, 2, arena.secondary);
-  drawPixelText(ctx, 'HOME 00', 397, 22, '#f5f7fb', { align: 'center', scale: 1 });
-  drawPixelText(ctx, 'AWAY 00', 542, 22, '#f5f7fb', { align: 'center', scale: 1 });
-  drawPixelText(ctx, arena.teamId + '  /  ' + arena.city, 470, 20, '#ffffff', { align: 'center', scale: 1 });
-  drawPixelText(ctx, arena.arenaName.toUpperCase(), 470, 30, arena.secondary, { align: 'center', scale: 1 });
+  rect(ctx, 368, 5, 204, 36, '#03070d');
+  rect(ctx, 371, 8, 198, 30, '#182337');
+  rect(ctx, 373, 10, 38, 25, '#07111e');
+  rect(ctx, 531, 10, 38, 25, '#07111e');
+  rect(ctx, 413, 9, 114, 27, '#0a1422');
+  rect(ctx, 413, 9, 114, 2, arena.secondary);
+  rect(ctx, 413, 34, 114, 2, arena.primary);
+  rect(ctx, 374, 11, 36, 2, arena.primary);
+  rect(ctx, 532, 11, 36, 2, arena.secondary);
+  drawPixelText(ctx, 'HOME', 392, 19, '#f5f7fb', { align: 'center', scale: 1 });
+  drawPixelText(ctx, 'AWAY', 550, 19, '#f5f7fb', { align: 'center', scale: 1 });
+  drawPixelText(ctx, arena.city, 470, 16, '#ffffff', { align: 'center', scale: 1 });
+  const venueWords = arena.arenaName.toUpperCase().split(' ');
+  let venueLineA = '';
+  let venueLineB = '';
+  for (const word of venueWords) {
+    const next = venueLineA ? venueLineA + ' ' + word : word;
+    if (next.length <= 18 && !venueLineB) venueLineA = next;
+    else venueLineB = venueLineB ? venueLineB + ' ' + word : word;
+  }
+  drawPixelText(ctx, venueLineA, 470, 24, arena.secondary, { align: 'center', scale: 1 });
+  if (venueLineB) drawPixelText(ctx, venueLineB, 470, 32, arena.secondary, { align: 'center', scale: 1 });
 
   // Continuous LED ribbon boards and the lower arena fascia.
   rect(ctx, 0, 88, BACKDROP_WIDTH, 3, '#070d17');
