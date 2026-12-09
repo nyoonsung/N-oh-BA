@@ -405,14 +405,14 @@ app.innerHTML = `
           <button class="touch-key switch" type="button" data-touch-key="c" aria-label="선수 교체"><b>교체</b></button>
           <button class="touch-key turbo" type="button" data-touch-key="shift" aria-label="질주"><b>질주</b></button>
           <button class="touch-key pass" type="button" data-touch-key="z" aria-label="패스 또는 스틸"><b id="touch-pass-label">패스</b></button>
-          <button class="touch-key shoot" type="button" data-touch-key="x" aria-label="슛 또는 블록"><b id="touch-shoot-label">슛</b><small id="touch-shoot-sub">누르고 떼기</small></button>
+          <button class="touch-key shoot" type="button" data-touch-key="x" aria-label="슛 또는 블록"><b id="touch-shoot-label">슛</b><small id="touch-shoot-sub">짧게: 페이크 · 길게: 슛</small></button>
         </div>
       </div>
       <div class="controls-bar">
         <span><b class="keycap">↑ ↓ ← →</b> 이동</span>
         <span><b class="keycap">SHIFT</b> 질주</span>
         <span><b class="keycap">Z</b> 패스 / 스틸</span>
-        <span><b class="keycap">X</b> 누르기: 게이지 · 놓기: 슛</span>
+        <span><b class="keycap">X</b> 짧게: 슛페이크 · 길게 눌렀다 떼기: 슛</span>
         <span><b class="keycap">C</b> 선수 교체</span>
         <span><b class="keycap">ESC</b> 일시정지</span>
       </div>
@@ -3057,7 +3057,7 @@ function syncTouchLabels(force = false): void {
   touchControls.dataset.mode = mode;
   touchPassLabel.textContent = mode === 'offense' ? '패스' : '스틸';
   touchShootLabel.textContent = mode === 'offense' ? '슛' : '블록';
-  touchShootSub.textContent = mode === 'offense' ? '누르고 떼기' : '점프';
+  touchShootSub.textContent = mode === 'offense' ? '짧게: 페이크 · 길게: 슛' : '점프';
 }
 
 // Any touch brings the on-screen pad back after keyboard play, and a touch on
