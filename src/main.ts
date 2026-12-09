@@ -14,7 +14,7 @@ import { prewarmPlayerSprites, trimPlayerSpriteCache } from './pixel-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
 import { moveActor, type Actor } from './physics';
 import { swapGameRandomState, withSeededRandom, type RandomState } from './random';
-import { COURT_THEMES, drawCourtPreview, getCourtTheme, renderGame, setControlHintMode, setCourtTheme, setArenaTeam, setScoreboardTeams, type CourtThemeId, type ScoreboardTeamInfo } from './renderer';
+import { COURT_THEMES, drawArenaCourtPreview, drawCourtPreview, getCourtTheme, renderGame, setControlHintMode, setCourtTheme, setArenaTeam, setScoreboardTeams, type CourtThemeId, type ScoreboardTeamInfo } from './renderer';
 import { unlockAudio } from './audio';
 import { getFranchiseArena } from './franchise-arenas';
 import { ApiError, apiRequest, getProfile, getSessionToken, hasStoredToken, isLoggedIn, login, logout, register, restoreSession, serverAvailable } from './account';
@@ -98,12 +98,20 @@ app.innerHTML = `
           <button class="mode-switch-btn" id="trade-btn" type="button" hidden><b>선수 거래</b><small>온라인 이용자 · 선수 / 골드</small></button>
         </div>
       </div>
-      <section class="court-theme-picker" aria-label="구장 디자인 선택">
+      <section class="court-theme-picker practice-court-picker" aria-label="연습 경기 및 연습장 구장 선택">
         <div class="court-theme-picker-heading">
-          <div><p>COURT SELECT / YOUR HOME FLOOR</p><h3>오늘 경기할 구장을 선택하세요</h3><small>코트 크기와 경기 규칙은 그대로, 경기장 분위기만 바뀝니다.</small></div>
+          <div><p>COURT SELECT / PRACTICE & TRAINING</p><h3>오늘 플레이할 구장을 선택하세요</h3><small>기존 5개 코트 테마 또는 NBA 30개 구단의 홈 경기장을 고를 수 있습니다.</small></div>
           <div class="court-theme-current"><span>현재 선택</span><strong data-court-theme-current>네온 실내 체육관</strong></div>
         </div>
-        <div class="court-theme-options"></div>
+        <div class="court-selector-group">
+          <div class="court-selector-group-heading"><strong>ORIGINAL COURT THEMES</strong><span>기존 코트 디자인 5종</span></div>
+          <div class="court-theme-options"></div>
+        </div>
+        <div class="court-selector-group">
+          <div class="court-selector-group-heading"><strong>NBA FRANCHISE ARENAS</strong><span>구단별 홈 경기장 30종</span></div>
+          <div class="court-arena-options"></div>
+        </div>
+        <p class="court-selector-footnote">선택한 경기장은 연습 경기와 연습장에 적용됩니다. NBA 리그 경기는 일정에 따라 홈·원정 구장이 자동으로 바뀝니다.</p>
       </section>
       <div class="player-select-window">
         <header class="player-select-header">
@@ -266,12 +274,9 @@ app.innerHTML = `
           <div><p>NBA FRANCHISE MODE / 2026-27</p><h2>NBA 리그 모드</h2><span>30개 구단 · 동부 / 서부 콘퍼런스 · 14경기 정규시즌</span></div>
           <button class="hud-btn" id="league-back-btn" type="button">연습 경기로</button>
         </header>
-        <section class="court-theme-picker league-court-theme-picker" aria-label="리그 구장 디자인 선택">
-          <div class="court-theme-picker-heading">
-            <div><p>COURT SELECT / HOME ARENA</p><h3>리그 경기장 디자인</h3><small>선택한 구장은 시즌 경기와 플레이오프에도 적용됩니다.</small></div>
-            <div class="court-theme-current"><span>현재 선택</span><strong data-court-theme-current>네온 실내 체육관</strong></div>
-          </div>
-          <div class="court-theme-options"></div>
+        <section class="league-venue-info" aria-label="리그 홈 및 원정 경기장">
+          <div><p>NBA ARENA ROTATION / HOME & AWAY</p><h3>실제 홈·원정 경기장 자동 적용</h3><small>정규시즌과 플레이오프 일정에 따라 30개 구단의 홈 경기장으로 자동 이동합니다.</small></div>
+          <span>30 NBA ARENAS</span>
         </section>
         <div id="league-team-select" class="league-team-select">
           <div class="league-section-heading"><div><p>CHOOSE YOUR FRANCHISE</p><h3>응원하는 구단을 선택하세요</h3><span>선택한 구단의 콘퍼런스에서 한 시즌을 치릅니다.</span></div></div>
@@ -314,6 +319,20 @@ app.innerHTML = `
           <div><p>TRAINING COURT / PLAYER DEVELOPMENT</p><h2>연습장</h2><span>보유 선수 중 한 명을 선택하고 원하는 기술을 반복 연습하세요.</span></div>
           <button class="hud-btn" id="training-back-btn" type="button">연습 경기로</button>
         </header>
+        <section class="court-theme-picker training-court-picker" aria-label="연습장 구장 선택">
+          <div class="court-theme-picker-heading">
+            <div><p>TRAINING COURT SELECT</p><h3>연습할 코트 선택</h3><small>여기서 고른 코트는 다음 연습에도 기억됩니다.</small></div>
+            <div class="court-theme-current"><span>현재 선택</span><strong data-court-theme-current>네온 실내 체육관</strong></div>
+          </div>
+          <div class="court-selector-group">
+            <div class="court-selector-group-heading"><strong>ORIGINAL COURT THEMES</strong><span>기존 코트 디자인 5종</span></div>
+            <div class="court-theme-options"></div>
+          </div>
+          <div class="court-selector-group">
+            <div class="court-selector-group-heading"><strong>NBA FRANCHISE ARENAS</strong><span>구단별 홈 경기장 30종</span></div>
+            <div class="court-arena-options"></div>
+          </div>
+        </section>
         <section class="training-panel">
           <div class="training-panel-heading"><div><p>SELECT YOUR PLAYER</p><h3>훈련할 선수 선택</h3></div><span id="training-selected-label">선수 선택 대기</span></div>
           <input class="training-player-search" id="training-player-search" type="search" maxlength="40" placeholder="선수 이름 또는 포지션 검색" autocomplete="off">
@@ -662,6 +681,16 @@ let lobbyMode: 'practice' | 'pvp' = 'practice';
 let currentTrainingMode: 'shoot' | 'block' | 'steal' = 'shoot';
 let pvpSocket: WebSocket | null = null;
 const COURT_THEME_STORAGE_KEY = 'n-oh-ba-court-theme';
+const COURT_ARENA_STORAGE_KEY = 'n-oh-ba-practice-arena';
+function readSavedArenaTeam(): string | null {
+  try {
+    const saved = window.localStorage.getItem(COURT_ARENA_STORAGE_KEY);
+    return saved && getFranchiseArena(saved) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+let selectedArenaTeamId: string | null = readSavedArenaTeam();
 function readSavedCourtTheme(): CourtThemeId {
   try {
     const saved = window.localStorage.getItem(COURT_THEME_STORAGE_KEY);
@@ -672,22 +701,38 @@ function readSavedCourtTheme(): CourtThemeId {
 }
 let selectedCourtTheme: CourtThemeId = readSavedCourtTheme();
 setCourtTheme(selectedCourtTheme);
+setArenaTeam(selectedArenaTeamId);
 
 function getCourtThemeName(themeId: CourtThemeId = getCourtTheme()): string {
   return COURT_THEMES.find((theme) => theme.id === themeId)?.name ?? '네온 실내 체육관';
 }
 
+function getSelectedPracticeVenueName(): string {
+  return getFranchiseArena(selectedArenaTeamId)?.arenaName ??
+    (COURT_THEMES.find((theme) => theme.id === selectedCourtTheme)?.name ?? '네온 실내 체육관');
+}
+
 function updateCourtThemeSelection(): void {
   const current = COURT_THEMES.find((theme) => theme.id === selectedCourtTheme) ?? COURT_THEMES[0];
   document.querySelectorAll<HTMLButtonElement>('.court-theme-card').forEach((button) => {
-    const active = button.dataset.courtTheme === selectedCourtTheme;
+    const active = !selectedArenaTeamId && button.dataset.courtTheme === selectedCourtTheme;
     button.classList.toggle('active', active);
     button.disabled = !!pvpSocket;
     button.title = pvpSocket ? 'PVP 방 연결 중에는 구장을 바꿀 수 없습니다.' : '';
     button.setAttribute('aria-pressed', String(active));
   });
+  document.querySelectorAll<HTMLButtonElement>('.court-arena-card').forEach((button) => {
+    const active = button.dataset.arenaTeam === selectedArenaTeamId;
+    const isPvpLobby = !!button.closest('#lobby-screen') && lobbyMode === 'pvp';
+    button.classList.toggle('active', active);
+    button.disabled = !!pvpSocket || isPvpLobby;
+    button.title = isPvpLobby ? 'NBA 구단 경기장은 연습 경기와 연습장에서 사용할 수 있습니다.' : '';
+    button.setAttribute('aria-pressed', String(active));
+  });
   document.querySelectorAll<HTMLElement>('[data-court-theme-current]').forEach((label) => {
-    label.textContent = current.name;
+    label.textContent = label.closest('.league-court-theme-picker')
+      ? current.name
+      : getSelectedPracticeVenueName();
   });
 }
 
@@ -703,6 +748,22 @@ function renderCourtThemePickers(): void {
       drawCourtPreview(canvas, canvas.dataset.courtPreview as CourtThemeId);
     });
   });
+  document.querySelectorAll<HTMLElement>('.court-arena-options').forEach((container) => {
+    container.innerHTML = NBA_TEAMS.map((team) => {
+      const arena = getFranchiseArena(team.id);
+      if (!arena) return '';
+      return `
+        <button class="court-arena-card" type="button" data-arena-team="${team.id}" aria-pressed="false"
+          style="--arena-primary:${arena.primary};--arena-secondary:${arena.secondary}">
+          <canvas class="court-theme-preview" width="180" height="76" data-arena-preview="${team.id}" aria-hidden="true"></canvas>
+          <span class="court-theme-card-copy"><strong>${escapeText(team.name)}</strong><small>${escapeText(arena.arenaName)} · ${escapeText(arena.city)}</small></span>
+          <span class="court-theme-check" aria-hidden="true">✓</span>
+        </button>`;
+    }).join('');
+    container.querySelectorAll<HTMLCanvasElement>('[data-arena-preview]').forEach((canvas) => {
+      drawArenaCourtPreview(canvas, canvas.dataset.arenaPreview ?? '');
+    });
+  });
   updateCourtThemeSelection();
 }
 
@@ -710,16 +771,35 @@ function chooseCourtTheme(themeId: CourtThemeId): void {
   const theme = COURT_THEMES.find((item) => item.id === themeId);
   if (!theme) return;
   selectedCourtTheme = theme.id;
+  selectedArenaTeamId = null;
   setCourtTheme(theme.id);
-  try { window.localStorage.setItem(COURT_THEME_STORAGE_KEY, theme.id); } catch { /* storage may be disabled */ }
+  setArenaTeam(null);
+  try {
+    window.localStorage.setItem(COURT_THEME_STORAGE_KEY, theme.id);
+    window.localStorage.removeItem(COURT_ARENA_STORAGE_KEY);
+  } catch { /* storage may be disabled */ }
+  updateCourtThemeSelection();
+}
+
+function chooseArenaTeam(teamId: string): void {
+  const arena = getFranchiseArena(teamId);
+  if (!arena) return;
+  selectedArenaTeamId = teamId;
+  setArenaTeam(teamId);
+  try { window.localStorage.setItem(COURT_ARENA_STORAGE_KEY, teamId); } catch { /* storage may be disabled */ }
   updateCourtThemeSelection();
 }
 
 renderCourtThemePickers();
 app.addEventListener('click', (event) => {
-  const button = (event.target as Element).closest<HTMLButtonElement>('[data-court-theme]');
-  if (!button) return;
-  chooseCourtTheme(button.dataset.courtTheme as CourtThemeId);
+  const target = event.target as Element;
+  const themeButton = target.closest<HTMLButtonElement>('[data-court-theme]');
+  if (themeButton) {
+    chooseCourtTheme(themeButton.dataset.courtTheme as CourtThemeId);
+    return;
+  }
+  const arenaButton = target.closest<HTMLButtonElement>('[data-arena-team]');
+  if (arenaButton?.dataset.arenaTeam && !arenaButton.disabled) chooseArenaTeam(arenaButton.dataset.arenaTeam);
 });
 
 let trainingPlayer: PlayerProfile = getSavedLineup()[0] ?? STARTER_PLAYERS[0];
@@ -1805,7 +1885,8 @@ function launchMatch(
   void unlockAudio();
   matchMode = mode;
   if (mode !== 'pvp') setCourtTheme(selectedCourtTheme);
-  const venueTeamId = mode === 'league' ? getLeagueVenueTeamId(leagueCareer) : null;
+  const venueTeamId = mode === 'league' ? getLeagueVenueTeamId(leagueCareer)
+    : mode === 'practice' ? selectedArenaTeamId : null;
   setArenaTeam(venueTeamId);
   const venueArena = getFranchiseArena(venueTeamId);
   pvpQuarterWaiting = false;
@@ -1915,7 +1996,7 @@ function launchMatch(
     const away = getTeam(awayTeamId);
     const practiceLevel = AI_LEVELS[practiceAiLevel - 1] ?? AI_LEVELS[3];
     if (title) title.textContent = (home?.name ?? '연습 경기') + ' vs ' + (away?.name ?? 'CPU');
-    if (subtitle) subtitle.textContent = '연습 경기 · ' + practiceLevel.name + ' AI · ' + getCourtThemeName() + ' · 쿼터당 2분';
+    if (subtitle) subtitle.textContent = '연습 경기 · ' + practiceLevel.name + ' AI · ' + (venueArena?.arenaName ?? getCourtThemeName()) + ' · 쿼터당 2분';
   }
   layoutStage();
 }
@@ -1946,9 +2027,10 @@ function startLeagueMatch(): void {
 
 function showLobby(mode: 'practice' | 'pvp' = 'practice'): void {
   disconnectPvp();
-  setArenaTeam(null);
   setCourtTheme(selectedCourtTheme);
+  setArenaTeam(mode === 'practice' ? selectedArenaTeamId : null);
   lobbyMode = mode;
+  updateCourtThemeSelection();
   setPaused(false);
   resultOverlay.hidden = true;
   gameScreen.classList.remove('active', 'overlay-open');
@@ -1989,6 +2071,7 @@ function showLobby(mode: 'practice' | 'pvp' = 'practice'): void {
 function showLeagueScreen(): void {
   disconnectPvp();
   setCourtTheme(selectedCourtTheme);
+  setArenaTeam(null);
   setPaused(false);
   resultOverlay.hidden = true;
   gameScreen.classList.remove('active', 'overlay-open');
@@ -2013,6 +2096,7 @@ function showLeagueScreen(): void {
 function showTrainingScreen(): void {
   disconnectPvp();
   setCourtTheme(selectedCourtTheme);
+  setArenaTeam(selectedArenaTeamId);
   setPaused(false);
   resultOverlay.hidden = true;
   gameScreen.classList.remove('active', 'overlay-open');
@@ -2061,6 +2145,8 @@ function startTrainingMatch(mode: 'shoot' | 'block' | 'steal'): void {
     trainingPlayer = getOwnedPlayers()[0] ?? STARTER_PLAYERS[0];
   }
   void unlockAudio();
+  setCourtTheme(selectedCourtTheme);
+  setArenaTeam(selectedArenaTeamId);
   matchMode = 'training';
   currentTrainingMode = mode;
   currentLeagueOpponentId = null;
@@ -2107,7 +2193,7 @@ function startTrainingMatch(mode: 'shoot' | 'block' | 'steal'): void {
   const title = gameTopline.querySelector('h2');
   const subtitle = gameTopline.querySelector('span');
   if (title) title.textContent = titles[mode][0];
-  if (subtitle) subtitle.textContent = titles[mode][1];
+  if (subtitle) subtitle.textContent = titles[mode][1] + ' · ' + getSelectedPracticeVenueName();
   document.querySelector<HTMLButtonElement>('#quit-btn')!.textContent = '연습장 나가기';
   document.querySelector<HTMLHeadingElement>('.pause-card .result-winner')!.textContent = '훈련을 잠시 멈췄습니다';
   layoutStage();
@@ -2123,7 +2209,7 @@ function syncTrainingHud(): void {
       ? '블록 성공 ' + stats.blocks + '회 · 공격 ' + stats.reps + '회 · 허용 ' + stats.opponentMakes
       : '스틸 성공 ' + stats.steals + '회 · 시도 ' + stats.stealAttempts + '회';
   const instructions = currentTrainingMode === 'shoot' ? '슛 연습 중' : currentTrainingMode === 'block' ? 'X 점프 블록' : 'Z 스틸';
-  const nextText = prefix + ' · ' + instructions;
+  const nextText = prefix + ' · ' + instructions + ' · ' + getSelectedPracticeVenueName();
   if (subtitle.textContent !== nextText) subtitle.textContent = nextText;
 }
 
