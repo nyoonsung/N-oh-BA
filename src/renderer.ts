@@ -423,6 +423,132 @@ function drawCourtPresentation(ctx: CanvasRenderingContext2D, theme: CourtPalett
   ctx.stroke();
 }
 
+/**
+ * Roof infrastructure for indoor arenas: truss webs, catwalks, LED fixtures and
+ * suspended PA arrays. Drawn once into the venue backdrop, never per game frame.
+ */
+function drawArenaRoofGrid(
+  ctx: CanvasRenderingContext2D,
+  primary: string,
+  secondary: string,
+  retro = false
+): void {
+  const steel = retro ? '#77533e' : '#53647b';
+  const steelLight = retro ? '#bd9165' : '#a7b6c8';
+  rect(ctx, 0, 1, BACKDROP_WIDTH, 2, '#03070d');
+  rect(ctx, 0, 12, BACKDROP_WIDTH, 2, retro ? '#4a3026' : '#152236');
+  ctx.strokeStyle = rgbaFromHex(steelLight, 0.48);
+  ctx.lineWidth = 1;
+  for (let x = -8; x < BACKDROP_WIDTH; x += 104) {
+    ctx.beginPath();
+    ctx.moveTo(x, 2);
+    ctx.lineTo(x + 52, 19);
+    ctx.lineTo(x + 104, 2);
+    ctx.moveTo(x + 26, 10);
+    ctx.lineTo(x + 78, 10);
+    ctx.moveTo(x + 26, 10);
+    ctx.lineTo(x + 52, 19);
+    ctx.lineTo(x + 78, 10);
+    ctx.stroke();
+    rect(ctx, x + 50, 17, 4, 2, steel);
+    rect(ctx, x + 51, 17, 1, 1, steelLight);
+  }
+  // Service walkways and cable trays.
+  rect(ctx, 0, 18, BACKDROP_WIDTH, 1, steel);
+  rect(ctx, 0, 20, BACKDROP_WIDTH, 1, rgbaFromHex(secondary, 0.62));
+  for (let x = 18; x < BACKDROP_WIDTH; x += 52) {
+    rect(ctx, x, 16, 1, 5, steelLight);
+    rect(ctx, x + 2, 19, 12, 1, '#0a111d');
+  }
+
+  // Individual multi-tube floodlight housings with reflectors and mounting yokes.
+  for (const lightX of [105, 292, 648, 835]) {
+    rect(ctx, lightX - 13, 2, 26, 2, '#080e18');
+    rect(ctx, lightX - 11, 4, 22, 3, steel);
+    rect(ctx, lightX - 9, 5, 18, 1, steelLight);
+    for (let tube = 0; tube < 4; tube += 1) {
+      rect(ctx, lightX - 8 + tube * 5, 8, 3, 2, '#fff5d6');
+      rect(ctx, lightX - 8 + tube * 5, 10, 3, 1, rgbaFromHex(primary, 0.48));
+    }
+    rect(ctx, lightX - 2, 11, 4, 3, '#26364c');
+  }
+
+  // Paired line-array speaker clusters hang outside the central video board.
+  for (const speakerX of [338, 602]) {
+    rect(ctx, speakerX + 3, 16, 1, 8, steelLight);
+    rect(ctx, speakerX - 4, 22, 15, 23, '#050a12');
+    rect(ctx, speakerX - 3, 23, 13, 20, '#1a2738');
+    for (let cone = 0; cone < 3; cone += 1) {
+      ctx.fillStyle = '#070d16';
+      ctx.beginPath();
+      ctx.arc(speakerX + 3, 26 + cone * 6, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = rgbaFromHex(secondary, 0.54);
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+    }
+    rect(ctx, speakerX - 5, 21, 17, 1, steelLight);
+    rect(ctx, speakerX - 3, 45, 13, 1, '#03070d');
+  }
+}
+
+/**
+ * Seating-bowl finish: individual suite mullions, stair treads, handrails,
+ * vomitory lips and small exit markers make each tier read as built architecture.
+ */
+function drawArenaBowlDetails(
+  ctx: CanvasRenderingContext2D,
+  primary: string,
+  secondary: string,
+  retro = false
+): void {
+  const frame = retro ? '#a77a54' : '#8194ad';
+  const glass = retro ? 'rgba(248,211,165,0.22)' : 'rgba(184,218,245,0.24)';
+  // Suite glazing: mullions, interior light bands and a continuous balcony rail.
+  for (let x = 8; x < BACKDROP_WIDTH - 28; x += 46) {
+    rect(ctx, x + 1, 18, 1, 7, frame);
+    rect(ctx, x + 11, 19, 1, 5, glass);
+    rect(ctx, x + 23, 19, 1, 5, glass);
+    rect(ctx, x + 34, 18, 1, 7, frame);
+    rect(ctx, x + 4, 23, 28, 1, rgbaFromHex(primary, 0.42));
+    rect(ctx, x + 5, 26, 26, 1, retro ? '#684631' : '#0a1422');
+  }
+  rect(ctx, 0, 26, BACKDROP_WIDTH, 1, frame);
+  rect(ctx, 0, 27, BACKDROP_WIDTH, 1, '#080f19');
+
+  // Recessed stair aisles: dark floor, repeated tread edges and metal handrails.
+  for (let aisle = 112; aisle < BACKDROP_WIDTH - 12; aisle += 116) {
+    rect(ctx, aisle - 1, 28, 7, 59, '#070e19');
+    rect(ctx, aisle, 29, 1, 57, rgbaFromHex(secondary, 0.24));
+    for (let step = 0; step < 8; step += 1) {
+      const y = 33 + step * 7;
+      rect(ctx, aisle - 1, y, 7, 1, retro ? '#8f6848' : '#71839a');
+      rect(ctx, aisle, y + 1, 5, 1, 'rgba(0,0,0,0.48)');
+    }
+    ctx.strokeStyle = rgbaFromHex(frame, 0.76);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(aisle - 2, 30);
+    ctx.lineTo(aisle - 2, 83);
+    ctx.moveTo(aisle + 7, 30);
+    ctx.lineTo(aisle + 7, 83);
+    ctx.stroke();
+    if (aisle === 112 || aisle === 344 || aisle === 576 || aisle === 808) {
+      rect(ctx, aisle - 3, 29, 12, 5, '#071b1b');
+      rect(ctx, aisle - 2, 30, 10, 1, '#8ce2bd');
+      drawPixelText(ctx, 'EXIT', aisle + 2, 33, '#b8f6d4', { align: 'center', scale: 1, shadow: '#071b1b' });
+    }
+  }
+
+  // Tier fascia and safety rails are separated by a crisp highlight line.
+  for (let tier = 0; tier < 6; tier += 1) {
+    const y = 36 + tier * 10;
+    rect(ctx, 0, y, BACKDROP_WIDTH, 1, rgbaFromHex(frame, 0.44));
+    rect(ctx, 0, y + 1, BACKDROP_WIDTH, 1, 'rgba(3,8,15,0.48)');
+    rect(ctx, 0, y + 2, BACKDROP_WIDTH, 1, rgbaFromHex(primary, 0.14));
+  }
+}
+
 function getBackdropLayer(themeId: CourtThemeId = activeCourtTheme): HTMLCanvasElement {
   const cached = backdropLayers.get(themeId);
   if (cached) return cached;
@@ -493,6 +619,8 @@ function getBackdropLayer(themeId: CourtThemeId = activeCourtTheme): HTMLCanvasE
       }
       rect(ctx, 0, y + 8, BACKDROP_WIDTH, 1, retro ? '#a77a54' : '#526782');
     }
+    drawArenaBowlDetails(ctx, retro ? '#b98b63' : '#dce6f0', retro ? '#e6c08c' : '#9cb6d2', retro);
+    drawArenaRoofGrid(ctx, retro ? '#b98b63' : '#dce6f0', retro ? '#e6c08c' : '#9cb6d2', retro);
 
     // Roof floodlights create soft, static pools of light; no per-frame gradients.
     for (const lightX of [105, 292, 648, 835]) {
@@ -665,24 +793,67 @@ function drawCourtsideBench(
   label: string
 ): void {
   const anchor = pt(x, y);
-  const left = Math.round(anchor.x - 25);
+  const left = Math.round(anchor.x - 35);
   const top = Math.round(anchor.y - 4);
 
-  // Low padded bench, metal feet and a small team-name fascia.
-  rect(ctx, left - 2, top + 5, 54, 2, '#080f18');
-  rect(ctx, left, top + 1, 50, 5, '#182536');
-  rect(ctx, left, top, 50, 2, '#8795a6');
-  rect(ctx, left + 2, top + 2, 46, 3, primary);
-  rect(ctx, left + 2, top + 2, 46, 1, 'rgba(255,255,255,0.30)');
-  for (let seat = 0; seat < 4; seat += 1) {
-    const sx = left + 4 + seat * 11;
-    rect(ctx, sx, top - 5, 6, 5, secondary);
-    rect(ctx, sx + 1, top - 7, 4, 3, '#c99d78');
-    rect(ctx, sx + 1, top - 8, 4, 2, '#241d1b');
+  // Raised steel platform, rubber feet, front fascia and recessed team plaque.
+  rect(ctx, left - 3, top + 9, 74, 3, '#080e17');
+  rect(ctx, left - 1, top + 7, 70, 2, '#35465a');
+  rect(ctx, left, top + 1, 68, 7, '#111c2b');
+  rect(ctx, left + 1, top + 1, 66, 1, '#9aa8b9');
+  rect(ctx, left + 2, top + 3, 64, 3, primary);
+  rect(ctx, left + 3, top + 3, 62, 1, 'rgba(255,255,255,0.34)');
+  rect(ctx, left + 3, top + 6, 62, 1, rgbaFromHex(secondary, 0.9));
+
+  // Five individual padded seats with backs, arm rests, seams and seated staff.
+  for (let seat = 0; seat < 5; seat += 1) {
+    const sx = left + 4 + seat * 12;
+    rect(ctx, sx, top - 5, 9, 9, '#080f19');
+    rect(ctx, sx + 1, top - 5, 7, 7, secondary);
+    rect(ctx, sx + 2, top - 4, 5, 1, 'rgba(255,255,255,0.42)');
+    rect(ctx, sx + 1, top + 1, 7, 3, primary);
+    rect(ctx, sx, top + 2, 1, 3, '#74859a');
+    rect(ctx, sx + 8, top + 2, 1, 3, '#74859a');
+    rect(ctx, sx + 2, top - 10, 5, 4, '#c99d78');
+    rect(ctx, sx + 2, top - 11, 5, 2, '#211b1a');
+    rect(ctx, sx + 1, top - 5, 7, 1, 'rgba(255,255,255,0.22)');
   }
-  drawPixelText(ctx, label, left + 25, top + 3, '#ffffff', { align: 'center', scale: 1, shadow: '#07101a' });
-  rect(ctx, left + 3, top + 7, 2, 2, '#8392a5');
-  rect(ctx, left + 45, top + 7, 2, 2, '#8392a5');
+  drawPixelText(ctx, label, left + 34, top + 5, '#ffffff', { align: 'center', scale: 1, shadow: '#07101a' });
+  for (const boltX of [left + 4, left + 63]) {
+    rect(ctx, boltX, top + 8, 2, 2, '#a9b6c5');
+    rect(ctx, boltX, top + 10, 2, 1, '#182536');
+  }
+}
+
+/** Small water station and towel crate beside each team bench. */
+function drawCourtsideEquipment(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  accent: string
+): void {
+  const anchor = pt(x, y);
+  const sx = Math.round(anchor.x);
+  const sy = Math.round(anchor.y);
+  // Wheeled insulated cooler.
+  rect(ctx, sx - 9, sy - 10, 18, 10, '#101a29');
+  rect(ctx, sx - 8, sy - 9, 16, 8, '#293b53');
+  rect(ctx, sx - 8, sy - 9, 16, 2, accent);
+  rect(ctx, sx - 6, sy - 6, 12, 1, 'rgba(255,255,255,0.34)');
+  rect(ctx, sx - 10, sy, 2, 2, '#080f19');
+  rect(ctx, sx + 8, sy, 2, 2, '#080f19');
+  // Cups, bottles and a folded towel on top.
+  rect(ctx, sx - 6, sy - 13, 3, 4, '#eaf0f4');
+  rect(ctx, sx - 5, sy - 14, 1, 1, accent);
+  rect(ctx, sx - 1, sy - 13, 3, 4, '#eaf0f4');
+  rect(ctx, sx, sy - 14, 1, 1, '#f6ad53');
+  rect(ctx, sx + 4, sy - 12, 5, 2, '#f0eee4');
+  rect(ctx, sx + 4, sy - 11, 5, 1, rgbaFromHex(accent, 0.75));
+  // Towel bin.
+  rect(ctx, sx + 12, sy - 8, 8, 8, '#101a29');
+  rect(ctx, sx + 13, sy - 7, 6, 1, '#90a0b3');
+  rect(ctx, sx + 13, sy - 5, 6, 4, '#e8e7df');
+  rect(ctx, sx + 13, sy - 5, 6, 1, accent);
 }
 
 function drawCourtsideCamera(
@@ -694,21 +865,34 @@ function drawCourtsideCamera(
   const anchor = pt(x, y);
   const sx = Math.round(anchor.x);
   const sy = Math.round(anchor.y);
-  // A compact broadcast camera and its three-legged floor tripod.
-  rect(ctx, sx - 5, sy - 10, 10, 5, '#111b2a');
-  rect(ctx, sx - 4, sy - 12, 7, 3, '#34475e');
-  rect(ctx, sx + 3, sy - 11, 5, 2, accent);
-  rect(ctx, sx - 2, sy - 5, 4, 3, '#c79b78');
-  rect(ctx, sx - 3, sy - 2, 6, 2, '#25344a');
-  ctx.strokeStyle = '#101a29';
-  ctx.lineWidth = 1.5;
+  // Broadcast operator behind a compact shoulder camera.
+  rect(ctx, sx - 12, sy - 8, 7, 6, '#25354a');
+  rect(ctx, sx - 11, sy - 11, 5, 4, '#c89a75');
+  rect(ctx, sx - 11, sy - 12, 5, 2, '#231c1b');
+  rect(ctx, sx - 13, sy - 7, 10, 7, '#18283b');
+  rect(ctx, sx - 13, sy - 7, 2, 6, accent);
+  // Camera body, lens hood, tally lamp and viewfinder.
+  rect(ctx, sx - 5, sy - 12, 11, 6, '#0a111c');
+  rect(ctx, sx - 4, sy - 13, 8, 3, '#394c65');
+  rect(ctx, sx + 5, sy - 11, 6, 3, '#101b2a');
+  rect(ctx, sx + 10, sy - 10, 3, 2, accent);
+  rect(ctx, sx - 3, sy - 14, 3, 1, '#ff514f');
+  rect(ctx, sx + 1, sy - 8, 4, 2, '#9fb0c3');
+  // Tripod head and three locking legs.
+  rect(ctx, sx - 2, sy - 5, 7, 3, '#b2bdc9');
+  ctx.strokeStyle = '#0b1422';
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.moveTo(sx, sy - 1); ctx.lineTo(sx - 5, sy + 7);
-  ctx.moveTo(sx, sy - 1); ctx.lineTo(sx + 5, sy + 7);
-  ctx.moveTo(sx, sy - 1); ctx.lineTo(sx, sy + 7);
+  ctx.moveTo(sx + 1, sy - 2); ctx.lineTo(sx - 6, sy + 8);
+  ctx.moveTo(sx + 1, sy - 2); ctx.lineTo(sx + 8, sy + 8);
+  ctx.moveTo(sx + 1, sy - 2); ctx.lineTo(sx + 1, sy + 8);
   ctx.stroke();
-  ctx.fillStyle = accent;
-  ctx.fillRect(sx - 1, sy - 13, 3, 1);
+  rect(ctx, sx - 7, sy + 7, 16, 1, '#718096');
+  // Field monitor with a tiny live tally strip.
+  rect(ctx, sx + 12, sy - 8, 10, 7, '#080e17');
+  rect(ctx, sx + 13, sy - 7, 8, 5, '#243d50');
+  rect(ctx, sx + 14, sy - 6, 6, 2, rgbaFromHex(accent, 0.86));
+  rect(ctx, sx + 19, sy - 8, 2, 1, '#ff514f');
 }
 
 function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, arena?: FranchiseArena): void {
@@ -840,6 +1024,40 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, ar
         ctx.stroke();
       }
     }
+    // Additional staggered end joints, paired grain lines and small knots give
+    // the maple floor a finer board-by-board finish while remaining static.
+    for (let row = 0; row < 24; row += 1) {
+      const y0 = row * (WORLD_HEIGHT / 24);
+      const y1 = y0 + WORLD_HEIGHT / 24;
+      for (let joint = 0; joint < 7; joint += 1) {
+        const x = (row * 97 + joint * 173 + 61) % (WORLD_WIDTH - 12);
+        polyline(ctx, [[x, y0 + 1], [x, y1 - 1]]);
+        ctx.strokeStyle = 'rgba(76,47,28,0.24)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        polyline(ctx, [[x + 1, y0 + 2], [x + 1, y1 - 2]]);
+        ctx.strokeStyle = 'rgba(255,240,210,0.22)';
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+      }
+      for (let grain = 0; grain < 3; grain += 1) {
+        const x = (row * 139 + grain * 311 + 19) % (WORLD_WIDTH - 90);
+        const yy = y0 + 2 + grain * 2;
+        polyline(ctx, [[x, yy], [x + 18, yy - 0.5], [x + 34, yy + 0.2], [x + 54, yy]]);
+        ctx.strokeStyle = grain === 1 ? 'rgba(255,242,214,0.22)' : 'rgba(91,56,33,0.12)';
+        ctx.lineWidth = 0.6;
+        ctx.stroke();
+      }
+      if (row % 4 === 1) {
+        const knot = pt((row * 181 + 83) % (WORLD_WIDTH - 40), y0 + 5);
+        ctx.strokeStyle = 'rgba(100,62,36,0.20)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.ellipse(knot.x, knot.y, 2.6, 0.9, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
     const varnish = ctx.createLinearGradient(0, worldY(0), 0, worldY(WORLD_HEIGHT));
     varnish.addColorStop(0, 'rgba(255,250,226,0.08)');
     varnish.addColorStop(0.22, 'rgba(255,255,255,0.015)');
@@ -980,6 +1198,8 @@ function drawCourtLayer(ctx: CanvasRenderingContext2D, themeId: CourtThemeId, ar
   const awayColor = arena?.secondary ?? theme.apronStripe;
   drawCourtsideBench(ctx, 390, WORLD_HEIGHT + 40, homeColor, awayColor, 'HOME');
   drawCourtsideBench(ctx, 810, WORLD_HEIGHT + 40, awayColor, homeColor, 'AWAY');
+  drawCourtsideEquipment(ctx, 332, WORLD_HEIGHT + 43, homeColor);
+  drawCourtsideEquipment(ctx, 868, WORLD_HEIGHT + 43, awayColor);
   drawCourtsideCamera(ctx, 235, WORLD_HEIGHT + 35, awayColor);
   drawCourtsideCamera(ctx, 965, WORLD_HEIGHT + 35, homeColor);
 
@@ -1046,20 +1266,41 @@ function drawSpectator(
   const shirt = useHomeColor
     ? (person.index % 2 === 0 ? arena!.primary : arena!.secondary)
     : person.shirt;
-  rect(ctx, x - 4, y + 5, 8, 6, shirt);
-  rect(ctx, x - 4, y + 5, 8, 1, 'rgba(255,255,255,0.34)');
-  rect(ctx, x - 3, y + 10, 2, 2, '#171d29');
-  rect(ctx, x + 1, y + 10, 2, 2, '#171d29');
-  rect(ctx, x - 5, y + 6, 2, 4, shirt);
-  rect(ctx, x + 3, y + 6, 2, 4, shirt);
-  rect(ctx, x - 2, y, 5, 5, person.skin);
-  rect(ctx, x - 2, y - 1, 5, 2, person.hair);
+  const pose = person.index % 11;
+  const torso = pose < 3 ? 7 : 8;
+  // Seat shadow and padded back remain visible around each spectator silhouette.
+  rect(ctx, x - 5, y + 10, 10, 2, 'rgba(0,0,0,0.34)');
+  rect(ctx, x - 5, y + 5, 10, 6, '#172236');
+  rect(ctx, x - 4, y + 5, 8, 5, shirt);
+  rect(ctx, x - 4, y + 5, 8, 1, 'rgba(255,255,255,0.38)');
+  rect(ctx, x - 3, y + 9, 6, 1, rgbaFromHex(shirt, 0.68));
+  // Shoulders, forearms and small hands give the crowd a readable human shape.
+  rect(ctx, x - 6, y + 6, 2, 4, shirt);
+  rect(ctx, x + 4, y + 6, 2, 4, shirt);
+  if (pose === 1 || pose === 6) {
+    rect(ctx, x - 6, y - 1, 2, 7, person.skin);
+    rect(ctx, x + 5, y - 1, 2, 7, person.skin);
+    rect(ctx, x - 6, y - 2, 2, 2, '#f2d1ad');
+    rect(ctx, x + 5, y - 2, 2, 2, '#f2d1ad');
+  } else {
+    rect(ctx, x - 6, y + 7, 2, 4, person.skin);
+    rect(ctx, x + 5, y + 7, 2, 4, person.skin);
+  }
+  rect(ctx, x - 2, y - 1, 5, 5, person.skin);
+  rect(ctx, x - 2, y - 2, 5, 2, person.hair);
+  rect(ctx, x - 3, y, 1, 3, person.skin);
+  rect(ctx, x + 3, y, 1, 3, person.skin);
   rect(ctx, x - 1, y + 2, 1, 1, '#241915');
   rect(ctx, x + 1, y + 2, 1, 1, '#241915');
-  if (excitement > 0.32 && (person.phase * 10) % 3 < 1) {
-    rect(ctx, x - 6, y - 2, 2, 7, person.skin);
-    rect(ctx, x + 5, y - 2, 2, 7, person.skin);
+  if (pose === 4 || pose === 9) {
+    rect(ctx, x - 1, y - 5, 4, 2, '#f2d1ad');
+    rect(ctx, x, y - 7, 2, 2, '#f2d1ad');
   }
+  if (pose === 7) {
+    // A handful of tiny team-color rally towels adds visual variety to the stands.
+    rect(ctx, x + 6, y - 3, 2, 5, shirt);
+  }
+  void torso;
 }
 
 function getFranchiseBackdropLayer(arena: FranchiseArena): HTMLCanvasElement {
@@ -1141,6 +1382,8 @@ function getFranchiseBackdropLayer(arena: FranchiseArena): HTMLCanvasElement {
     }
     rect(ctx, 0, y + 8, BACKDROP_WIDTH, 1, rgbaFromHex(arena.secondary, 0.48));
   }
+  drawArenaBowlDetails(ctx, arena.primary, arena.secondary, arena.style === 'heritage' || arena.style === 'classic');
+  drawArenaRoofGrid(ctx, arena.primary, arena.secondary, arena.style === 'heritage' || arena.style === 'classic');
 
   // Roof-mounted floodlights create soft pools over the seating and court.
   for (const lightX of [105, 292, 648, 835]) {
@@ -1398,6 +1641,14 @@ function drawStanchion(
   ctx.strokeStyle = rgbaFromHex(secondary, 0.86);
   ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(braceStart.x - 1, braceStart.y); ctx.lineTo(braceEnd.x - 1, braceEnd.y); ctx.stroke();
+
+  // Compact shot-clock housing above the glass, including a red LED 24 readout.
+  const clock = pt(boardX - f * 4, 300, 178);
+  rect(ctx, clock.x - 13, clock.y - 5, 26, 13, '#050a12');
+  rect(ctx, clock.x - 12, clock.y - 4, 24, 11, '#1c2a3c');
+  rect(ctx, clock.x - 11, clock.y - 3, 22, 1, '#8c9aac');
+  drawPixelText(ctx, '24', clock.x, clock.y + 5, '#ff625d', { align: 'center', scale: 2, shadow: '#210909' });
+  rect(ctx, clock.x - 13, clock.y + 8, 26, 1, secondary);
 }
 
 const stanchionLayers = new Map<string, HTMLCanvasElement>();
@@ -1438,7 +1689,11 @@ function drawBackboardAndBackRim(ctx: CanvasRenderingContext2D, hoop: typeof HOO
   ctx.beginPath();
   corners.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
   ctx.closePath();
-  ctx.fillStyle = 'rgba(214,238,246,0.55)';
+  const glassGradient = ctx.createLinearGradient(0, corners[0].y, 0, corners[2].y);
+  glassGradient.addColorStop(0, 'rgba(244,252,255,0.70)');
+  glassGradient.addColorStop(0.38, 'rgba(170,211,230,0.34)');
+  glassGradient.addColorStop(1, 'rgba(226,244,250,0.58)');
+  ctx.fillStyle = glassGradient;
   ctx.fill();
   ctx.strokeStyle = '#101828';
   ctx.lineWidth = 4;
@@ -1447,6 +1702,12 @@ function drawBackboardAndBackRim(ctx: CanvasRenderingContext2D, hoop: typeof HOO
   ctx.lineWidth = 1.5;
   ctx.stroke();
   // Glass glint.
+  // Metal corner clips and bolt heads make the tempered-glass frame read as hardware.
+  for (const corner of corners) {
+    rect(ctx, corner.x - 3, corner.y - 3, 6, 3, '#65788d');
+    rect(ctx, corner.x - 2, corner.y - 2, 4, 1, '#d9e5ed');
+    rect(ctx, corner.x, corner.y - 2, 1, 1, '#25364a');
+  }
   ctx.strokeStyle = 'rgba(255,255,255,0.55)';
   ctx.lineWidth = 1;
   const g0 = pt(skew(300 - BACKBOARD_HALF_WIDTH + 12), 300 - BACKBOARD_HALF_WIDTH + 12, BACKBOARD_Z_MAX - 8);

@@ -32,6 +32,13 @@ assert.match(renderer, /Center-hung four-sided video board/, 'arena environments
 assert.match(renderer, /Fine board grain, end joints and varnish glints/, 'wood courts should include material grain and polished finish.');
 assert.match(renderer, /function drawArenaArchitectureDetails\(/, 'arena backdrops should include extra structural lighting, pennants and side displays.');
 assert.match(renderer, /drawArenaArchitectureDetails\(ctx, arena\.primary, arena\.secondary, arena\.teamId/, 'franchise venues should receive team-colored architecture details.');
+assert.match(renderer, /function drawArenaArchitectureDetails\(/, 'arena backdrops should include extra structural lighting, pennants and side displays.');
+assert.match(renderer, /function drawArenaRoofGrid\(/, 'indoor venues should render roof trusses, individual lighting fixtures and PA arrays.');
+assert.match(renderer, /function drawArenaBowlDetails\(/, 'arena seating should include suite glazing, stair treads, handrails and exit signs.');
+assert.match(renderer, /function drawCourtsideEquipment\(/, 'team benches should have a dedicated hydration and towel station.');
+assert.match(renderer, /Compact shot-clock housing above the glass/, 'both basket systems should have a visible shot-clock housing.');
+assert.match(renderer, /Additional staggered end joints, paired grain lines and small knots/, 'wood courts should include detailed board joints and grain.');
+assert.match(renderer, /Metal corner clips and bolt heads/, 'backboards should have visible frame hardware.');
 assert.match(renderer, /function drawCourtPresentation\(/, 'the court surface should receive a cached presentation and light pass.');
 assert.match(renderer, /drawCourtPresentation\(ctx, theme, arena\)/, 'the cached court finish should be applied to every venue.');
 assert.match(renderer, /createRadialGradient\(laneCenter\.x, laneCenter\.y, 5/, 'painted key areas should use a restrained radial finish rather than a flat fill.');
