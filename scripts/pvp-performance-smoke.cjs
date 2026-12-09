@@ -132,7 +132,7 @@ assert.match(renderer, /const netTopX = new Float32Array\(/, 'Hoop net geometry 
 assert.match(renderer, /Submit the whole mesh as one path and one stroke/, 'Hoop net mesh should avoid repeated Canvas stroke submissions.');
 assert.match(renderer, /ballCarrier: Actor \| null/, 'Actor pose selection should share one per-frame ball-carrier lookup.');
 assert.match(main, /desynchronized: true/, 'Canvas should request low-latency desynchronized presentation where supported.');
-assert.match(renderer, /drawCrowd\(ctx, game\.gameTime, Math\.min\(1, excitement\), camX, game\.networkMode, activeCourtTheme\)/, 'network rendering should keep the selected venue');
+assert.match(renderer, /drawCrowd\(ctx, game\.gameTime, Math\.min\(1, excitement\), camX, game\.networkMode, activeCourtTheme, activeArenaTeamId\)/, 'network rendering should keep the selected venue and only use franchise venues in league mode');
 assert.match(game, /const particleLimit = this\.networkMode \? 120 : 320/, 'PVP particle count should be capped');
 assert.match(game, /const drag = Math\.pow\(0\.91, dt \* 60\)/, 'particle drag should be computed once per tick');
 assert.match(game, /this\.particles\.length = particleWrite/, 'particle expiry should compact in place');
