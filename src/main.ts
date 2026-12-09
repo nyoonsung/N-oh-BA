@@ -2250,10 +2250,14 @@ function renderLeagueScreen(): void {
       const isNext = !fixture.played && fixture.opponentId === nextId;
       const result = fixture.played ? (fixture.won ? '승리' : '패배') : isNext ? 'NEXT' : '예정';
       const score = fixture.score ? fixture.score[0] + ' : ' + fixture.score[1] : '—';
+      const venueTeamId = fixture.isHome === false ? fixture.opponentId : season.teamId;
+      const venue = getFranchiseArena(venueTeamId);
+      const venueLabel = fixture.isHome === false ? '원정' : '홈';
       return '<div class="league-fixture ' + (fixture.played ? (fixture.won ? 'won' : 'lost') : '') +
-        ' ' + (isNext ? 'next' : '') + '"><span class="fixture-number">' +
-        String(index + 1).padStart(2, '0') + '</span><b>' + (rival?.id ?? fixture.opponentId) +
-        '</b><strong>' + escapeText(rival?.name ?? fixture.opponentId) + '</strong><span>' +
+        ' ' + (isNext ? 'next' : '') + '" title="' + escapeText(venue?.arenaName ?? venueTeamId) + '">' +
+        '<span class="fixture-number">' + String(index + 1).padStart(2, '0') + '</span><b>' +
+        (rival?.id ?? fixture.opponentId) + '</b><strong>' + escapeText(rival?.name ?? fixture.opponentId) +
+        '<small class="fixture-venue">' + venueLabel + ' · ' + escapeText(venue?.arenaName ?? venueTeamId) + '</small></strong><span>' +
         score + '</span><em>' + result + '</em></div>';
     }).join('');
   } else if (season?.stage === 'playIn' && season.playIn) {
