@@ -31,7 +31,7 @@ export interface LeagueSeasonAwards {
   finalsMvp: LeagueAwardPlayer | null; allNbaTeams: LeagueAwardTeam[];
   allDefensiveTeams: LeagueAwardTeam[]; allRookieTeam: LeagueAwardPlayer[];
 }
-export interface LeagueFixture { opponentId: string; played: boolean; won?: boolean; score?: [number, number] }
+export interface LeagueFixture { opponentId: string; played: boolean; isHome?: boolean; won?: boolean; score?: [number, number] }
 export interface PlayoffSeries {
   teamAId: string; teamBId: string; winsA: number; winsB: number; bestOf: 3 | 5; winnerId?: string;
 }
@@ -793,7 +793,12 @@ export function startLeagueSeason(careerRaw: LeagueCareer, teamId: string): Leag
   const otherConferenceStandings = simulateConference(getConferenceTeams(other), career.aiLevel, playerStats);
   career.season = {
     number:career.seasonsPlayed,teamId:team.id,conference:team.conference,stage:'regular',
-    fixtures:opponents.map((opponent)=>({opponentId:opponent.id,played:false})),
+    fixtures:opponents.map((opponent,index)=>({
+      opponentId:opponent.id,
+      played:false,
+      // The 14-game conference schedule is split evenly between seven home and seven road games.
+      isHome: index % 2 === 0 ? career.seasonsPlayed % 2 === 1 : career.seasonsPlayed % 2 === 0
+    })),
     standings,otherConferenceStandings,playerStats,playoffStats:[],finalsStats:[],
     playoffRound:null,series:[],playIn:null
   };
@@ -820,6 +825,28 @@ export function getLeagueOpponent(career: LeagueCareer): NBATeam | null {
   }
   return null;
 }
+export function getLeagueVenueTeamId(career: LeagueCareer): string | null {
+  const season = career.season;
+  if (!season) return career.favoriteTeamId;
+  if (season.stage === 'regular') {
+    const fixture = season.fixtures.find((item) => !item.played);
+    if (!fixture) return season.teamId;
+    return fixture.isHome === false ? fixture.opponentId : season.teamId;
+  }
+  if (season.stage === 'playIn' && season.playIn) {
+    const pending = [season.playIn.sevenEight, season.playIn.nineTen, season.playIn.eightSeed]
+      .find((item) => item && !item.winnerId && (item.teamAId === season.teamId || item.teamBId === season.teamId));
+    return pending?.teamAId ?? season.teamId;
+  }
+  if (season.stage === 'playoffs') {
+    const series = season.series.find((item) =>
+      (item.teamAId === season.teamId || item.teamBId === season.teamId) && !item.winnerId
+    );
+    return series?.teamAId ?? season.teamId;
+  }
+  return season.teamId;
+}
+
 export function getCurrentLeagueRound(career: LeagueCareer): string {
   const season=career.season;
   if(!season) return '';
