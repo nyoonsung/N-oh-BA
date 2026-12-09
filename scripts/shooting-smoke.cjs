@@ -29,7 +29,8 @@ function loadTypeScript(relativePath) {
 
 const playersModule = loadTypeScript('src/players.ts');
 const shooting = loadTypeScript('src/shooting.ts');
-const { COURT_SCALE } = loadTypeScript('src/constants.ts');
+const constants = loadTypeScript('src/constants.ts');
+const { COURT_SCALE } = constants;
 const sprites = loadTypeScript('src/pixel-sprite.ts');
 const shotMeter = loadTypeScript('src/shot-meter.ts');
 const roster = [...playersModule.STARTER_PLAYERS, ...playersModule.PLAYERS];
@@ -126,6 +127,7 @@ assert.ok(threePointBonuses[9] - threePointBonuses[0] >= 0.55,
   'A rating 10 shooter must receive at least a 35-point advantage over rating 1');
 assert.equal(shooting.getThreePointSkillBonus(10), 0.28, 'Elite three-point rating must receive its full bonus');
 assert.equal(shooting.getThreePointSkillBonus(1), -0.28, 'Weak three-point rating must receive its full penalty');
+assert.equal(constants.SHOT_CHANCE_MULTIPLIER, 1.0, 'Normal-court shots must no longer receive the previous global 10% probability reduction.');
 const lowSkillZones = shotMeter.getShotMeterZones(300, 1, true);
 const eliteSkillZones = shotMeter.getShotMeterZones(300, 10, true);
 assert.ok(eliteSkillZones.greenHalf >= lowSkillZones.greenHalf * 5,
@@ -158,6 +160,13 @@ assert.match(rendererSource, /getShotSpriteFrame\(progress\)/, 'Renderer must se
 assert.match(physicsSource, /getShotBallHandOffset\(owner\.profile, owner\.view, frame\)/, 'Physics must attach the ball to the rendered hand joint');
 const gameSource = fs.readFileSync(path.join(process.cwd(), 'src/game.ts'), 'utf8');
 const aiSource = fs.readFileSync(path.join(process.cwd(), 'src/ai.ts'), 'utf8');
+assert.match(aiSource, /screener\.aiMode = 'screen'/, 'AI must initiate coordinated high-screen actions.');
+assert.match(aiSource, /actor\.aiMode = 'use-screen'/, 'AI ball handlers must actively use a teammate screen.');
+assert.match(aiSource, /actor\.aiMode = 'roll'/, 'AI screeners must roll toward the basket after setting the screen.');
+assert.match(aiSource, /actor\.aiMode = 'cut'/, 'AI wings must make occasional back-door cuts.');
+assert.match(aiSource, /helpDefenders >= 2/, 'AI ball handlers must recognize help defense and kick the ball out.');
+assert.match(aiSource, /receiver\.aiMode === 'cut' \|\| receiver\.aiMode === 'roll'/, 'AI must recognize cutters and rollers as pass targets.');
+assert.match(aiSource, /shooterSkill >= 6/, 'AI must consider capable six-plus rated perimeter shooters rather than only seven-plus shooters.');
 assert.match(gameSource, /chance \+= getThreePointSkillBonus\(threePointSkill\)/, "Live 3PT results must apply the player's stat bonus");
 assert.match(gameSource, /getLayupChanceBase\(dist, dunkRating\)/, 'Live layups must use a smooth proximity-based finishing curve.');
 assert.match(gameSource, /getDunkCloseRangeBonus\(dist\)/, 'Live dunks must gain accuracy closer to the rim.');
