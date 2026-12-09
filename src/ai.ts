@@ -92,7 +92,10 @@ export function estimateShotChance(shooter: Actor, opponents: Actor[], hoopX: nu
     if (value === 3) chance = chance * 0.65 + getThreePointSkillBonus(threePointSkill);
     else if (distance >= 100) chance += getTwoPointCloseRangeBonus(distance);
     chance = applyShotChanceBalance(chance, shooter.x, hoopX, value);
-    if (value === 2) chance += getPaintShotBonus(distance);
+    if (value === 2) {
+      chance += getPaintShotBonus(distance);
+      chance += distance < 100 ? 0.06 : 0.055;
+    }
   }
   return { chance: clamp(chance, applyBackcourtPenalty && inBackcourt ? 0.000001 : 0.04, 0.95), value, distance, nearestDefender: contest };
 }
