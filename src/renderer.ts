@@ -1926,8 +1926,6 @@ function drawNetAndFrontRim(ctx: CanvasRenderingContext2D, hoop: typeof HOOPS.le
 function choosePose(actor: Actor, game: GameEngine, ballCarrier: Actor | null): { pose: SpritePose; frame: number } {
   const speed = Math.hypot(actor.vx, actor.vy);
   const t = actor.animTime;
-  if (actor.dribbleGathered && actor.pumpFakeTimer > 0) return { pose: 'shootRelease', frame: 0 };
-  if (actor.dribbleGathered) return { pose: 'hold', frame: 0 };
   if (actor.shot) {
     if (actor.shot.kind === 'dunk') return {
       pose: 'dunk',
@@ -1937,6 +1935,8 @@ function choosePose(actor: Actor, game: GameEngine, ballCarrier: Actor | null): 
     const progress = getShotProgress(actor.shot.elapsed, actor.shot.releaseAt, mechanics.meterCenter);
     return { pose: 'shoot', frame: getShotSpriteFrame(progress) };
   }
+  if (actor.dribbleGathered && actor.pumpFakeTimer > 0) return { pose: 'shoot', frame: getShotSpriteFrame(1) };
+  if (actor.dribbleGathered) return { pose: 'hold', frame: 0 };
   switch (actor.action) {
     case 'shoot': return { pose: 'shootRelease', frame: 0 };
     case 'dunk': return { pose: 'dunk', frame: actor.dunkStyle ? DUNK_SPRITE_FRAMES - 1 : 0 };
