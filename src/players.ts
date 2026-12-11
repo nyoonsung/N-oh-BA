@@ -1112,6 +1112,12 @@ const SIGNATURE_LOOKS: Record<string, SignatureLook> = {
 
 /** Select signature ratings that should not be weakened by the generic roster tuning pass. */
 const SIGNATURE_STAT_OVERRIDES: Record<string, Partial<PlayerProfile['stats']>> = {
+  // Kyrie's speed, shot creation and pull-up range are elite; retain strong
+  // finishing without exaggerating his size or defensive impact.
+  'K. Irving': { speed: 9.4, threePoint: 9.2, dunk: 7.4, defense: 7.2 },
+  // Shaq's defining strengths are overwhelming interior finishing and rim
+  // protection. His outside shooting intentionally remains a major weakness.
+  "S. O'Neal": { speed: 7.4, threePoint: 1.4, dunk: 10.0, defense: 9.6 },
   'S. Curry': { speed: 9.5, threePoint: 10.0, dunk: 4.2, defense: 6.3 },
   // Preserve Westbrook's below-elite deep shooting while reflecting his MVP-era burst,
   // finishing pressure, rebounding range and disruptive athletic defense.
