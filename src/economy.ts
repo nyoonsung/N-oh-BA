@@ -209,10 +209,10 @@ const CAREER_ELITE_IDS = new Set<string>([
 // Explicit all-time Legend exceptions recognize historically transcendent careers
 // that the game's four available attributes cannot fully represent.
 const CAREER_LEGEND_IDS = new Set<string>([
-  ...ids('PG', [5,13]),       // Russell Westbrook, Magic Johnson
+  ...ids('PG', [5,7,13]),     // Russell Westbrook, Kyrie Irving, Magic Johnson
   ...ids('SF', [10]),         // Larry Bird
   ...ids('PF', [14]),         // Dirk Nowitzki
-  ...ids('C', [11,13])        // Kareem Abdul-Jabbar, Bill Russell
+  ...ids('C', [11,13,14])     // Kareem Abdul-Jabbar, Bill Russell, Shaquille O'Neal
 ]);
 
 // Rodman's elite defense and rebounding are underrepresented by the four-stat model.
