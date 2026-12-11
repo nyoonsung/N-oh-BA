@@ -135,6 +135,8 @@ assert.equal(playerByName('G. Payton').appearance.hairStyle, 'buzz');
 assert.equal(playerByName('J. Murray').appearance.hairStyle, 'afro');
 
 const curry = playerByName('S. Curry');
+const kyrie = playerByName('K. Irving');
+const shaq = playerByName("S. O'Neal");
 const haliburton = playerByName('T. Haliburton');
 const westbrook = playerByName('R. Westbrook');
 const dirk = playerByName('D. Nowitzki');
@@ -145,6 +147,14 @@ const garnett = playerByName('K. Garnett');
 const kemp = playerByName('S. Kemp');
 const webber = playerByName('C. Webber');
 assert.deepEqual(curry.stats, { speed: 9.5, threePoint: 10, dunk: 4.2, defense: 6.3 });
+assert.deepEqual(kyrie.stats, { speed: 9.4, threePoint: 9.2, dunk: 7.4, defense: 7.2 }, 'Kyrie must be a fast elite shot creator without inflated defense or dunking.');
+assert.equal(playerOverallRating(kyrie), 8.76);
+assert.equal(rarityScore(kyrie), 8.81);
+assert.deepEqual(shaq.stats, { speed: 7.4, threePoint: 1.4, dunk: 10, defense: 9.6 }, 'Shaq must dominate inside and protect the rim while retaining a low outside shot.');
+assert.equal(playerOverallRating(shaq), 8.67);
+assert.equal(rarityScore(shaq), 8.92);
+assert.equal(rarityOf(kyrie), 'legend');
+assert.equal(rarityOf(shaq), 'legend');
 assert.deepEqual(haliburton.stats, { speed: 7.7, threePoint: 9.9, dunk: 5.8, defense: 6.7 }, 'Haliburton must keep his original, untuned-up base ratings.');
 assert.deepEqual(westbrook.stats, { speed: 10, threePoint: 6.8, dunk: 10, defense: 9 }, 'Russell Westbrook must retain elite burst and finishing without being overrated as a deep shooter.');
 assert.deepEqual(dirk.stats, { speed: 7.5, threePoint: 10, dunk: 8, defense: 8.5 }, 'Dirk Nowitzki must have elite shooting with improved mobility, finishing and positioning.');
@@ -687,7 +697,7 @@ const tierFor = (name) => {
 
 assert.deepEqual(
   { common: poolSize('common'), rare: poolSize('rare'), epic: poolSize('epic'), legend: poolSize('legend') },
-  { common: 159, rare: 259, epic: 146, legend: 32 },
+  { common: 159, rare: 259, epic: 144, legend: 34 },
   'Adding 32 players per target tier must increase only Common, Rare and Epic pools.'
 );
 for (const name of ["J. Teague","D. Collison","E. Bledsoe","R. Jackson","D.J. Augustin","I. Smith","N. Young","W. Matthews","C. Lee","O.J. Mayo","A. Morrow","R. Stuckey","S. Brown","T. Sefolosha","W. Chandler","J. Dudley","A. Aminu","K. Singler","M. Dunleavy","C. Frye","M. Williams PF","A. Johnson PF","R. Anderson","D. Gooden","C. Landry","A. Tolliver","B. Haywood","S. Hawes","T. Splitter","G. Monroe","J. Collins C","J. Przybilla"]) assert.equal(tierFor(name), 'common', name + ' must be Common.');
