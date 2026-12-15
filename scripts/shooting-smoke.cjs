@@ -132,6 +132,49 @@ const lowSkillZones = shotMeter.getShotMeterZones(300, 1, true);
 const eliteSkillZones = shotMeter.getShotMeterZones(300, 10, true);
 assert.ok(eliteSkillZones.greenHalf >= lowSkillZones.greenHalf * 5,
   'Elite shooter green window must be at least four times wider than a rating 1 shooter');
+
+const closeTwoPointZones = shotMeter.getShotMeterZones(260 * COURT_SCALE, 8, false);
+const perimeterThreePointZones = shotMeter.getShotMeterZones(350 * COURT_SCALE, 8, true);
+assert.ok(closeTwoPointZones.greenHalf >= perimeterThreePointZones.greenHalf * 1.8,
+  'A close two-point jumper must have a dramatically wider green band than a perimeter three.');
+assert.ok(closeTwoPointZones.perfectHalf >= perimeterThreePointZones.perfectHalf * 1.8,
+  'A close two-point jumper must have a dramatically wider perfect-release band than a three.');
+const twoPointError = closeTwoPointZones.center +
+  (closeTwoPointZones.perfectHalf + perimeterThreePointZones.perfectHalf) / 2;
+assert.equal(
+  shotMeter.getShotTiming(260 * COURT_SCALE, twoPointError, 8, false),
+  'perfect',
+  'A release error inside the two-point perfect band must receive Perfect.'
+);
+assert.equal(
+  shotMeter.getShotTiming(350 * COURT_SCALE, twoPointError, 8, true),
+  'green',
+  'The same release error must be less generous from three-point range.'
+);
+const twoPointGoodError = closeTwoPointZones.center +
+  (closeTwoPointZones.greenHalf + perimeterThreePointZones.greenHalf) / 2;
+assert.equal(
+  shotMeter.getShotTiming(260 * COURT_SCALE, twoPointGoodError, 8, false),
+  'green',
+  'The larger close two-point band must retain a Good/Green release at a wider timing error.'
+);
+assert.equal(
+  shotMeter.getShotTiming(350 * COURT_SCALE, twoPointGoodError, 8, true),
+  'orange',
+  'The same wider timing error must fall outside the three-point green band.'
+);
+const closeTwoPointWindows = [300, 275, 250, 225, 200].map((distance) =>
+  shotMeter.getShotMeterZones(distance * COURT_SCALE, 8, false).greenHalf
+);
+for (let index = 1; index < closeTwoPointWindows.length; index += 1) {
+  assert.ok(closeTwoPointWindows[index] > closeTwoPointWindows[index - 1],
+    'Two-point green windows must expand monotonically as the shooter moves closer to the basket.');
+}
+assert.ok(
+  shotMeter.getShotMeterZones(260 * COURT_SCALE, 10, false).greenHalf >
+    shotMeter.getShotMeterZones(260 * COURT_SCALE, 1, false).greenHalf,
+  'Better mid-range shooting skill must still widen the two-point timing window.'
+);
 assert.equal(shooting.getShotSpriteFrame(-1), 0, 'Shot sprite frames must clamp below zero');
 assert.equal(shooting.getShotSpriteFrame(2), 7, 'Shot sprite frames must clamp above the final frame');
 const signatureExpectations = {
