@@ -89,7 +89,14 @@ function noise(duration: number, volume: number, filterFrequency: number): void 
   source.start();
 }
 
+let sfxMuted = false;
+/** Silences effects while online PVP replays frames that were already heard once. */
+export function setSfxMuted(muted: boolean): void {
+  sfxMuted = muted;
+}
+
 export function playSfx(name: SfxName, intensity = 1): void {
+  if (sfxMuted) return;
   const v = Math.max(0.25, Math.min(1.5, intensity));
   switch (name) {
     case 'dribble':

@@ -1,7 +1,9 @@
 import './style.css';
 import { FIXED_DT } from './constants';
 import { createFrameLoop } from './frame-loop';
-import { clampPvpPlayoutDelayMs, estimateServerClockOffsetMs, getPvpFrameReleaseTime, getPvpServerNowMs } from './pvp-sync';
+import { estimateServerClockOffsetMs, getPvpServerNowMs } from './pvp-sync';
+import { RollbackSession, captureSimulation, restoreSimulation, type EngineSnapshot } from './pvp-rollback';
+import { setSfxMuted } from './audio';
 import { PLAYERS, STARTER_PLAYERS, findPlayer, type PlayerProfile, type Position } from './players';
 import {
   DRAW_COST, DRAW_TEN_COST, MATCH_REWARD, SEASON_AWARD_REWARD_GOLD, RARITY_LABEL, RARITY_ODDS, SELL_PRICE, awardMatchGold, canDraw, drawPlayers,
@@ -12,7 +14,6 @@ import { applyTeamSynergies, getActiveTeamSynergies, getEligibleTeamSynergies, g
 import { drawPlayerPortrait } from './player-sprite';
 import { prewarmPlayerSprites, trimPlayerSpriteCache } from './pixel-sprite';
 import { GameEngine, type GameInput, type MatchResult } from './game';
-import { moveActor, type Actor } from './physics';
 import { swapGameRandomState, withSeededRandom, type RandomState } from './random';
 import { COURT_THEMES, drawArenaCourtPreview, drawCourtPreview, getCourtTheme, renderGame, setControlHintMode, setCourtTheme, setArenaTeam, setScoreboardTeams, type CourtThemeId, type ScoreboardTeamInfo } from './renderer';
 import { unlockAudio } from './audio';
@@ -821,13 +822,6 @@ let pvpAwayTeamId: string | null = null;
 let matchHomeTeamId: string | null = null;
 let matchAwayTeamId: string | null = null;
 type PvpRole = 'host' | 'guest';
-interface PvpFramePair {
-  frame: number;
-  home: GameInput;
-  away: GameInput;
-  homeSentAt?: number | null;
-  awaySentAt?: number | null;
-}
 interface PvpMatchReady {
   home: { nickname: string; players: PlayerProfile[]; favoriteTeamId: string; synergyId?: string | null };
   away: { nickname: string; players: PlayerProfile[]; favoriteTeamId: string; synergyId?: string | null };
@@ -849,21 +843,16 @@ let pvpIntentionalClose = false;
 let pvpRandomState: RandomState | null = null;
 let pvpHomeNickname = '홈팀';
 let pvpAwayNickname = '원정팀';
-let pvpNextOutgoingFrame = 0;
-let pvpNextIncomingFrame = 0;
-let pvpSendAccumulator = 0;
 let pvpMatchStartAt = 0;
 let pvpServerClockOffsetMs = Date.now() - performance.now();
 let pvpBestClockRttMs = Number.POSITIVE_INFINITY;
 let pvpLastClockPingAt = 0;
-interface PendingPvpInputFrame { frame: number; input: GameInput; sentAt: number }
+interface PendingPvpInputFrame { frame: number; input: GameInput }
 let pvpOutgoingHead = 0;
 let pvpOutgoingCount = 0;
 const pvpBatchFrames: PendingPvpInputFrame[] = [];
 const pvpBatchEnvelope = { type: 'input-batch', frames: pvpBatchFrames };
 let lastPvpRenderTimestamp = 0;
-// Send each fixed-step sample immediately rather than waiting for a second one.
-const PVP_INPUT_BATCH_SIZE = 1;
 const PVP_RENDER_INTERVAL = 1000 / 60;
 const PVP_REDUCED_RENDER_INTERVAL = 1000 / 30;
 const GAME_RENDER_INTERVAL = 1000 / 60;
@@ -872,43 +861,157 @@ let pvpSlowFrameSeconds = 0;
 let pvpStableFrameSeconds = 0;
 let lastGameRenderTimestamp = 0;
 const PVP_SOCKET_BUFFER_LIMIT = 8 * 1024;
-const PVP_MAX_PENDING_INPUT_FRAMES = 12;
-const PVP_DEFAULT_FRAME_PLAYOUT_DELAY_MS = 90;
-let pvpFramePlayoutDelayMs = PVP_DEFAULT_FRAME_PLAYOUT_DELAY_MS;
-const PVP_MAX_SIMULATION_STEPS_PER_FRAME = 4;
-const PVP_LOCAL_PREDICTION_CAPACITY = 240;
-const PVP_MAX_LOCAL_PREDICTION_FRAMES = 18;
-const PVP_FRAME_QUEUE_CAPACITY = 600;
+/** The room accepts up to four frames per message; one message per animation frame. */
+const PVP_INPUT_BATCH_LIMIT = 4;
+/** Unsent local frames (bounded by the prediction window, so this never overflows). */
+const PVP_MAX_PENDING_INPUT_FRAMES = 64;
+/**
+ * Rollback netcode. Local input is shown after two frames (33 ms) instead of a full
+ * network round trip; the opponent is predicted and corrected when the room confirms.
+ */
+const PVP_LOCAL_INPUT_DELAY_FRAMES = 2;
+/** How far (in 60 Hz frames) the screen may run ahead of confirmed inputs before it waits. */
+const PVP_MAX_PREDICTION_FRAMES = 30;
+/** Catch-up limits after a device hiccup, so a stall never turns into a fast-forward burst. */
+const PVP_MAX_INPUT_FRAMES_PER_TICK = 6;
+const PVP_MAX_SIMULATION_STEPS_PER_FRAME = 8;
+/** Rollback corrections larger than this are snapped instead of smoothed (world units). */
+const PVP_CORRECTION_SNAP_DISTANCE = 90;
+/** Time constant for blending a rollback correction away. */
+const PVP_CORRECTION_SMOOTHING_SECONDS = 0.07;
 const EMPTY_PVP_INPUT: GameInput = {
   moveX: 0, moveY: 0, turbo: false, passPressed: false,
   shootPressed: false, shootHeld: false, shootReleased: false, switchPressed: false
 };
 const pvpOutgoingBatch: PendingPvpInputFrame[] = Array.from({ length: PVP_MAX_PENDING_INPUT_FRAMES }, () => ({
-  frame: -1, input: { ...EMPTY_PVP_INPUT }, sentAt: 0
+  frame: -1, input: { ...EMPTY_PVP_INPUT }
 }));
-// Allocate the fixed-step ring once; incoming frames only overwrite these slots.
-const pvpFrameQueue: PvpFramePair[] = Array.from({ length: PVP_FRAME_QUEUE_CAPACITY }, () => ({
-  frame: -1, home: EMPTY_PVP_INPUT, away: EMPTY_PVP_INPUT,
-  homeSentAt: undefined, awaySentAt: undefined
-}));
-interface PvpLocalPredictionSlot { frame: number; input: GameInput }
-const pvpLocalPredictionHistory: PvpLocalPredictionSlot[] = Array.from(
-  { length: PVP_LOCAL_PREDICTION_CAPACITY },
-  () => ({ frame: -1, input: { ...EMPTY_PVP_INPUT } })
-);
-let pvpPredictedLocalActor: Actor | null = null;
-function resetPvpLocalPrediction(): void {
-  pvpPredictedLocalActor = null;
-  for (const slot of pvpLocalPredictionHistory) {
-    slot.frame = -1;
-    slot.input.moveX = 0;
-    slot.input.moveY = 0;
-    slot.input.turbo = false;
-    slot.input.passPressed = false;
-    slot.input.shootPressed = false;
-    slot.input.shootHeld = false;
-    slot.input.shootReleased = false;
-    slot.input.switchPressed = false;
+interface PvpSnapshot { engine: EngineSnapshot; rng: number }
+let pvpSession: RollbackSession<PvpSnapshot> | null = null;
+
+function stepPvpFrame(frame: number, home: GameInput, away: GameInput, replay: boolean): void {
+  const activeGame = game;
+  if (!activeGame || !pvpRandomState) return;
+  const previousRandomState = swapGameRandomState(pvpRandomState);
+  // Frames being replayed after a correction were already heard once.
+  setSfxMuted(replay);
+  try {
+    if (activeGame.quarterBreak && pvpResumeAtFrame !== null && frame >= pvpResumeAtFrame) activeGame.continueQuarter();
+    activeGame.update(FIXED_DT, home, away);
+  } finally {
+    setSfxMuted(false);
+    swapGameRandomState(previousRandomState);
+  }
+}
+
+function ensurePvpSession(): RollbackSession<PvpSnapshot> | null {
+  if (pvpSession) return pvpSession;
+  if (!game || !pvpRandomState || matchMode !== 'pvp') return null;
+  pvpSession = new RollbackSession<PvpSnapshot>({
+    step: stepPvpFrame,
+    capture: () => ({ engine: captureSimulation(game!), rng: pvpRandomState!.value }),
+    restore: (snapshot) => {
+      restoreSimulation(game!, snapshot.engine);
+      pvpRandomState!.value = snapshot.rng;
+    },
+    isPlaying: () => game?.state === 'playing'
+  }, pvpRole === 'guest' ? 1 : 0, { maxPredictionFrames: PVP_MAX_PREDICTION_FRAMES });
+  return pvpSession;
+}
+
+// ---- rollback correction smoothing (visual only; the simulation state is never altered)
+interface PvpRenderOffset { x: number; y: number; z: number }
+const pvpRenderOffsets = new Map<string, PvpRenderOffset>();
+const pvpBallRenderOffset: PvpRenderOffset = { x: 0, y: 0, z: 0 };
+const pvpPreRollbackPositions = new Map<string, PvpRenderOffset>();
+const pvpPreRollbackBall: PvpRenderOffset & { valid: boolean } = { x: 0, y: 0, z: 0, valid: false };
+const pvpRenderRestore: number[] = [];
+
+function offsetFor(id: string): PvpRenderOffset {
+  let offset = pvpRenderOffsets.get(id);
+  if (!offset) { offset = { x: 0, y: 0, z: 0 }; pvpRenderOffsets.set(id, offset); }
+  return offset;
+}
+
+const pvpRollbackHooks = {
+  beforeRollback(): void {
+    if (!game) return;
+    for (const actor of game.actors) {
+      const offset = offsetFor(actor.id);
+      let pre = pvpPreRollbackPositions.get(actor.id);
+      if (!pre) { pre = { x: 0, y: 0, z: 0 }; pvpPreRollbackPositions.set(actor.id, pre); }
+      // Where the actor was drawn last, including any correction still being blended.
+      pre.x = actor.x + offset.x; pre.y = actor.y + offset.y; pre.z = actor.z;
+    }
+    const ball = game.ball;
+    pvpPreRollbackBall.valid = !!ball;
+    if (ball) {
+      pvpPreRollbackBall.x = ball.x + pvpBallRenderOffset.x;
+      pvpPreRollbackBall.y = ball.y + pvpBallRenderOffset.y;
+      pvpPreRollbackBall.z = ball.z + pvpBallRenderOffset.z;
+    }
+  },
+  afterReplay(): void {
+    if (!game) return;
+    for (const actor of game.actors) {
+      const pre = pvpPreRollbackPositions.get(actor.id);
+      if (!pre) continue;
+      const offset = offsetFor(actor.id);
+      const dx = pre.x - actor.x, dy = pre.y - actor.y;
+      if (Math.hypot(dx, dy) > PVP_CORRECTION_SNAP_DISTANCE) { offset.x = 0; offset.y = 0; }
+      else { offset.x = dx; offset.y = dy; }
+    }
+    const ball = game.ball;
+    if (ball && pvpPreRollbackBall.valid) {
+      const dx = pvpPreRollbackBall.x - ball.x, dy = pvpPreRollbackBall.y - ball.y, dz = pvpPreRollbackBall.z - ball.z;
+      if (Math.hypot(dx, dy, dz) > PVP_CORRECTION_SNAP_DISTANCE) { pvpBallRenderOffset.x = 0; pvpBallRenderOffset.y = 0; pvpBallRenderOffset.z = 0; }
+      else { pvpBallRenderOffset.x = dx; pvpBallRenderOffset.y = dy; pvpBallRenderOffset.z = dz; }
+    }
+  }
+};
+
+function decayPvpRenderOffsets(elapsed: number): void {
+  const keep = Math.exp(-Math.max(0, elapsed) / PVP_CORRECTION_SMOOTHING_SECONDS);
+  for (const offset of pvpRenderOffsets.values()) {
+    offset.x = Math.abs(offset.x * keep) < 0.05 ? 0 : offset.x * keep;
+    offset.y = Math.abs(offset.y * keep) < 0.05 ? 0 : offset.y * keep;
+  }
+  const ball = pvpBallRenderOffset;
+  ball.x = Math.abs(ball.x * keep) < 0.05 ? 0 : ball.x * keep;
+  ball.y = Math.abs(ball.y * keep) < 0.05 ? 0 : ball.y * keep;
+  ball.z = Math.abs(ball.z * keep) < 0.05 ? 0 : ball.z * keep;
+}
+
+function resetPvpRenderOffsets(): void {
+  pvpRenderOffsets.clear();
+  pvpPreRollbackPositions.clear();
+  pvpPreRollbackBall.valid = false;
+  pvpBallRenderOffset.x = 0; pvpBallRenderOffset.y = 0; pvpBallRenderOffset.z = 0;
+}
+
+/** Draws with smoothing offsets applied, then puts back the exact simulated values. */
+function renderPvpGame(context: CanvasRenderingContext2D, activeGame: GameEngine): void {
+  const restore = pvpRenderRestore;
+  restore.length = 0;
+  for (const actor of activeGame.actors) {
+    const offset = pvpRenderOffsets.get(actor.id);
+    restore.push(actor.x, actor.y);
+    if (offset) { actor.x += offset.x; actor.y += offset.y; }
+  }
+  const ball = activeGame.ball;
+  if (ball) {
+    restore.push(ball.x, ball.y, ball.z);
+    const owner = ball.ownerId ? pvpRenderOffsets.get(ball.ownerId) : undefined;
+    // A held ball follows its carrier's correction so it stays in the hand.
+    const offset = owner ?? pvpBallRenderOffset;
+    ball.x += offset.x; ball.y += offset.y; if (!owner) ball.z += offset.z;
+  }
+  try {
+    renderGame(context, activeGame);
+  } finally {
+    let i = 0;
+    for (const actor of activeGame.actors) { actor.x = restore[i++]; actor.y = restore[i++]; }
+    if (ball) { ball.x = restore[i++]; ball.y = restore[i++]; ball.z = restore[i++]; }
   }
 }
 
@@ -918,16 +1021,14 @@ function resetPvpOutgoingBatch(): void {
   pvpBatchFrames.length = 0;
   for (const slot of pvpOutgoingBatch) {
     slot.frame = -1;
-    slot.input.moveX = 0;
-    slot.input.moveY = 0;
-    slot.input.turbo = false;
-    slot.input.passPressed = false;
-    slot.input.shootPressed = false;
-    slot.input.shootHeld = false;
-    slot.input.shootReleased = false;
-    slot.input.switchPressed = false;
-    slot.sentAt = 0;
+    Object.assign(slot.input, EMPTY_PVP_INPUT);
   }
+}
+
+function resetPvpNetcode(): void {
+  pvpSession = null;
+  resetPvpOutgoingBatch();
+  resetPvpRenderOffsets();
 }
 
 function resetPvpRenderLoad(): void {
@@ -955,63 +1056,6 @@ function observePvpRenderLoad(elapsed: number, renderCostMs = 0): void {
   } else if (pvpActiveRenderInterval === PVP_REDUCED_RENDER_INTERVAL && pvpStableFrameSeconds >= 3) {
     pvpActiveRenderInterval = PVP_RENDER_INTERVAL;
     pvpSlowFrameSeconds = 0;
-  }
-}
-
-function getPvpPredictedLocalActor(): Actor | undefined {
-  if (matchMode !== 'pvp' || !pvpStarted || !game || game.state !== 'playing' || game.quarterBreak) return undefined;
-  const actual = game.controlledActor;
-  if (!actual || actual.shot || game.timeLeft <= 0 ||
-      (game.ball?.mode === 'inbound' && actual.hasBall)) return undefined;
-
-  let predicted = pvpPredictedLocalActor;
-  if (!predicted || predicted.id !== actual.id) {
-    predicted = { ...actual };
-    pvpPredictedLocalActor = predicted;
-  } else {
-    Object.assign(predicted, actual);
-  }
-
-  let replayed = 0;
-  const lastFrame = Math.min(pvpNextOutgoingFrame, pvpNextIncomingFrame + PVP_MAX_LOCAL_PREDICTION_FRAMES);
-  for (let frame = pvpNextIncomingFrame; frame < lastFrame; frame += 1) {
-    const history = pvpLocalPredictionHistory[frame % PVP_LOCAL_PREDICTION_CAPACITY];
-    if (history.frame !== frame) break;
-    const input = history.input;
-    // Selection and ball actions change ownership/state; let the paired simulation confirm those edges.
-    if (input.switchPressed || input.passPressed || input.shootPressed || input.shootReleased) break;
-    moveActor(predicted, input.moveX, input.moveY, FIXED_DT, input.turbo, game.onFireTeam === actual.team, 1);
-    replayed += 1;
-  }
-  return replayed > 0 ? predicted : undefined;
-}
-
-function queuePvpFrame(
-  frame: number,
-  home: GameInput,
-  away: GameInput,
-  homeSentAt?: number,
-  awaySentAt?: number
-): void {
-  if (!Number.isSafeInteger(frame) || frame < pvpNextIncomingFrame ||
-      frame >= pvpNextIncomingFrame + PVP_FRAME_QUEUE_CAPACITY) return;
-  const index = frame % PVP_FRAME_QUEUE_CAPACITY;
-  const queued = pvpFrameQueue[index];
-  if (queued.frame !== -1 && queued.frame !== frame && queued.frame >= pvpNextIncomingFrame) return;
-  queued.frame = frame;
-  queued.home = home;
-  queued.away = away;
-  queued.homeSentAt = homeSentAt;
-  queued.awaySentAt = awaySentAt;
-}
-
-function clearPvpFrameQueue(): void {
-  for (const pair of pvpFrameQueue) {
-    pair.frame = -1;
-    pair.home = EMPTY_PVP_INPUT;
-    pair.away = EMPTY_PVP_INPUT;
-    pair.homeSentAt = undefined;
-    pair.awaySentAt = undefined;
   }
 }
 
@@ -1948,18 +1992,14 @@ function launchMatch(
     withSeededRandom(pvpRandomState, () => game!.start(activeHomeRoster, activeAwayRoster, 0.7));
     game.enableNetworkControls(pvpRole === 'guest' ? 1 : 0);
     pvpStarted = true;
-    pvpNextOutgoingFrame = 0;
-    pvpNextIncomingFrame = 0;
-    pvpSendAccumulator = 0;
-    pvpFramePlayoutDelayMs = PVP_DEFAULT_FRAME_PLAYOUT_DELAY_MS;
-    resetPvpOutgoingBatch();
-    resetPvpLocalPrediction();
+    // The rollback session is created on the first frame, after launch-time announcements.
+    resetPvpNetcode();
     resetPvpRenderLoad();
     lastPvpRenderTimestamp = 0;
-    clearPvpFrameQueue();
   } else {
     game.start(activeHomeRoster, activeAwayRoster, cpuSkill);
     pvpStarted = false;
+    resetPvpNetcode();
   }
   const localSynergies = mode === 'pvp' && pvpRole === 'guest' ? awaySynergies : homeSynergies;
   const opposingSynergies = mode === 'pvp' && pvpRole === 'guest' ? homeSynergies : awaySynergies;
@@ -2884,7 +2924,6 @@ document.addEventListener('visibilitychange', () => {
     // Restart the clock from the first foreground frame; never simulate a hidden-tab backlog.
     lastFrame = 0;
     accumulator = 0;
-    pvpSendAccumulator = 0;
     startFrameLoop();
     void sendPresenceHeartbeat();
   }
@@ -2894,7 +2933,6 @@ document.addEventListener('visibilitychange', () => {
     else clearInputs();
     lastFrame = 0;
     accumulator = 0;
-    pvpSendAccumulator = 0;
     stopFrameLoop();
   }
 });
@@ -3244,13 +3282,12 @@ function acceptPvpClockSync(message: Record<string, unknown>): void {
   else if (rtt <= pvpBestClockRttMs + 12) pvpServerClockOffsetMs += (offset - pvpServerClockOffsetMs) * 0.08;
 }
 
-/** Keep the browser's WebSocket send queue short instead of stacking stale input packets. */
-function flushPvpInputBatch(flushImmediately = false): void {
+/** Sends every pending local frame, up to four per message, without stacking stale packets. */
+function flushPvpInputBatch(): void {
   const socket = pvpSocket;
-  if (!socket || socket.readyState !== WebSocket.OPEN || socket.bufferedAmount > PVP_SOCKET_BUFFER_LIMIT) return;
-  const minimumBatch = flushImmediately ? 1 : PVP_INPUT_BATCH_SIZE;
-  while (pvpOutgoingCount >= minimumBatch && socket.bufferedAmount <= PVP_SOCKET_BUFFER_LIMIT) {
-    const batchSize = Math.min(PVP_INPUT_BATCH_SIZE, pvpOutgoingCount);
+  if (!socket || socket.readyState !== WebSocket.OPEN) return;
+  while (pvpOutgoingCount > 0 && socket.bufferedAmount <= PVP_SOCKET_BUFFER_LIMIT) {
+    const batchSize = Math.min(PVP_INPUT_BATCH_LIMIT, pvpOutgoingCount);
     pvpBatchFrames.length = 0;
     for (let i = 0; i < batchSize; i += 1) {
       pvpBatchFrames.push(pvpOutgoingBatch[(pvpOutgoingHead + i) % PVP_MAX_PENDING_INPUT_FRAMES]);
@@ -3258,12 +3295,6 @@ function flushPvpInputBatch(flushImmediately = false): void {
     try {
       // JSON serialization is synchronous, so the shared scratch array is safe to reuse after send.
       socket.send(JSON.stringify(pvpBatchEnvelope));
-      // Keep only successfully transmitted local frames for immediate render prediction.
-      for (const sentFrame of pvpBatchFrames) {
-        const history = pvpLocalPredictionHistory[sentFrame.frame % PVP_LOCAL_PREDICTION_CAPACITY];
-        history.frame = sentFrame.frame;
-        Object.assign(history.input, sentFrame.input);
-      }
     } catch {
       pvpBatchFrames.length = 0;
       break;
@@ -3290,14 +3321,8 @@ function disconnectPvp(): void {
   pvpRandomState = null;
   pvpHomeTeamId = null;
   pvpAwayTeamId = null;
-  clearPvpFrameQueue();
-  pvpNextOutgoingFrame = 0;
-  pvpNextIncomingFrame = 0;
-  pvpSendAccumulator = 0;
   pvpMatchStartAt = 0;
-  pvpFramePlayoutDelayMs = PVP_DEFAULT_FRAME_PLAYOUT_DELAY_MS;
-  resetPvpOutgoingBatch();
-  resetPvpLocalPrediction();
+  resetPvpNetcode();
   resetPvpRenderLoad();
   lastPvpRenderTimestamp = 0;
   renderLobby();
@@ -3378,9 +3403,6 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
       pvpAwayTeamId = ready.away.favoriteTeamId;
       pvpMatchId = ready.matchId.toLowerCase();
       pvpMatchStartAt = Number.isFinite(ready.startAt) ? ready.startAt : Date.now() + 800;
-      pvpFramePlayoutDelayMs = clampPvpPlayoutDelayMs(
-        Number(ready.playoutDelayMs), PVP_DEFAULT_FRAME_PLAYOUT_DELAY_MS
-      );
       requestPvpClockSync(true);
       pvpResultSent = false;
       pvpResultVerified = false;
@@ -3398,7 +3420,7 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
       const quarter = Number(message.quarter);
       const resumeFrame = Number(message.frame);
       if (quarter === 1 && game?.quarterBreak && Number.isSafeInteger(resumeFrame) &&
-          resumeFrame >= pvpNextIncomingFrame && resumeFrame <= pvpNextIncomingFrame + 600) {
+          resumeFrame >= (pvpSession?.confirmedFrame ?? 0) && resumeFrame <= (pvpSession?.confirmedFrame ?? 0) + 600) {
         pvpQuarterWaiting = true;
         pvpResumeAtFrame = resumeFrame;
         syncQuarterBreakOverlay();
@@ -3407,18 +3429,12 @@ function connectPvpRoom(room: string, token: string, role: PvpRole): void {
       const frame = Number(message.frame);
       const home = message.home as GameInput;
       const away = message.away as GameInput;
-      if (home && away) queuePvpFrame(frame, home, away,
-        typeof message.homeSentAt === 'number' ? message.homeSentAt : undefined,
-        typeof message.awaySentAt === 'number' ? message.awaySentAt : undefined);
+      if (home && away) ensurePvpSession()?.addConfirmedFrame(frame, home, away);
     } else if (message.type === 'frames' && Array.isArray(message.frames)) {
       for (const item of message.frames) {
         if (!item || typeof item !== 'object') continue;
-        const pair = item as { frame?: unknown; home?: GameInput; away?: GameInput; homeSentAt?: unknown; awaySentAt?: unknown };
-        if (pair.home && pair.away) queuePvpFrame(
-          Number(pair.frame), pair.home, pair.away,
-          typeof pair.homeSentAt === 'number' ? pair.homeSentAt : undefined,
-          typeof pair.awaySentAt === 'number' ? pair.awaySentAt : undefined
-        );
+        const pair = item as { frame?: unknown; home?: GameInput; away?: GameInput };
+        if (pair.home && pair.away) ensurePvpSession()?.addConfirmedFrame(Number(pair.frame), pair.home, pair.away);
       }
     } else if (message.type === 'verified-result') {
       const verifiedId = String(message.matchId ?? '').toLowerCase();
@@ -3661,63 +3677,44 @@ function frame(timestamp: number): void {
     return;
   }
   if (matchMode === 'pvp') {
-    if (pvpStarted && pvpSocket?.readyState === WebSocket.OPEN && game.state === 'playing') {
+    const session = pvpStarted && pvpSocket?.readyState === WebSocket.OPEN && game.state === 'playing'
+      ? ensurePvpSession() : null;
+    if (session) {
       requestPvpClockSync();
-      const synchronizedNow = getPvpServerNowMs(performance.now(), pvpServerClockOffsetMs);
-      const frameElapsedMs = Math.min(100, elapsed * 1000);
-      const previousServerTime = synchronizedNow - frameElapsedMs;
-      const inputElapsed = Math.max(0, synchronizedNow - Math.max(previousServerTime, pvpMatchStartAt)) / 1000;
-      if (inputElapsed > 0) pvpSendAccumulator = Math.min(pvpSendAccumulator + inputElapsed, FIXED_DT * 3);
-      let sent = 0;
-      let flushImmediately = false;
-      while (pvpSendAccumulator >= FIXED_DT && sent < 3 && pvpOutgoingCount < PVP_MAX_PENDING_INPUT_FRAMES) {
+      // Both peers follow the room clock, so lost device time is made up instead of drifting behind.
+      const serverNow = getPvpServerNowMs(performance.now(), pvpServerClockOffsetMs);
+      const clockFrame = Math.max(0, Math.floor((serverNow - pvpMatchStartAt) / (FIXED_DT * 1000)));
+      let produced = 0;
+      while (session.localFrame < clockFrame + PVP_LOCAL_INPUT_DELAY_FRAMES && session.canAddLocalInput() &&
+             produced < PVP_MAX_INPUT_FRAMES_PER_TICK && pvpOutgoingCount < PVP_MAX_PENDING_INPUT_FRAMES) {
         const slot = pvpOutgoingBatch[(pvpOutgoingHead + pvpOutgoingCount) % PVP_MAX_PENDING_INPUT_FRAMES];
         const input = slot.input;
-        if (game.quarterBreak) {
-          input.moveX = 0; input.moveY = 0; input.turbo = false;
-          input.passPressed = false; input.shootPressed = false; input.shootHeld = false;
-          input.shootReleased = false; input.switchPressed = false;
-        } else getInput(input);
-        const hasActionEdge = input.passPressed || input.shootPressed || input.shootReleased || input.switchPressed;
-        flushImmediately = flushImmediately || hasActionEdge;
-        if (sent > 0) {
+        if (game.quarterBreak) Object.assign(input, EMPTY_PVP_INPUT);
+        else getInput(input);
+        if (produced > 0) {
+          // Button presses belong to one frame only.
           input.passPressed = false; input.shootPressed = false;
           input.shootReleased = false; input.switchPressed = false;
         }
-        slot.frame = pvpNextOutgoingFrame;
-        slot.sentAt = performance.now();
-        pvpOutgoingCount += 1; pvpNextOutgoingFrame += 1;
-        pvpSendAccumulator -= FIXED_DT; sent += 1;
+        slot.frame = session.addLocalInput(input);
+        pvpOutgoingCount += 1;
+        produced += 1;
       }
-      if (pvpOutgoingCount >= PVP_INPUT_BATCH_SIZE || flushImmediately) flushPvpInputBatch(flushImmediately);
-      if (sent > 0) { pressed.clear(); released.clear(); }
-      const serverNow = getPvpServerNowMs(performance.now(), pvpServerClockOffsetMs);
-      let steps = 0;
-      while (steps < PVP_MAX_SIMULATION_STEPS_PER_FRAME) {
-        if (game.quarterBreak && pvpResumeAtFrame !== null && pvpNextIncomingFrame >= pvpResumeAtFrame) {
-          game.continueQuarter(); pvpResumeAtFrame = null; pvpQuarterWaiting = false;
-        }
-        const releaseAt = getPvpFrameReleaseTime(pvpMatchStartAt, pvpNextIncomingFrame, FIXED_DT * 1000, pvpFramePlayoutDelayMs);
-        if (serverNow < releaseAt) break;
-        const pair = pvpFrameQueue[pvpNextIncomingFrame % PVP_FRAME_QUEUE_CAPACITY];
-        if (pair.frame !== pvpNextIncomingFrame) break;
-        if (pvpRandomState) {
-          const previousRandomState = swapGameRandomState(pvpRandomState);
-          try { game.update(FIXED_DT,pair.home,pair.away); }
-          finally { swapGameRandomState(previousRandomState); }
-        }
-        pair.frame=-1; pair.home=EMPTY_PVP_INPUT; pair.away=EMPTY_PVP_INPUT;
-        pair.homeSentAt=undefined; pair.awaySentAt=undefined;
-        pvpNextIncomingFrame += 1; steps += 1;
-        if (game.state !== 'playing') break;
+      if (produced > 0) { pressed.clear(); released.clear(); }
+      flushPvpInputBatch();
+      session.advance(clockFrame, pvpRollbackHooks, PVP_MAX_SIMULATION_STEPS_PER_FRAME);
+      if (pvpResumeAtFrame !== null && session.confirmedFrame > pvpResumeAtFrame && !game.quarterBreak) {
+        pvpResumeAtFrame = null;
+        pvpQuarterWaiting = false;
       }
-    } else pvpSendAccumulator = 0;
+    }
+    decayPvpRenderOffsets(elapsed);
     let renderCostMs = 0;
     if (timestamp - lastPvpRenderTimestamp >= pvpActiveRenderInterval) {
       lastPvpRenderTimestamp = timestamp;
       const renderStartedAt = performance.now();
       syncTouchLabels(); syncTrainingHud(); syncQuarterBreakOverlay();
-      renderGame(context!, game, getPvpPredictedLocalActor());
+      renderPvpGame(context!, game);
       if (game.state === 'result' && game.result) renderResult(game.result);
       renderCostMs = performance.now() - renderStartedAt;
     }

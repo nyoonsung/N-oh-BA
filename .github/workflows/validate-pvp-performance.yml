@@ -9,6 +9,7 @@ on:
       - 'scripts/pvp-performance-smoke.cjs'
       - 'scripts/pvp-sync-smoke.cjs'
       - 'scripts/pvp-runtime-benchmark.cjs'
+      - 'scripts/pvp-rollback-smoke.cjs'
       - 'package.json'
       - 'package-lock.json'
       - 'tsconfig.json'
@@ -20,6 +21,7 @@ on:
       - 'worker/**'
       - 'scripts/pvp-performance-smoke.cjs'
       - 'scripts/pvp-runtime-benchmark.cjs'
+      - 'scripts/pvp-rollback-smoke.cjs'
       - 'package.json'
       - 'package-lock.json'
       - 'tsconfig.json'
@@ -47,6 +49,8 @@ jobs:
         run: npx tsc src/game.ts src/players.ts --module commonjs --moduleResolution node --target ES2022 --outDir /tmp/n-oh-ba-pvp-runtime --strict --skipLibCheck
       - name: Verify PVP 3v3 fixed-step CPU budget
         run: node --expose-gc scripts/pvp-runtime-benchmark.cjs /tmp/n-oh-ba-pvp-runtime/game.js /tmp/n-oh-ba-pvp-runtime/players.js
+      - name: Verify rollback netcode stays identical to lockstep under latency, jitter and hiccups
+        run: npm run test:pvp-rollback
       - name: Verify cancellable game loop and PVP packet / renderer guards
         run: |
           npm run test:game-loop

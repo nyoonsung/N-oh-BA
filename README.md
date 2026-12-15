@@ -59,6 +59,18 @@ Touch devices (iPad, Android tablets, phones) are detected automatically and get
 - Man-to-man CPU defense with help-side rotation, spacing and cuts on offense, rebound positioning and smarter pass selection.
 - Player-to-player collision so bodies no longer stack.
 
+## Online PVP netcode
+
+Online matches use rollback netcode, the approach fighting games and large online sports games use:
+
+- Your own input is simulated immediately (two 60 Hz frames ≈ 33 ms of input delay), never after a network round trip.
+- The opponent's input is predicted (their last stick and shot-button state is held). When the room's confirmed frames arrive, the game rewinds to the last confirmed state and replays, so both screens stay identical.
+- Both players follow the room clock, so a device hiccup is made up instead of drifting the match further behind.
+- Corrections are blended over about 70 ms instead of teleporting players; replayed frames don't repeat sound effects; a final buzzer only ends the match once the room has confirmed it.
+- If the opponent goes silent for more than 0.5 s (30 frames), the match waits for them.
+
+The rollback core is src/pvp-rollback.ts. `npm run test:pvp-rollback` plays a full scripted match between two simulated clients over good, mobile and bad networks and checks both end bit-identical to a lockstep reference (add `--compare` to the script to print the previous model's numbers).
+
 ## Pixel art
 
 All art is generated in code — no image files. Every player is built from rounded analytic shapes (ellipses, capsules, rounded boxes) with surface normals, then lit with four hue-shifted tones per material, contact shadows, colored inner contour lines and a colored outer outline. Each player has front, back and side views (the side view mirrors for left/right) with idle, run, dribble, shoot, release, dunk, block, pass and defensive-stance frames. The view is rendered at 640×360 and scaled up crisply, with a camera that follows the play.
