@@ -24,7 +24,8 @@
     "test:match-end": "node scripts/match-end-smoke.cjs",
     "test:game-loop": "node scripts/game-loop-smoke.cjs",
     "test:pump-fake": "node scripts/pump-fake-smoke.cjs",
-    "test:pvp-rollback": "tsc src/game.ts src/players.ts src/pvp-rollback.ts --module commonjs --moduleResolution node --target ES2022 --outDir /tmp/n-oh-ba-pvp-rollback --strict --skipLibCheck && node scripts/pvp-rollback-smoke.cjs /tmp/n-oh-ba-pvp-rollback"
+    "test:pvp-rollback": "tsc src/game.ts src/players.ts src/pvp-rollback.ts --module commonjs --moduleResolution node --target ES2022 --outDir /tmp/n-oh-ba-pvp-rollback --strict --skipLibCheck && node scripts/pvp-rollback-smoke.cjs /tmp/n-oh-ba-pvp-rollback",
+    "test:controls": "tsc src/controls.ts --module commonjs --target ES2022 --outDir /tmp/n-oh-ba-controls --strict --skipLibCheck && node scripts/controls-smoke.cjs /tmp/n-oh-ba-controls/controls.js"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261202.1",

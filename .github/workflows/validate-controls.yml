@@ -1,0 +1,31 @@
+name: Validate N-OH-BA keyboard controls
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/main.ts"
+      - "src/renderer.ts"
+      - "src/controls.ts"
+      - "scripts/controls-smoke.cjs"
+      - "package.json"
+      - ".github/workflows/validate-controls.yml"
+  pull_request:
+    branches: [main]
+
+jobs:
+  keyboard-controls:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: TypeScript and Cloudflare build
+        run: npm run build:cf
+      - name: Verify R/X and touch action mappings
+        run: npm run test:controls

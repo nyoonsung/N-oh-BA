@@ -4491,3 +4491,39 @@ body::before {
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Keyboard pass-key preference (available from the lobby on desktop and tablets). */
+.keybinding-settings {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  margin: -5px 0 16px;
+  padding: 11px 15px;
+  color: #d6e5f3;
+  background: linear-gradient(110deg, rgba(15, 34, 55, .96), rgba(18, 29, 47, .94));
+  border: 1px solid rgba(101, 190, 219, .22);
+  border-radius: 12px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .14);
+}
+.keybinding-copy { display: grid; gap: 3px; }
+.keybinding-copy strong { color: #e9f5fa; font: 800 11px "Malgun Gothic", sans-serif; }
+.keybinding-copy small { color: #91a9bf; font: 9px "Malgun Gothic", sans-serif; }
+.keybinding-select { display: flex; align-items: center; gap: 9px; color: #b9ccdd; font: 800 10px "Malgun Gothic", sans-serif; }
+.keybinding-select select {
+  min-width: 76px;
+  min-height: 34px;
+  padding: 6px 10px;
+  color: #f6e8c3;
+  background: linear-gradient(180deg, #263d57, #14283f);
+  border: 1px solid rgba(127, 201, 224, .5);
+  border-radius: 7px;
+  font: 900 12px monospace;
+  cursor: pointer;
+}
+.keybinding-note { flex-basis: 100%; margin: -2px 0 0; color: #8ba6bc; font: 9px/1.45 "Malgun Gothic", sans-serif; }
+@media (max-width: 680px) {
+  .keybinding-settings { flex-wrap: wrap; margin: -2px 0 13px; padding: 10px 12px; }
+  .keybinding-select { margin-left: auto; }
+}

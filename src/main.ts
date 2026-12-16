@@ -1,5 +1,6 @@
 import './style.css';
 import { FIXED_DT } from './constants';
+import { getShootKeyLabel, mapGameActionKeys, normalizePassKey, type PassKey } from './controls';
 import { createFrameLoop } from './frame-loop';
 import { estimateServerClockOffsetMs, getPvpServerNowMs } from './pvp-sync';
 import { RollbackSession, captureSimulation, restoreSimulation, type EngineSnapshot } from './pvp-rollback';
@@ -24,6 +25,16 @@ import { AI_LEVELS, NBA_TEAMS, getTeam, getTeamRoster, getTeamUniform, getCurren
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('앱을 표시할 #app 요소를 찾을 수 없습니다.');
+
+const PASS_KEY_STORAGE_KEY = 'n-oh-ba-pass-key';
+function readSavedPassKey(): PassKey {
+  try {
+    return normalizePassKey(window.localStorage.getItem(PASS_KEY_STORAGE_KEY));
+  } catch {
+    return 'r';
+  }
+}
+let passKey = readSavedPassKey();
 
 const PRACTICE_AI_LEVEL_STORAGE_KEY = 'n-oh-ba-practice-ai-level';
 function readPracticeAiLevel(): number {
@@ -99,6 +110,20 @@ app.innerHTML = `
           <button class="mode-switch-btn" id="trade-btn" type="button" hidden><b>선수 거래</b><small>온라인 이용자 · 선수 / 골드</small></button>
         </div>
       </div>
+      <section class="keybinding-settings" aria-label="키보드 조작 설정">
+        <div class="keybinding-copy">
+          <strong>키보드 패스 버튼</strong>
+          <small>패스 입력에 사용할 키를 선택하세요.</small>
+        </div>
+        <label class="keybinding-select" for="pass-key-select">
+          <span>패스 키</span>
+          <select id="pass-key-select" aria-label="패스 키 선택">
+            <option value="r">R</option>
+            <option value="x">X</option>
+          </select>
+        </label>
+        <p class="keybinding-note" id="pass-key-hint" role="status" aria-live="polite"></p>
+      </section>
       <section class="court-theme-picker practice-court-picker" aria-label="연습 경기 및 연습장 구장 선택">
         <div class="court-theme-picker-heading">
           <div><p>COURT SELECT / PRACTICE & TRAINING</p><h3>오늘 플레이할 구장을 선택하세요</h3><small>기존 5개 코트 테마 또는 NBA 30개 구단의 홈 경기장을 고를 수 있습니다.</small></div>
@@ -405,15 +430,15 @@ app.innerHTML = `
         <div class="touch-actions">
           <button class="touch-key switch" type="button" data-touch-key="c" aria-label="선수 교체"><b>교체</b></button>
           <button class="touch-key turbo" type="button" data-touch-key="shift" aria-label="질주"><b>질주</b></button>
-          <button class="touch-key pass" type="button" data-touch-key="z" aria-label="패스 또는 스틸"><b id="touch-pass-label">패스</b></button>
-          <button class="touch-key shoot" type="button" data-touch-key="x" aria-label="슛 또는 블록"><b id="touch-shoot-label">슛</b><small id="touch-shoot-sub">짧게: 페이크 · 길게: 슛</small></button>
+          <button class="touch-key pass" type="button" data-touch-key="touch-pass" aria-label="패스 또는 스틸"><b id="touch-pass-label">패스</b></button>
+          <button class="touch-key shoot" type="button" data-touch-key="touch-shoot" aria-label="슛 또는 블록"><b id="touch-shoot-label">슛</b><small id="touch-shoot-sub">짧게: 페이크 · 길게: 슛</small></button>
         </div>
       </div>
       <div class="controls-bar">
         <span><b class="keycap">↑ ↓ ← →</b> 이동</span>
         <span><b class="keycap">SHIFT</b> 질주</span>
-        <span><b class="keycap">Z</b> 패스 / 스틸</span>
-        <span><b class="keycap">X</b> 짧게: 슛페이크 · 길게 눌렀다 떼기: 슛</span>
+        <span><b class="keycap" id="control-pass-key">R</b> 패스 / 스틸</span>
+        <span><b class="keycap" id="control-shoot-key">X / SPACE</b> 짧게: 슛페이크 · 길게 눌렀다 떼기: 슛</span>
         <span><b class="keycap">C</b> 선수 교체</span>
         <span><b class="keycap">ESC</b> 일시정지</span>
       </div>
@@ -1098,6 +1123,10 @@ const stickBase = document.querySelector<HTMLDivElement>('#stick-base')!;
 const stickKnob = document.querySelector<HTMLDivElement>('#stick-knob')!;
 const touchPassLabel = document.querySelector<HTMLElement>('#touch-pass-label')!;
 const touchShootLabel = document.querySelector<HTMLElement>('#touch-shoot-label')!;
+const passKeySelect = document.querySelector<HTMLSelectElement>('#pass-key-select')!;
+const passKeyHint = document.querySelector<HTMLElement>('#pass-key-hint')!;
+const controlPassKeyLabel = document.querySelector<HTMLElement>('#control-pass-key')!;
+const controlShootKeyLabel = document.querySelector<HTMLElement>('#control-shoot-key')!;
 const touchShootSub = document.querySelector<HTMLElement>('#touch-shoot-sub')!;
 const focusPanel = document.querySelector<HTMLElement>('.player-focus-panel')!;
 const goldAmount = document.querySelector<HTMLElement>('#gold-amount')!;
@@ -1206,8 +1235,29 @@ function detectTouchDevice(): boolean {
 }
 
 function updateControlHints(): void {
-  setControlHintMode(touchMode && !root.classList.contains('keyboard-play') ? 'touch' : 'keyboard');
+  setControlHintMode(touchMode && !root.classList.contains('keyboard-play') ? 'touch' : 'keyboard', passKey);
 }
+
+function syncPassKeyUi(): void {
+  passKeySelect.value = passKey;
+  passKeyHint.textContent = passKey === 'x'
+    ? 'X = 패스 · SPACE = 슛/블록 · 터치 버튼은 기존처럼 각각 작동합니다.'
+    : 'R = 패스 · X 또는 SPACE = 슛/블록 · 터치 버튼은 기존처럼 각각 작동합니다.';
+  controlPassKeyLabel.textContent = passKey.toUpperCase();
+  controlShootKeyLabel.textContent = getShootKeyLabel(passKey);
+  updateControlHints();
+}
+
+passKeySelect.addEventListener('change', () => {
+  passKey = normalizePassKey(passKeySelect.value);
+  try {
+    window.localStorage.setItem(PASS_KEY_STORAGE_KEY, passKey);
+  } catch {
+    // Keep the selected mapping for the current session if storage is unavailable.
+  }
+  syncPassKeyUi();
+});
+syncPassKeyUi();
 
 function setTouchMode(enabled: boolean): void {
   if (touchMode === enabled) return;
@@ -2940,7 +2990,7 @@ document.addEventListener('visibilitychange', () => {
 // ---------------------------------------------------------------------------
 // Keyboard
 
-const GAME_KEYS = new Set(['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'w', 'a', 's', 'd', 'shift', 'z', 'x', 'c']);
+const GAME_KEYS = new Set(['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'w', 'a', 's', 'd', 'shift', 'r', 'x', 'c']);
 
 window.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
@@ -3618,10 +3668,11 @@ function getInput(output?: GameInput): GameInput {
   input.moveX = useStick ? stick.x : keyX;
   input.moveY = useStick ? stick.y : keyY;
   input.turbo = isHeld('shift') || (useStick && stick.sprint);
-  input.passPressed = pressed.has('z');
-  input.shootPressed = pressed.has('x') || pressed.has(' ');
-  input.shootHeld = isHeld('x') || isHeld(' ');
-  input.shootReleased = released.has('x') || released.has(' ');
+  const actions = mapGameActionKeys(passKey, pressed, isHeld, released);
+  input.passPressed = actions.passPressed;
+  input.shootPressed = actions.shootPressed;
+  input.shootHeld = actions.shootHeld;
+  input.shootReleased = actions.shootReleased;
   input.switchPressed = pressed.has('c');
   return input;
 }

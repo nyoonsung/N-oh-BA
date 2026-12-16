@@ -2261,24 +2261,28 @@ function drawAnnouncement(ctx: CanvasRenderingContext2D, game: GameEngine): void
 }
 
 let controlHintMode: 'keyboard' | 'touch' = 'keyboard';
+let controlPassKey: 'r' | 'x' = 'r';
 
 /** Switches the in-canvas control hints between keyboard keys and touch buttons. */
-export function setControlHintMode(mode: 'keyboard' | 'touch'): void {
+export function setControlHintMode(mode: 'keyboard' | 'touch', passKey: 'r' | 'x' = 'r'): void {
   controlHintMode = mode;
+  controlPassKey = passKey;
 }
 
 function drawBottomBar(ctx: CanvasRenderingContext2D, game: GameEngine): void {
+  const passKeyLabel = controlPassKey.toUpperCase();
+  const shootKeyLabel = controlPassKey === 'x' ? 'SPACE' : 'X/SPACE';
   if (game.trainingMode === 'shoot') {
     const hint = controlHintMode === 'touch'
       ? '조이스틱 이동 · 슛 버튼 짧게: 페이크 · 길게 눌렀다 떼기: 슛 · 성공/실패 후 공 자동 반환'
-      : '방향키/WASD 이동 · SHIFT 질주 · X 짧게: 슛페이크 · 길게 눌렀다 떼기: 슛';
+      : `방향키/WASD 이동 · SHIFT 질주 · ${shootKeyLabel} 짧게: 슛페이크 · 길게 눌렀다 떼기: 슛`;
     hangulText(ctx, hint, VIEW_WIDTH / 2, VIEW_HEIGHT - 6, '#aebbd6', 8);
     return;
   }
   if (game.trainingMode === 'block' || game.trainingMode === 'steal') {
     const hint = game.trainingMode === 'block'
-      ? (controlHintMode === 'touch' ? '상대 돌파를 따라가며 블록 버튼으로 점프 · 반복 수비 훈련' : '이동으로 상대 앞을 막기 · X 점프 블록 · SHIFT 질주')
-      : (controlHintMode === 'touch' ? '상대에게 접근해 스틸 버튼 · 성공하면 상대가 다시 돌파' : '이동으로 상대에게 접근 · Z 스틸 · SHIFT 질주');
+      ? (controlHintMode === 'touch' ? '상대 돌파를 따라가며 블록 버튼으로 점프 · 반복 수비 훈련' : `이동으로 상대 앞을 막기 · ${shootKeyLabel} 점프 블록 · SHIFT 질주`)
+      : (controlHintMode === 'touch' ? '상대에게 접근해 스틸 버튼 · 성공하면 상대가 다시 돌파' : `이동으로 상대에게 접근 · ${passKeyLabel} 스틸 · SHIFT 질주`);
     hangulText(ctx, hint, VIEW_WIDTH / 2, VIEW_HEIGHT - 6, '#aebbd6', 8);
     return;
   }
@@ -2288,8 +2292,8 @@ function drawBottomBar(ctx: CanvasRenderingContext2D, game: GameEngine): void {
       ? '패스: 조이스틱 방향의 동료 · 슛 짧게: 페이크 · 길게 눌렀다 떼기: 슛 · 골밑 덩크'
       : '스틸 · 블록 · 교체 · 조이스틱을 끝까지 밀면 질주'
     : offense
-      ? 'Z 패스 · X 짧게: 슛페이크 · 길게 눌렀다 떼기: 슛 · 골밑 덩크 · SHIFT 질주'
-      : 'Z 스틸 · X 점프 블록 · C 공에 가까운 선수로 교체 · SHIFT 질주';
+      ? `${passKeyLabel} 패스 · ${shootKeyLabel} 짧게: 슛페이크 · 길게 눌렀다 떼기: 슛 · 골밑 덩크 · SHIFT 질주`
+      : `${passKeyLabel} 스틸 · ${shootKeyLabel} 점프 블록 · C 공에 가까운 선수로 교체 · SHIFT 질주`;
   hangulText(ctx, hints, VIEW_WIDTH / 2, VIEW_HEIGHT - 6, '#aebbd6', 8);
 }
 
