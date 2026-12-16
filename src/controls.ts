@@ -23,12 +23,12 @@ export function mapGameActionKeys(
   isHeld: (key: string) => boolean,
   released: ReadonlySet<string>
 ): GameActionKeys {
-  const shootKey = passKey === 'x' ? ' ' : 'x';
+  const shootKeys = passKey === 'x' ? [' '] : ['x', ' '];
   return {
     passPressed: pressed.has(passKey) || pressed.has('touch-pass'),
-    shootPressed: pressed.has(shootKey) || pressed.has('touch-shoot'),
-    shootHeld: isHeld(shootKey) || isHeld('touch-shoot'),
-    shootReleased: released.has(shootKey) || released.has('touch-shoot')
+    shootPressed: shootKeys.some((key) => pressed.has(key)) || pressed.has('touch-shoot'),
+    shootHeld: shootKeys.some((key) => isHeld(key)) || isHeld('touch-shoot'),
+    shootReleased: shootKeys.some((key) => released.has(key)) || released.has('touch-shoot')
   };
 }
 
