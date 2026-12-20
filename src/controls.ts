@@ -1,4 +1,4 @@
-export type PassKey = 'r' | 'x';
+export type PassKey = 'z' | 'r';
 
 export interface GameActionKeys {
   passPressed: boolean;
@@ -7,15 +7,15 @@ export interface GameActionKeys {
   shootReleased: boolean;
 }
 
-/** Invalid or missing stored values safely fall back to the non-conflicting R binding. */
+/** Keep the original Z binding by default; preserve a valid saved R selection. */
 export function normalizePassKey(value: string | null | undefined): PassKey {
-  return value === 'x' ? 'x' : 'r';
+  return value === 'r' ? 'r' : 'z';
 }
 
 /**
- * Maps keyboard and virtual touch edges to the same gameplay actions.
- * When X is the pass key, Space becomes the keyboard shoot/block key.
- * Virtual touch actions stay separate, so the on-screen pad never inherits keyboard conflicts.
+ * Maps keyboard and virtual touch edges to gameplay actions.
+ * The selected key controls passing/stealing only; X and Space always remain shoot/block.
+ * Virtual touch actions remain separate from keyboard bindings.
  */
 export function mapGameActionKeys(
   passKey: PassKey,
@@ -23,7 +23,7 @@ export function mapGameActionKeys(
   isHeld: (key: string) => boolean,
   released: ReadonlySet<string>
 ): GameActionKeys {
-  const shootKeys = passKey === 'x' ? [' '] : ['x', ' '];
+  const shootKeys = ['x', ' '];
   return {
     passPressed: pressed.has(passKey) || pressed.has('touch-pass'),
     shootPressed: shootKeys.some((key) => pressed.has(key)) || pressed.has('touch-shoot'),
@@ -32,6 +32,6 @@ export function mapGameActionKeys(
   };
 }
 
-export function getShootKeyLabel(passKey: PassKey): string {
-  return passKey === 'x' ? 'SPACE' : 'X / SPACE';
+export function getShootKeyLabel(): string {
+  return 'X / SPACE';
 }

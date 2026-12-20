@@ -118,8 +118,8 @@ app.innerHTML = `
         <label class="keybinding-select" for="pass-key-select">
           <span>패스 키</span>
           <select id="pass-key-select" aria-label="패스 키 선택">
+            <option value="z">Z</option>
             <option value="r">R</option>
-            <option value="x">X</option>
           </select>
         </label>
         <p class="keybinding-note" id="pass-key-hint" role="status" aria-live="polite"></p>
@@ -1240,11 +1240,11 @@ function updateControlHints(): void {
 
 function syncPassKeyUi(): void {
   passKeySelect.value = passKey;
-  passKeyHint.textContent = passKey === 'x'
-    ? 'X = 패스 · SPACE = 슛/블록 · 터치 버튼은 기존처럼 각각 작동합니다.'
-    : 'R = 패스 · X 또는 SPACE = 슛/블록 · 터치 버튼은 기존처럼 각각 작동합니다.';
+  passKeyHint.textContent = passKey === 'r'
+    ? 'R = 패스/스틸 · X 또는 SPACE = 슛/블록 · 터치 버튼은 그대로 작동합니다.'
+    : 'Z = 패스/스틸 · X 또는 SPACE = 슛/블록 · 터치 버튼은 그대로 작동합니다.';
   controlPassKeyLabel.textContent = passKey.toUpperCase();
-  controlShootKeyLabel.textContent = getShootKeyLabel(passKey);
+  controlShootKeyLabel.textContent = getShootKeyLabel();
   updateControlHints();
 }
 
@@ -2990,7 +2990,7 @@ document.addEventListener('visibilitychange', () => {
 // ---------------------------------------------------------------------------
 // Keyboard
 
-const GAME_KEYS = new Set(['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'w', 'a', 's', 'd', 'shift', 'r', 'x', 'c']);
+const GAME_KEYS = new Set(['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'w', 'a', 's', 'd', 'shift', 'z', 'r', 'x', 'c']);
 
 window.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();

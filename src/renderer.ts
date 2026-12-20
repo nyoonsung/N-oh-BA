@@ -2261,17 +2261,17 @@ function drawAnnouncement(ctx: CanvasRenderingContext2D, game: GameEngine): void
 }
 
 let controlHintMode: 'keyboard' | 'touch' = 'keyboard';
-let controlPassKey: 'r' | 'x' = 'r';
+let controlPassKey: 'z' | 'r' = 'z';
 
 /** Switches the in-canvas control hints between keyboard keys and touch buttons. */
-export function setControlHintMode(mode: 'keyboard' | 'touch', passKey: 'r' | 'x' = 'r'): void {
+export function setControlHintMode(mode: 'keyboard' | 'touch', passKey: 'z' | 'r' = 'z'): void {
   controlHintMode = mode;
   controlPassKey = passKey;
 }
 
 function drawBottomBar(ctx: CanvasRenderingContext2D, game: GameEngine): void {
   const passKeyLabel = controlPassKey.toUpperCase();
-  const shootKeyLabel = controlPassKey === 'x' ? 'SPACE' : 'X/SPACE';
+  const shootKeyLabel = 'X/SPACE';
   if (game.trainingMode === 'shoot') {
     const hint = controlHintMode === 'touch'
       ? '조이스틱 이동 · 슛 버튼 짧게: 페이크 · 길게 눌렀다 떼기: 슛 · 성공/실패 후 공 자동 반환'
