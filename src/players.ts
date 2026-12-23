@@ -40,7 +40,7 @@ export interface PlayerProfile {
     beardStyle: BeardStyle;
     accessories: { headband?: boolean; armSleeve?: boolean; goggles?: boolean; glasses?: boolean; armTattoos?: boolean; wristbands?: boolean; bracelet?: boolean; braceletColor?: string };
   };
-  stats: { speed: number; threePoint: number; dunk: number; defense: number };
+  stats: { speed: number; threePoint: number; twoPoint: number; dunk: number; defense: number };
 }
 
 type Row = [string, number, SkinTone, number, number, HairStyle, BeardStyle, string, number, number, number, number];
@@ -1240,6 +1240,47 @@ const SIGNATURE_STAT_OVERRIDES: Record<string, Partial<PlayerProfile['stats']>> 
 };
 
 
+/**
+ * Career 2P% calibration anchors (2FGM / 2FGA) from Sports-Reference Stathead.
+ * Career 2P% includes rim finishes; close finishing has its own Dunk rating here,
+ * so these are calibration points rather than a direct 1:1 conversion.
+ * References: https://www.sports-reference.com/stathead/tiny/MLVXw
+ * https://www.sports-reference.com/stathead/tiny/VLKrM
+ * https://www.sports-reference.com/stathead/tiny/tpEJh
+ * https://www.sports-reference.com/stathead/tiny/iuETx
+ * https://www.sports-reference.com/stathead/tiny/b0pBy
+ * https://www.sports-reference.com/stathead/tiny/uiYJH
+ * https://www.sports-reference.com/stathead/basketball/vs/kyrie-irving-vs-chris-paul
+ */
+const CAREER_TWO_POINT_PERCENTAGES: Record<string, number> = {
+  'L. James': 0.557, 'K. Durant': 0.545, 'J. Harden': 0.505,
+  'R. Westbrook': 0.475, 'S. Curry': 0.526, 'K. Irving': 0.514,
+  'C. Paul': 0.510, 'L. Doncic': 0.563, 'N. Jokic': 0.629,
+  'G. Antetokounmpo': 0.627, 'S. Gilgeous-Alexander': 0.551,
+  'D. Booker': 0.535, 'D. Nowitzki': 0.494, 'T. Duncan': 0.508,
+  'K. Bryant': 0.479, 'M. Jordan': 0.510, 'K. Abdul-Jabbar': 0.560,
+  'K. Malone': 0.519, 'J. Stockton': 0.541, 'G. Payton': 0.501,
+  'O. Robertson': 0.485
+};
+const TWO_POINT_SHOT_DIFFICULTY: Record<string, number> = {
+  'L. James': 1.6, 'K. Durant': 2.1, 'J. Harden': 2.4,
+  'R. Westbrook': 1.6, 'S. Curry': 1.5, 'K. Irving': 2.7,
+  'C. Paul': 2.0, 'L. Doncic': 1.7, 'N. Jokic': 0.7,
+  'G. Antetokounmpo': -1.0, 'S. Gilgeous-Alexander': 2.0,
+  'D. Booker': 2.2, 'D. Nowitzki': 3.3, 'T. Duncan': 2.5,
+  'K. Bryant': 3.5, 'M. Jordan': 3.3, 'K. Abdul-Jabbar': 2.1,
+  'K. Malone': 1.8, 'J. Stockton': 1.2, 'G. Payton': 1.3,
+  'O. Robertson': 1.4
+};
+const SIGNATURE_TWO_POINT_RATINGS: Record<string, number> = {
+  'M. Johnson': 8.9, 'L. Bird': 9.4, "S. O'Neal": 3.6,
+  'B. Russell': 5.8, 'D. Rodman': 4.2, 'H. Olajuwon': 9.6,
+  'D. Robinson': 9.2, 'C. Barkley': 8.5, 'D. Wade': 9.4,
+  'D. DeRozan': 9.8, 'J. Butler': 8.9, 'J. Tatum': 8.9,
+  'K. Thompson': 8.0, 'R. Miller': 8.8, 'K. Garnett': 8.9,
+  'P. Pierce': 9.2, 'T. McGrady': 9.2
+};
+
 /** Players whose headshots were individually opened and visually checked. Values are web image-source references used for the audit trail. */
 export const PHOTO_REVIEWED_PLAYER_SOURCES: Array<[string, string]> = [
   [
@@ -1672,6 +1713,18 @@ function tuneStat(value: number, playerIndex: number, statIndex: number, positio
   return Math.max(1, Number((value - reduction).toFixed(1)));
 }
 
+function getTwoPointRating(name: string, position: Position, threePoint: number, dunk: number, index: number): number {
+  const signature = SIGNATURE_TWO_POINT_RATINGS[name];
+  if (signature !== undefined) return signature;
+  const careerPct = CAREER_TWO_POINT_PERCENTAGES[name];
+  if (careerPct !== undefined) {
+    const calibrated = 6.8 + (careerPct - 0.52) * 18 + (TWO_POINT_SHOT_DIFFICULTY[name] ?? 0);
+    return Number(Math.max(1, Math.min(10, calibrated)).toFixed(1));
+  }
+  const positionAdjustment: Record<Position, number> = { PG: 0.2, SG: 0.15, SF: 0.05, PF: -0.1, C: -0.25 };
+  return tuneStat(5.8 + (threePoint - 5) * 0.30 + (dunk - 5) * 0.12 + positionAdjustment[position], index, 4, position);
+}
+
 function isValidStat(value: number): boolean {
   return Number.isFinite(value) && value >= 1 && value <= 10 &&
     Math.abs(value * 10 - Math.round(value * 10)) < 1e-8;
@@ -1708,6 +1761,9 @@ function buildPlayer(position: Position, row: Row, index: number): PlayerProfile
     stats: {
       speed: SIGNATURE_STAT_OVERRIDES[name]?.speed ?? tuneStat(speed, index, 0, position),
       threePoint: SIGNATURE_STAT_OVERRIDES[name]?.threePoint ?? tuneStat(threePoint, index, 1, position),
+      twoPoint: getTwoPointRating(name, position,
+        SIGNATURE_STAT_OVERRIDES[name]?.threePoint ?? tuneStat(threePoint, index, 1, position),
+        SIGNATURE_STAT_OVERRIDES[name]?.dunk ?? tuneStat(dunk, index, 2, position), index),
       dunk: SIGNATURE_STAT_OVERRIDES[name]?.dunk ?? tuneStat(dunk, index, 2, position),
       defense: SIGNATURE_STAT_OVERRIDES[name]?.defense ?? tuneStat(defense, index, 3, position)
     }
@@ -1769,7 +1825,7 @@ export const STARTER_PLAYERS: PlayerProfile[] = [
       heightScale: heightScaleFromCm(174), bodyWidth: 1.15, hairStyle: 'fade', beardStyle: 'none',
       accessories: { armSleeve: true }
     },
-    stats: { speed: 5.5, threePoint: 6, dunk: 1, defense: 5.5 }
+    stats: { speed: 5.5, threePoint: 6, twoPoint: 5.8, dunk: 1, defense: 5.5 }
   },
   {
     id: 'MY-02', name: '김대현', position: 'SG', number: 2,
@@ -1778,7 +1834,7 @@ export const STARTER_PLAYERS: PlayerProfile[] = [
       heightScale: heightScaleFromCm(171), bodyWidth: 1.0, hairStyle: 'buzz', beardStyle: 'stubble',
       accessories: { goggles: true }
     },
-    stats: { speed: 6, threePoint: 5, dunk: 1, defense: 6 }
+    stats: { speed: 6, threePoint: 5, twoPoint: 5.2, dunk: 1, defense: 6 }
   },
   {
     id: 'MY-03', name: '권기석', position: 'C', number: 3,
@@ -1787,7 +1843,7 @@ export const STARTER_PLAYERS: PlayerProfile[] = [
       heightScale: heightScaleFromCm(186), bodyWidth: 0.9, hairStyle: 'dandy', beardStyle: 'none',
       accessories: { wristbands: true }
     },
-    stats: { speed: 5, threePoint: 4, dunk: 5, defense: 6 }
+    stats: { speed: 5, threePoint: 4, twoPoint: 5.0, dunk: 5, defense: 6 }
   },
   {
     id: 'HU-01', name: '한유민', position: 'PG', number: 17,
@@ -1797,7 +1853,7 @@ export const STARTER_PLAYERS: PlayerProfile[] = [
       heightScale: heightScaleFromCm(171), bodyWidth: 1.0, hairStyle: 'bowl', beardStyle: 'none',
       accessories: { glasses: true }
     },
-    stats: { speed: 6, threePoint: 3, dunk: 1, defense: 5 }
+    stats: { speed: 6, threePoint: 3, twoPoint: 5.6, dunk: 1, defense: 5 }
   },
   {
     id: 'KT-01', name: '김태완', position: 'PG', number: 9,
@@ -1807,7 +1863,7 @@ export const STARTER_PLAYERS: PlayerProfile[] = [
       heightScale: heightScaleFromCm(171), bodyWidth: 1.0, hairStyle: 'middle_part', beardStyle: 'stubble',
       accessories: { bracelet: true, braceletColor: '#c08b54' }
     },
-    stats: { speed: 5, threePoint: 3, dunk: 1, defense: 4 }
+    stats: { speed: 5, threePoint: 3, twoPoint: 5.5, dunk: 1, defense: 4 }
   }
 ];
 

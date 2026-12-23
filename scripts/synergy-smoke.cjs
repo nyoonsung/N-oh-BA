@@ -108,7 +108,7 @@ assert.deepEqual(
 );
 const kkBoost = applyTeamSynergies(kkLineup, getActiveTeamSynergies(kkLineup));
 for (let i = 0; i < kkLineup.length; i++) {
-  for (const stat of ['speed', 'threePoint', 'dunk', 'defense']) {
+  for (const stat of ['speed', 'threePoint', 'twoPoint', 'dunk', 'defense']) {
     assert.equal(kkBoost[i].stats[stat], Math.min(10, Number((kkLineup[i].stats[stat] + 2.5).toFixed(1))));
   }
 }
@@ -122,6 +122,7 @@ const active = getActiveTeamSynergy(warriors, 'warriors-15-16');
 const boosted = applyTeamSynergy([curry], active)[0];
 assert.equal(boosted.stats.speed, 9.8);
 assert.equal(boosted.stats.threePoint, 10);
+assert.equal(boosted.stats.twoPoint, curry.stats.twoPoint, 'Existing synergies without a 2PT bonus must not change the new stat.');
 assert.equal(curry.stats.speed, 9.5);
 assert.equal(curry.stats.threePoint, 10);
 

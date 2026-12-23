@@ -1333,6 +1333,7 @@ function renderFocusedPlayer(): void {
   const ratings: Array<[string, number, number, string]> = [
     ['민첩', player.stats.speed, boostedPlayer.stats.speed, 'speed'],
     ['3점슛', player.stats.threePoint, boostedPlayer.stats.threePoint, 'three'],
+    ['2점슛', player.stats.twoPoint, boostedPlayer.stats.twoPoint, 'two'],
     ['덩크', player.stats.dunk, boostedPlayer.stats.dunk, 'dunk'],
     ['수비', player.stats.defense, boostedPlayer.stats.defense, 'defense']
   ];
@@ -1487,18 +1488,18 @@ function renderRoster(preserveScroll = false): void {
     }).join('') || '<div class="collection-empty">선택한 포지션·등급·팀 시너지·검색 조건에 맞는 선수가 없습니다.</div>';
   } else if (activeRosterView === 'select') {
     rosterGrid.innerHTML = visible.map((player) => {
-      const stats = [player.stats.speed, player.stats.threePoint, player.stats.dunk, player.stats.defense];
+      const stats = [player.stats.speed, player.stats.threePoint, player.stats.twoPoint, player.stats.dunk, player.stats.defense];
       const rarity = rarityOf(player);
       return '<button class="player-card" data-player-id="' + player.id + '" data-rarity="' + rarity + '" type="button" aria-pressed="false">' +
         '<canvas width="48" height="60" data-card-player="' + player.id + '"></canvas>' +
         '<span class="player-card-info"><span class="player-name">' + escapeText(localizePlayerName(player.name)) + '</span>' +
         '<span class="player-meta">#' + player.number + ' <b>' + player.position + '</b><em class="rarity-badge">' + RARITY_LABEL[rarity] + '</em></span>' +
-        '<span class="player-rating-labels"><i>민첩</i><i>3점</i><i>덩크</i><i>수비</i></span>' +
+        '<span class="player-rating-labels"><i>민첩</i><i>3점</i><i>2점</i><i>덩크</i><i>수비</i></span>' +
         '<span class="player-rating">' + stats.map((stat) => '<span class="rating-track"><i style="width:' + stat * 10 + '%"></i></span>').join('') + '</span></span></button>';
     }).join('');
   } else {
     rosterGrid.innerHTML = visible.map((player) => {
-      const stats = [player.stats.speed, player.stats.threePoint, player.stats.dunk, player.stats.defense];
+      const stats = [player.stats.speed, player.stats.threePoint, player.stats.twoPoint, player.stats.dunk, player.stats.defense];
       const rarity = rarityOf(player);
       const protectedPlayer = rarity === 'starter';
       const price = protectedPlayer ? 0 : SELL_PRICE[rarity];
@@ -1509,7 +1510,7 @@ function renderRoster(preserveScroll = false): void {
         '<canvas width="48" height="60" data-card-player="' + player.id + '"></canvas>' +
         '<span class="player-card-info"><span class="player-name">' + escapeText(localizePlayerName(player.name)) + '</span>' +
         '<span class="player-meta">#' + player.number + ' <b>' + player.position + '</b><em class="rarity-badge">' + RARITY_LABEL[rarity] + '</em></span>' +
-        '<span class="player-rating-labels"><i>민첩</i><i>3점</i><i>덩크</i><i>수비</i></span>' +
+        '<span class="player-rating-labels"><i>민첩</i><i>3점</i><i>2점</i><i>덩크</i><i>수비</i></span>' +
         '<span class="player-rating">' + stats.map((stat) => '<span class="rating-track"><i style="width:' + stat * 10 + '%"></i></span>').join('') + '</span></span>' +
         '<span class="sale-player-action"><small>' + (protectedPlayer ? '판매 보호' : '판매 금액') + '</small>' +
         '<strong>' + (protectedPlayer ? '불가' : price.toLocaleString('ko-KR') + 'G') + '</strong>' +
@@ -1821,6 +1822,7 @@ function renderLineup(): void {
     const statValues: Array<[string, number]> = [
       ['민첩', effective.stats.speed],
       ['3점슛', effective.stats.threePoint],
+      ['2점슛', effective.stats.twoPoint],
       ['덩크', effective.stats.dunk],
       ['수비', effective.stats.defense]
     ];
@@ -2742,7 +2744,7 @@ function showDraw(result: DrawResult): void {
   drawName.textContent = localizePlayerName(player.name);
   drawMeta.textContent = '#' + player.number + ' · ' + player.position;
   drawStats.innerHTML = ([
-    ['민첩', player.stats.speed], ['3점', player.stats.threePoint], ['덩크', player.stats.dunk], ['수비', player.stats.defense]
+    ['민첩', player.stats.speed], ['3점', player.stats.threePoint], ['2점', player.stats.twoPoint], ['덩크', player.stats.dunk], ['수비', player.stats.defense]
   ] as Array<[string, number]>).map(([label, value]) => '<span><i>' + label + '</i><b>' + value.toFixed(1) + '</b></span>').join('');
   drawStatus.textContent = isNew ? 'NEW! 명단에 추가됨' : '이미 보유 · +' + refund + 'G 환급';
   drawStatus.classList.toggle('duplicate', !isNew);

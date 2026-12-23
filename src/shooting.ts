@@ -13,6 +13,7 @@ export type ShotStyle =
 export const SHOT_SPRITE_FRAMES = 8;
 
 const THREE_POINT_SKILL_BONUSES = [-0.28, -0.22, -0.16, -0.11, -0.06, 0, 0.07, 0.14, 0.21, 0.28] as const;
+const TWO_POINT_SKILL_BONUSES = [-0.16, -0.12, -0.08, -0.04, 0, 0.04, 0.08, 0.12, 0.16, 0.20] as const;
 
 /** Aggressive final-shot probability adjustment for a 1–10 three-point rating. */
 export function getThreePointSkillBonus(skill: number): number {
@@ -23,6 +24,16 @@ export function getThreePointSkillBonus(skill: number): number {
   const lowerBonus = THREE_POINT_SKILL_BONUSES[lowerRating - 1];
   const upperBonus = THREE_POINT_SKILL_BONUSES[upperRating - 1];
   return lowerBonus + (upperBonus - lowerBonus) * progress;
+}
+
+/** Independent skill curve for two-point jump shots. */
+export function getTwoPointSkillBonus(skill: number): number {
+  const safeSkill = Number.isFinite(skill) ? Math.max(1, Math.min(10, skill)) : 1;
+  const lower = Math.floor(safeSkill);
+  const upper = Math.min(10, lower + 1);
+  const progress = safeSkill - lower;
+  return TWO_POINT_SKILL_BONUSES[lower - 1]
+    + (TWO_POINT_SKILL_BONUSES[upper - 1] - TWO_POINT_SKILL_BONUSES[lower - 1]) * progress;
 }
 
 /** Additional accuracy for two-point jumpers as they move inside the arc. */

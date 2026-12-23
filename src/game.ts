@@ -18,7 +18,7 @@ import {
 import { getShotMeterPosition, getShotTiming, timingBonus, type ShotTiming } from './shot-meter';
 import {
   getDunkCloseRangeBonus, getLayupChanceBase, getMissShotAim, getPaintShotBonus,
-  getShotAutoReleaseTime, getShotMechanics, getThreePointSkillBonus,
+  getShotAutoReleaseTime, getShotMechanics, getThreePointSkillBonus, getTwoPointSkillBonus,
   getTwoPointCloseRangeBonus
 } from './shooting';
 import { chooseDunkStyle } from './dunking';
@@ -1127,7 +1127,7 @@ export class GameEngine {
     if (manual && kind === 'jumper') {
       this.shotMeter = {
         actorId: actor.id, position: 0, distance: dist,
-        skill: value === 3 ? Math.min(10, actor.profile.stats.threePoint + fire) : (actor.profile.stats.threePoint + actor.profile.stats.dunk) / 2 + 1,
+        skill: value === 3 ? Math.min(10, actor.profile.stats.threePoint + fire) : Math.min(10, actor.profile.stats.twoPoint + fire),
         threePoint: value === 3,
         result: null, resultTimer: 0, releaseAt: mechanics.releaseAt, center: mechanics.meterCenter
       };
@@ -1211,7 +1211,9 @@ export class GameEngine {
     updateHeldBall(ball, actor);
     actor.shot = null;
     const hoop = plan.hoopX < WORLD_WIDTH / 2 ? HOOPS.left : HOOPS.right;
-    const threePointSkill = Math.min(10, actor.profile.stats.threePoint + (this.onFireTeam === actor.team ? 2 : 0));
+    const fireBonus = this.onFireTeam === actor.team ? 2 : 0;
+    const threePointSkill = Math.min(10, actor.profile.stats.threePoint + fireBonus);
+    const twoPointSkill = Math.min(10, actor.profile.stats.twoPoint + fireBonus);
     let timing: ShotTiming;
     if (plan.manual && this.shotMeter?.actorId === actor.id) {
       timing = getShotTiming(this.shotMeter.distance, getShotMeterPosition(plan.elapsed, this.shotMeter.releaseAt, this.shotMeter.center), this.shotMeter.skill, this.shotMeter.threePoint, this.shotMeter.center);
@@ -1238,7 +1240,7 @@ export class GameEngine {
         // still benefit from perfect timing without sharing the same fixed floor.
         chance = Math.max(chance, 0.58 + threePointSkill * 0.033);
       } else {
-        chance = Math.max(chance, 0.86);
+        chance = Math.max(chance, 0.73 + twoPointSkill * 0.016);
       }
     }
     // Long shots lose accuracy after all release-timing bonuses, so a perfect
@@ -1251,7 +1253,7 @@ export class GameEngine {
       chance *= 0.65;
       chance += getThreePointSkillBonus(threePointSkill);
     } else if (plan.kind === 'jumper') {
-      // Mid-range two-pointers become progressively more reliable nearer the rim.
+      chance += getTwoPointSkillBonus(twoPointSkill);
       chance += getTwoPointCloseRangeBonus(shotDistance);
     }
     // A shot from the team's own half is an extremely low-percentage desperation attempt.

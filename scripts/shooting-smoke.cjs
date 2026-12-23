@@ -85,6 +85,16 @@ for (const player of roster) {
 }
 
 assert.equal(styles.size, 7, 'Expected all seven signature shot families to be used');
+const twoPointSkillBonuses = Array.from({ length: 10 }, (_, index) => shooting.getTwoPointSkillBonus(index + 1));
+for (let index = 1; index < twoPointSkillBonuses.length; index += 1) {
+  assert.ok(twoPointSkillBonuses[index] > twoPointSkillBonuses[index - 1],
+    'The independent 2PT skill bonus must rise with each rating.');
+}
+assert.equal(shooting.getTwoPointSkillBonus(1), -0.16);
+assert.equal(shooting.getTwoPointSkillBonus(10), 0.20);
+assert.ok(roster.every((player) => player.stats.twoPoint >= 1 && player.stats.twoPoint <= 10),
+  'All roster players must have a bounded twoPoint rating.');
+
 const twoPointProximityBonuses = [300, 250, 200, 150, 100].map((distance) => shooting.getTwoPointCloseRangeBonus(distance * COURT_SCALE));
 for (let index = 1; index < twoPointProximityBonuses.length; index += 1) {
   assert.ok(twoPointProximityBonuses[index] > twoPointProximityBonuses[index - 1],
@@ -213,8 +223,14 @@ assert.match(aiSource, /shooterSkill >= 6/, 'AI must consider capable six-plus r
 assert.match(gameSource, /chance \+= getThreePointSkillBonus\(threePointSkill\)/, "Live 3PT results must apply the player's stat bonus");
 assert.match(gameSource, /getLayupChanceBase\(dist, dunkRating\)/, 'Live layups must use a smooth proximity-based finishing curve.');
 assert.match(gameSource, /getDunkCloseRangeBonus\(dist\)/, 'Live dunks must gain accuracy closer to the rim.');
-assert.match(gameSource, /getTwoPointCloseRangeBonus\(shotDistance\)/, 'Live two-point jumpers must improve as the shooter moves inside the arc.');
+assert.match(gameSource, /getTwoPointSkillBonus\(twoPointSkill\)/, 'Live 2PT jumpers must use their independent rating.');
+assert.match(gameSource, /getTwoPointCloseRangeBonus\(shotDistance\)/, 'Live 2PT jumpers must improve as the shooter moves inside the arc.');
+assert.match(gameSource, /stats\.twoPoint \+ fire/, 'The 2PT shot meter must read the twoPoint stat.');
+assert.doesNotMatch(gameSource, /\(actor\.profile\.stats\.threePoint \+ actor\.profile\.stats\.dunk\) \/ 2/,
+  'Two-point jumpers must not average 3PT and Dunk.');
 assert.match(aiSource, /getLayupChanceBase\(distance, Math\.min\(10, stats\.dunk \+ fire\)\)/, 'AI layup estimates must use the same smooth distance curve.');
+assert.match(aiSource, /getTwoPointSkillBonus\(twoPointSkill\)/, 'AI must use the independent 2PT rating.');
+assert.match(aiSource, /stats\.twoPoint \+ fire/, 'AI must use twoPoint and its on-fire bonus.');
 assert.match(aiSource, /getTwoPointCloseRangeBonus\(distance\)/, 'AI two-point estimates must include the same close-range reward.');
 assert.match(gameSource, /chance = applyShotChanceBalance\(chance, plan\.startX, plan\.hoopX, plan\.value\)/,
   'Live user and AI shots must use the shared accuracy and backcourt rules.');

@@ -11,6 +11,8 @@ export interface TeamSynergy {
   playerIds: readonly string[];
   speedBonus: number;
   threePointBonus: number;
+  /** Optional two-point jumper bonus; absent bonuses default to zero. */
+  twoPointBonus?: number;
   dunkBonus: number;
   defenseBonus: number;
 }
@@ -187,8 +189,8 @@ export const TEAM_SYNERGIES: readonly TeamSynergy[] = [
   { id: 'knicks-72-73', kind: 'team', name: '72–73 뉴욕 닉스', bonusLabel: '민첩 +0.2 · 3점슛 +0.1 · 덩크 +0.1 · 수비 +0.3', playerIds: ['C-84', 'PG-39', 'SF-116'], speedBonus: 0.2, threePointBonus: 0.1, dunkBonus: 0.1, defenseBonus: 0.3 },
   { id: 'rockets-96-97', kind: 'team', name: '96–97 휴스턴 로키츠', bonusLabel: '민첩 +0.2 · 3점슛 +0.2 · 덩크 +0.3 · 수비 +0.1', playerIds: ['C-15', 'SG-19', 'PF-13'], speedBonus: 0.2, threePointBonus: 0.2, dunkBonus: 0.3, defenseBonus: 0.1 },
   { id: 'lakers-03-04', kind: 'team', name: '03–04 LA 레이커스', bonusLabel: '민첩 +0.2 · 3점슛 +0.1 · 덩크 +0.3 · 수비 +0.1', playerIds: ['C-14', 'SG-12', 'PG-20'], speedBonus: 0.2, threePointBonus: 0.1, dunkBonus: 0.3, defenseBonus: 0.1 },
-  { id: 'school-pungsan', kind: 'team', name: '풍산고등학교', bonusLabel: '모든 능력치 +1.2', playerIds: ['MY-01', 'MY-02', 'MY-03', 'HU-01', 'KT-01'], speedBonus: 1.2, threePointBonus: 1.2, dunkBonus: 1.2, defenseBonus: 1.2, stackable: true },
-  { id: 'crew-kkamang', kind: 'team', name: '까망이들', bonusLabel: '모든 능력치 +1.3', playerIds: ['MY-01', 'MY-02', 'MY-03'], speedBonus: 1.3, threePointBonus: 1.3, dunkBonus: 1.3, defenseBonus: 1.3, stackable: true }
+  { id: 'school-pungsan', kind: 'team', name: '풍산고등학교', bonusLabel: '모든 능력치 +1.2', playerIds: ['MY-01', 'MY-02', 'MY-03', 'HU-01', 'KT-01'], speedBonus: 1.2, threePointBonus: 1.2, twoPointBonus: 1.2, dunkBonus: 1.2, defenseBonus: 1.2, stackable: true },
+  { id: 'crew-kkamang', kind: 'team', name: '까망이들', bonusLabel: '모든 능력치 +1.3', playerIds: ['MY-01', 'MY-02', 'MY-03'], speedBonus: 1.3, threePointBonus: 1.3, twoPointBonus: 1.3, dunkBonus: 1.3, defenseBonus: 1.3, stackable: true }
 ];
 
 export const FAMILY_SYNERGIES: readonly TeamSynergy[] = [
@@ -337,14 +339,16 @@ export function applyTeamSynergies(players: readonly PlayerProfile[], synergies:
   const total = synergies.reduce((sum, synergy) => ({
     speed: sum.speed + synergy.speedBonus,
     threePoint: sum.threePoint + synergy.threePointBonus,
+    twoPoint: sum.twoPoint + (synergy.twoPointBonus ?? 0),
     dunk: sum.dunk + synergy.dunkBonus,
     defense: sum.defense + synergy.defenseBonus
-  }), { speed: 0, threePoint: 0, dunk: 0, defense: 0 });
+  }), { speed: 0, threePoint: 0, twoPoint: 0, dunk: 0, defense: 0 });
   const add = (value: number, bonus: number): number => Number(Math.min(10, value + bonus).toFixed(1));
   return players.map((player) => ({ ...player, stats: {
     ...player.stats,
     speed: add(player.stats.speed, total.speed),
     threePoint: add(player.stats.threePoint, total.threePoint),
+    twoPoint: add(player.stats.twoPoint, total.twoPoint),
     dunk: add(player.stats.dunk, total.dunk),
     defense: add(player.stats.defense, total.defense)
   }}));

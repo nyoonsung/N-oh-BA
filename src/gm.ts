@@ -233,6 +233,7 @@ function renderPlayerResults(): void {
     const owned = !!selected?.owned.includes(player.id);
     return '<div class="gm-player-row"><span><strong>' + escapeHtml(localizePlayerName(player.name)) + rarityBadge(player) + '</strong><small>' +
       player.position + ' · #' + player.number + ' · 민첩 ' + player.stats.speed.toFixed(1) + ' / 3점 ' + player.stats.threePoint.toFixed(1) +
+      ' / 2점 ' + player.stats.twoPoint.toFixed(1) +
       '</small></span><button type="button" data-grant="' + escapeHtml(player.id) + '" ' + (owned ? 'disabled' : '') + '>' +
       (owned ? '보유 중' : '선수 지급 +') + '</button></div>';
   }).join('');
