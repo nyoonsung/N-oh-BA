@@ -159,8 +159,8 @@ assert.ok(PLAYERS.concat(STARTER_PLAYERS).every((player) =>
   Number.isFinite(player.stats.twoPoint) && player.stats.twoPoint >= 1 && player.stats.twoPoint <= 10
 ), 'All 601 players must have a valid independent two-point rating.');
 assert.deepEqual(withoutTwoPoint(kyrie.stats), { speed: 9.4, threePoint: 9.2, dunk: 7.4, defense: 7.2 }, 'Kyrie must be a fast elite shot creator without inflated defense or dunking.');
-assert.equal(playerOverallRating(kyrie), 8.89);
-assert.equal(rarityScore(kyrie), 8.94);
+assert.equal(playerOverallRating(kyrie), 8.78);
+assert.equal(rarityScore(kyrie), 8.83);
 assert.deepEqual(withoutTwoPoint(shaq.stats), { speed: 7.4, threePoint: 1.4, dunk: 10, defense: 9.6 }, 'Shaq must dominate inside and protect the rim while retaining a low outside shot.');
 assert.equal(playerOverallRating(shaq), 8.32);
 assert.equal(rarityScore(shaq), 8.57);

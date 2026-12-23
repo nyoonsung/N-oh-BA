@@ -185,7 +185,7 @@ export function addPlayersToCollection(collection: readonly string[], playerIds:
  */
 type StatWeights = { speed: number; threePoint: number; twoPoint: number; dunk: number; defense: number };
 const POSITION_RATING_WEIGHTS: Record<Position, StatWeights> = {
-  PG: { speed: 0.22, threePoint: 0.38, twoPoint: 0.20, dunk: 0.05, defense: 0.15 },
+  PG: { speed: 0.25, threePoint: 0.38, twoPoint: 0.12, dunk: 0.05, defense: 0.20 },
   SG: { speed: 0.20, threePoint: 0.35, twoPoint: 0.22, dunk: 0.08, defense: 0.15 },
   SF: { speed: 0.20, threePoint: 0.22, twoPoint: 0.22, dunk: 0.20, defense: 0.16 },
   PF: { speed: 0.14, threePoint: 0.10, twoPoint: 0.16, dunk: 0.34, defense: 0.26 },
