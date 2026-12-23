@@ -179,17 +179,17 @@ export function addPlayersToCollection(collection: readonly string[], playerIds:
  * - Recognized all-time careers add only a small score bonus and a Rare floor.
  * - Star-level career recognition adds a very small score bonus; it never fixes a tier.
  *
- * This prevents a career-only table from overriding the actual game ratings,
- * while keeping historically exceptional players from being undervalued by
- * the four attributes available in this game.
+ * This keeps previously established rarity tiers stable while the separate
+ * two-point jumper rating affects actual jump-shot mechanics and player cards.
+ * Career recognition cannot override the underlying four-stat overall score.
  */
-type StatWeights = { speed: number; threePoint: number; twoPoint: number; dunk: number; defense: number };
+type StatWeights = { speed: number; threePoint: number; dunk: number; defense: number };
 const POSITION_RATING_WEIGHTS: Record<Position, StatWeights> = {
-  PG: { speed: 0.25, threePoint: 0.38, twoPoint: 0.12, dunk: 0.05, defense: 0.20 },
-  SG: { speed: 0.20, threePoint: 0.35, twoPoint: 0.22, dunk: 0.08, defense: 0.15 },
-  SF: { speed: 0.20, threePoint: 0.22, twoPoint: 0.22, dunk: 0.20, defense: 0.16 },
-  PF: { speed: 0.14, threePoint: 0.10, twoPoint: 0.16, dunk: 0.34, defense: 0.26 },
-  C:  { speed: 0.10, threePoint: 0.06, twoPoint: 0.12, dunk: 0.37, defense: 0.35 }
+  PG: { speed: 0.25, threePoint: 0.50, dunk: 0.05, defense: 0.20 },
+  SG: { speed: 0.20, threePoint: 0.45, dunk: 0.15, defense: 0.20 },
+  SF: { speed: 0.22, threePoint: 0.25, dunk: 0.25, defense: 0.28 },
+  PF: { speed: 0.16, threePoint: 0.14, dunk: 0.34, defense: 0.36 },
+  C:  { speed: 0.12, threePoint: 0.10, dunk: 0.38, defense: 0.40 }
 };
 
 function ids(position: Position, numbers: number[]): string[] {
@@ -255,7 +255,6 @@ export function playerOverallRating(player: PlayerProfile): number {
   return Number((
     stats.speed * weights.speed +
     stats.threePoint * weights.threePoint +
-    stats.twoPoint * weights.twoPoint +
     stats.dunk * weights.dunk +
     stats.defense * weights.defense
   ).toFixed(2));
